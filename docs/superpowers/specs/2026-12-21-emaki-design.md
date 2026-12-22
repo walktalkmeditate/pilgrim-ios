@@ -1,7 +1,7 @@
 # Emaki: a painting for every moon
 
 **Date:** 2026-12-21
-**Status:** Spec, pending review
+**Status:** Spec and look approved 2026-12-22. Section 3 was adjusted afterwards to match what was painted; those changes are marked
 **Repos:** pilgrim-ios only. Android ports later from the same fixtures. Worker and viewer untouched.
 
 ## 1. What this is
@@ -45,8 +45,8 @@ full and 234 archived walks, with nothing chosen by hand. It taught us:
 - A place-matching rule like the one in section 5 found one place walked
   eight times.
 
-Not yet shown: the Swift port, speed on an iPhone, and nine of the twelve
-scenes.
+The scene study then painted all twelve scenes, and a trial of the Swift brush
+matched it exactly for sky and mountains. Not yet shown: speed on an iPhone.
 
 ## 2. Principles
 
@@ -70,10 +70,10 @@ scenes.
 |---|---|
 | Route shape | Water: a loop is a lake, anything else is a stream |
 | Speed along the route | Width of the water. It pools where you lingered |
-| Climb, against your highest day so far | A near hill or mountain, two at most |
-| Elevation profile | The outline of that hill |
+| Climb, against your highest day so far | The height of that walk's mountain, in High range |
+| Elevation profile | The outline of that mountain |
 | Distance | Size of its land and water |
-| Meditation | Stillness: the far range is mirrored in the water |
+| Meditation | Stillness: the far range is mirrored, in Still water and Lake country |
 | Talking | Birds. Past 30 minutes, a whole flock turning together |
 | Photos kept with the walk | Wildflowers in the photos' own colours |
 | Mark: transformative | A red tree |
@@ -93,10 +93,16 @@ scenes.
 | Walking after dark (sun below −6°) | A lantern |
 | Season and hemisphere | The ground pigments |
 | Solstice or equinox walked on the day | The sky band takes that turning's existing colour |
-| Equinox | Horizon at the exact middle of the page |
 | Winter solstice | The darkest sky of the year |
 | Supermoon | A larger moon |
 | Meteor shower, walked that night | Falling stars |
+
+*Changed by the scene study.* The equinox no longer moves the horizon, because
+each scene now depends on where its horizon sits. Climb and meditation show
+only in the scenes that have room for them. In every scene, released walks
+raise the far hills, and each scene has its own places for the red tree,
+blossoming tree, grove, gate, gold, stones, flowers, birds and lanterns. In
+One great tree the great tree itself turns red, blossoms or becomes a pine.
 
 ### From the zodiac
 
@@ -355,8 +361,9 @@ as a list of walks.
    rule-breaks in the JavaScript prototype, on sample data and the real
    export. **Stop here for approval of the look.** A scene that isn't
    beautiful is redrawn or dropped before any Swift is written.
-2. Ingredients and composer, with tests.
-3. Painter, with reference images. Speed checked on a real phone early.
+2. Painter, with reference images. Speed checked on a real phone early. (Moved
+   ahead of the ingredients, because speed could still change the design.)
+3. Ingredients and composer, with tests.
 4. Studio: cache, ledger, purging.
 5. Walk summary card and the scroll.
 6. Sharing, accessibility, device pass.
