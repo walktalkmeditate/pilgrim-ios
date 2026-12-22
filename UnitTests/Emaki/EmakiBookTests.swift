@@ -84,6 +84,28 @@ final class EmakiBookTests: XCTestCase {
         }
     }
 
+    /// Archiving adds a hill. The great tree must not turn from a pine into a willow for it.
+    func testArchivingAWalk_leavesTheSameKindOfTree() throws {
+        for moon in 320..<332 {
+            let walks = EmakiWalks.moon(moon, count: 3), before = book(walks, now: moon + 1)
+            let archived = [EmakiWalk(id: walks[0].id, start: walks[0].start, end: walks[0].end, km: 3, isReleased: true)] + walks.dropFirst()
+            let after = book(archived, ledger: before.ledger, now: moon + 1)
+            XCTAssertEqual(before.leaves[0].scene, .tree)
+            let tree = try XCTUnwrap(compositions(before)[0].month.tree, "left to the brush")
+            XCTAssertEqual(compositions(after)[0].month.tree, tree)
+        }
+    }
+
+    func testGreatTree_isNotAlwaysTheSame() {
+        let trees = (320..<345).map { moon in compositions(book(EmakiWalks.moon(moon, count: 2), now: moon))[0].month.tree }
+        XCTAssertEqual(Set(trees).count, 5)
+    }
+
+    func testSeekArrival_blossomsOnTheGreatTree() {
+        let walks = EmakiWalks.moon(330, count: 1) { walk, _ in walk.seekArrivals = 1 }
+        XCTAssertEqual(compositions(book(walks, now: 330))[0].month.tree, .broad)
+    }
+
     func testArchivingAnEarlierWalk_bringsNoNewVisitor() {
         // The longest sit of all comes first, so moon 321 has no visitor.
         let walks = EmakiWalks.moon(320, count: 12) { walk, index in walk.sitMinutes = index == 0 ? 90 : 5 }

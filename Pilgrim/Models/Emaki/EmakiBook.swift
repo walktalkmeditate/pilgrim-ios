@@ -63,8 +63,14 @@ struct EmakiBook: Sendable {
         for earlier in leaves where earlier.moon < leaf.moon {
             for accent in EmakiAccent.due(in: month(earlier) { _ in nil }, scene: earlier.scene) { seen[accent, default: 0] += 1 }
         }
-        let month = month(leaf, colors: colors), due = EmakiAccent.due(in: month, scene: leaf.scene)
-        return EmakiComposition(scene: leaf.scene, month: month.without(due.subtracting(EmakiAccent.kept(due, seen: seen))))
+        let all = month(leaf, colors: colors), due = EmakiAccent.due(in: all, scene: leaf.scene)
+        var month = all.without(due.subtracting(EmakiAccent.kept(due, seen: seen)))
+        if leaf.scene == .tree {
+            // From the moon alone, so that archiving a walk never turns a pine into a willow.
+            let roll = EmakiRandom(leaf.moon * 31 + 79)
+            month.tree = GreatTree.kind(on: month.dayOfYear, marks: EmakiMarks(month.walks), roll: roll())
+        }
+        return EmakiComposition(scene: leaf.scene, month: month)
     }
 
     private func month(_ leaf: Leaf, colors: (String) -> [[Double]]?) -> EmakiMonth {

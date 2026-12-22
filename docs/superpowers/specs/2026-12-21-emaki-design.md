@@ -128,8 +128,9 @@ supermoons are astronomy and always appear.
 Only date, distance, duration, talking and meditation time survive. Each
 archived walk raises the far mountains by one ridge. Its hour is still
 known, so a night walk still leaves a lantern there. Sun height for an
-archived walk uses the nearest walk in time that still has a location, and
-falls back to the clock hour if there is none.
+archived walk uses the nearest walk in time that still has a location, up to
+the end of that moon, or else the first one after it. It falls back to the
+clock hour if there is none.
 
 > What you keep deepens the water. What you release raises the mountains.
 
@@ -190,7 +191,8 @@ ten-walk month nearly empty.
 
 **Remembering it.** When a moon settles, its scene goes into a small ledger
 file with the brush version. Later archiving then removes shapes from a
-finished painting but does not turn it into a different scene. The ledger
+finished painting but does not turn it into a different scene, and a great
+tree stays the same kind of tree. The ledger
 holds no route, date or text. If it is lost, scenes are worked out again.
 
 **Walks from before the Emaki.** Every moon since the first walk is decided the

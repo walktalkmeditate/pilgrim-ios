@@ -60,7 +60,7 @@ struct EmakiMonth: Codable, Equatable {
     var turningPigment: [Double]?
     var element: EmakiElement?
     var sign: EmakiSign?
-    /// Overrides the tree the season would choose. Only fixtures set it.
+    /// The great tree. Nil leaves it to the brush, which may choose another when the month's walks change.
     var tree: EmakiTree?
     var walks: [Walk]
     var released: [Released]

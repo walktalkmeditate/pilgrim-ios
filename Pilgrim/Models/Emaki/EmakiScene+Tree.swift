@@ -64,8 +64,8 @@ struct GreatTree {
     init(month: EmakiMonth, marks: EmakiMarks, leaf: EmakiPigment, roll: Double) {
         let day = month.dayOfYear, isDressed = marks.hasRedTree || marks.hasBlossom
         // A tree that turned red or blossomed did so whatever the season.
-        isCold = (day < 60 || day > 335) && !isDressed
-        kind = month.tree ?? (isDressed ? .broad : (marks.hasGrove ? .pine : Self.grown(on: day, isCold: isCold, roll: roll)))
+        isCold = Self.isWinter(day) && !isDressed
+        kind = month.tree ?? Self.kind(on: day, marks: marks, roll: roll)
         if kind == .ginkgo {
             pigment = .ochre.blended(.rust, 0.12)
         } else if marks.hasRedTree {
@@ -79,10 +79,14 @@ struct GreatTree {
         }
     }
 
-    private static func grown(on day: Double, isCold: Bool, roll: Double) -> EmakiTree {
-        if isCold { return roll < 0.5 ? .bare : .pine }
+    static func kind(on day: Double, marks: EmakiMarks, roll: Double) -> EmakiTree {
+        if marks.hasRedTree || marks.hasBlossom { return .broad }
+        if marks.hasGrove { return .pine }
+        if isWinter(day) { return roll < 0.5 ? .bare : .pine }
         if day < 135 { return roll < 0.65 ? .broad : .willow }
         if day <= 255 { return roll < 0.34 ? .broad : (roll < 0.67 ? .pine : .willow) }
         return roll < 0.5 ? .broad : .ginkgo
     }
+
+    private static func isWinter(_ day: Double) -> Bool { day < 60 || day > 335 }
 }
