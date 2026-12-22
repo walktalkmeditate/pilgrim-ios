@@ -1,0 +1,93 @@
+import SwiftUI
+
+/// Every moon side by side, newest first, scrolling back in time.
+struct EmakiScrollView: View {
+    /// Nil opens at the present.
+    var moon: Int?
+    let onOpenWalk: (UUID) -> Void
+
+    @State private var unrolling = EmakiUnrolling()
+    @State private var place: Int?
+    @State private var opened: Int?
+    @State private var hasScrolledBack = UserPreferences.emakiHasScrolledBack.value
+    @Namespace private var pages
+
+    var body: some View {
+        VStack(spacing: Constants.UI.Padding.normal) {
+            switch unrolling.state {
+            case .opening: line("Unrolling…")
+            case .empty: line("Your first walk begins the painting")
+            case .failed: line("The scroll would not open")
+            case .open:
+                moons
+                invitation
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task {
+            guard unrolling.state != .open else { return }
+            await unrolling.open()
+            place = moon ?? unrolling.leaves.first?.moon
+        }
+        .task(id: place) {
+            if let place { await unrolling.show(place) }
+        }
+        .onChange(of: place) { before, now in
+            guard let before, let now, now < before, !hasScrolledBack else { return }
+            hasScrolledBack = true
+            UserPreferences.emakiHasScrolledBack.value = true
+        }
+        .navigationDestination(item: $opened) { moon in
+            EmakiPaintingView(unrolling: unrolling, moon: moon, onOpenWalk: onOpenWalk)
+                .navigationTransition(.zoom(sourceID: moon, in: pages))
+        }
+    }
+
+    private var moons: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: Constants.UI.Padding.normal) {
+                ForEach(unrolling.leaves, id: \.moon) { leaf in
+                    Button { opened = leaf.moon } label: { moonView(leaf) }
+                        .buttonStyle(.plain)
+                        .containerRelativeFrame(.horizontal)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .contentMargins(.horizontal, 40, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned)
+        .scrollPosition(id: $place)
+    }
+
+    private func moonView(_ leaf: EmakiBook.Leaf) -> some View {
+        VStack(spacing: Constants.UI.Padding.small) {
+            EmakiPageView(painting: unrolling.paintings[leaf.moon])
+                .matchedTransitionSource(id: leaf.moon, in: pages)
+                .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
+                .animation(.easeIn(duration: 0.6), value: unrolling.paintings[leaf.moon] != nil)
+            Text(EmakiWords.name(of: leaf.moon))
+                .font(Constants.Typography.displayMedium)
+                .foregroundStyle(Color.ink)
+            Text("\(EmakiWords.month(of: leaf.moon)) · \(EmakiWords.count(leaf.range.count))")
+                .font(Constants.Typography.caption)
+                .foregroundStyle(Color.fog)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(unrolling.description(of: leaf))
+        .accessibilityIdentifier("emaki_moon")
+    }
+
+    /// Until the walker has done it once.
+    @ViewBuilder private var invitation: some View {
+        if unrolling.leaves.count > 1 {
+            line("Your older moons are painted too. Scroll back")
+                .opacity(hasScrolledBack ? 0 : 1)
+                .animation(.easeOut(duration: 0.8), value: hasScrolledBack)
+                .accessibilityHidden(hasScrolledBack)
+        }
+    }
+
+    private func line(_ text: String) -> some View {
+        Text(text).font(Constants.Typography.body).foregroundStyle(Color.fog)
+    }
+}

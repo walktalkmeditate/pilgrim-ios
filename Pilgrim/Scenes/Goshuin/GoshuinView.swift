@@ -17,6 +17,9 @@ struct GoshuinView: View {
         self.honorArrivalCounts = counts.honorArrivals
     }
 
+    private enum Page: String, CaseIterable { case seals = "Seals", emaki = "Emaki" }
+
+    @State private var page = Page.seals
     @State private var activeFilter: WalkFavicon?
     @State private var shareURL: URL?
     @Environment(\.dismiss) private var dismiss
@@ -35,9 +38,16 @@ struct GoshuinView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                filterBar
-                bookContent
-                shareButton
+                pageBar
+                switch page {
+                case .seals:
+                    filterBar
+                    bookContent
+                    shareButton
+                case .emaki:
+                    EmakiScrollView(onOpenWalk: open)
+                        .padding(.vertical, Constants.UI.Padding.normal)
+                }
             }
             .canvasBackground()
             .navigationTitle("Goshuin")
@@ -53,6 +63,24 @@ struct GoshuinView: View {
                 ShareSheet(items: [url])
             }
         }
+    }
+
+    private var pageBar: some View {
+        HStack(spacing: Constants.UI.Padding.big) {
+            ForEach(Page.allCases, id: \.self) { each in
+                Button(each.rawValue) { page = each }
+                    .font(Constants.Typography.heading)
+                    .foregroundStyle(page == each ? Color.ink : Color.fog)
+                    .accessibilityAddTraits(page == each ? .isSelected : [])
+            }
+        }
+        .padding(.top, Constants.UI.Padding.small)
+    }
+
+    /// The sheet has to be gone before the summary can come.
+    private func open(_ walk: UUID) {
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { onSelectWalk(walk) }
     }
 
     // MARK: - Filter Bar
@@ -109,12 +137,7 @@ struct GoshuinView: View {
                             globalStartIndex: pageIndex * 6,
                             arrivalCounts: arrivalCounts,
                             honorArrivalCounts: honorArrivalCounts,
-                            onSelectWalk: { uuid in
-                                dismiss()
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                                    onSelectWalk(uuid)
-                                }
-                            }
+                            onSelectWalk: open
                         )
                         .padding(.horizontal, Constants.UI.Padding.normal)
                     }
