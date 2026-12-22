@@ -49,13 +49,13 @@ struct EmakiBook: Sendable {
             } else {
                 let scene = amounts.scene(after: earlier, last: scenes)
                 leaf = Leaf(moon: moon, decided: decision(scene, visitors.first, range), range: range, isFinished: now >= end)
-                let due = accents(due: leaf)
+                let month = month(leaf) { _ in nil }, due = EmakiAccent.due(in: month, scene: scene)
                 leaf.decided.leftOut = due.subtracting(EmakiAccent.kept(due, seen: seen))
-                if scene == .tree { leaf.decided.tree = tree(leaf, month(leaf) { _ in nil }) }
+                if scene == .tree { leaf.decided.tree = tree(leaf, month) }
                 if leaf.isFinished { self.ledger[moon] = leaf.decided }
             }
             leaves.append(leaf)
-            for accent in accents(due: leaf) { seen[accent, default: 0] += 1 }
+            for accent in EmakiAccent.due(in: month(leaf, colors: { _ in nil }), scene: leaf.scene) { seen[accent, default: 0] += 1 }
             if !range.isEmpty {
                 earlier.append(amounts)
                 scenes.append(leaf.scene)
@@ -70,15 +70,11 @@ struct EmakiBook: Sendable {
             sun: Self.sun(Array(suns[range]), in: scene).rounded(.down), isSouthern: isSouthern(skies[range]))
     }
 
-    private func accents(due leaf: Leaf) -> Set<EmakiAccent> {
-        EmakiAccent.due(in: month(leaf) { _ in nil }, scene: leaf.scene)
-    }
-
-    /// What a walk still there has earned, else what was decided, else what the moon rolls. Never from how many hills
-    /// stand behind it, which archiving changes.
+    /// Rolled by the moon and not by the brush, whose rolls shift with the number of hills, and archiving adds hills.
     private func tree(_ leaf: Leaf, _ month: EmakiMonth) -> EmakiTree {
         let marks = EmakiMarks(trimmed(month, leaf).walks), roll = EmakiRandom(leaf.moon * 31 + 79)
-        if let decided = leaf.decided.tree, !marks.hasRedTree, !marks.hasBlossom, !marks.hasGrove { return decided }
+        // Only one kind can turn red or blossom, even when the mark is given long after the moon ended.
+        if let decided = leaf.decided.tree, !marks.hasRedTree, !marks.hasBlossom { return decided }
         return GreatTree.kind(on: month.dayOfYear, marks: marks, roll: roll())
     }
 
@@ -96,6 +92,8 @@ struct EmakiBook: Sendable {
     func composition(of leaf: Leaf, colors: (String) -> [[Double]]?) -> EmakiComposition {
         let all = month(leaf, colors: colors), lunation = LunationCalendar.lunation(at: leaf.moon)
         var month = trimmed(all, leaf)
+        month.rule = rule(skies[leaf.range], lunation)
+        month.supermoon = EmakiAlmanac.isSupermoon(lunation)
         if leaf.scene == .tree { month.tree = tree(leaf, all) }
         let hemisphere: Hemisphere = leaf.decided.isSouthern ? .southern : .northern
         if let turning = walks[leaf.range].lazy.compactMap({ TurningDayService.turning(for: $0.start, hemisphere: hemisphere) }).first {
@@ -112,10 +110,10 @@ struct EmakiBook: Sendable {
         return EmakiComposition(scene: leaf.scene, month: month)
     }
 
-    /// Without what takes long to look up and decides nothing: the zodiac, solstices and equinoxes.
+    /// Without what takes long to look up and decides nothing: eclipses, solstices, the zodiac and the like.
     private func month(_ leaf: Leaf, colors: (String) -> [[Double]]?) -> EmakiMonth {
         let lunation = LunationCalendar.lunation(at: leaf.moon), mine = leaf.range.map { (walk: walks[$0], sun: suns[$0], place: places[$0]) }
-        let kept = mine.filter { !$0.walk.isReleased }, released = mine.filter(\.walk.isReleased), sky = skies[leaf.range]
+        let kept = mine.filter { !$0.walk.isReleased }, released = mine.filter(\.walk.isReleased)
         let longitude = skies[..<leaf.range.upperBound].last?.longitude, lake = returningLake(leaf, kept.map(\.place))
         return EmakiMonth(
             id: leaf.moon,
@@ -124,10 +122,10 @@ struct EmakiBook: Sendable {
             temperature: Self.middle(kept.compactMap(\.walk.temperature)) ?? 15,
             humidity: Self.middle(kept.compactMap(\.walk.humidity)).map { $0 <= 1 ? $0 * 100 : $0 } ?? 60,
             visits: lake?.visits ?? 0, returningWalk: lake?.walk,
-            rule: rule(Array(sky), lunation, longitude: longitude),
+            rule: nil,
             visitor: leaf.visitor,
-            meteors: mine.contains { EmakiAlmanac.hasMeteors($0.walk, sun: $0.sun) },
-            supermoon: EmakiAlmanac.isSupermoon(lunation), winterSolstice: false, turningPigment: nil, element: nil, sign: nil, tree: nil,
+            meteors: leaf.range.contains { EmakiAlmanac.hasMeteors(skies[$0], sun: suns[$0]) },
+            supermoon: false, winterSolstice: false, turningPigment: nil, element: nil, sign: nil, tree: nil,
             walks: kept.enumerated().map { index, each in
                 Self.painted(each.walk, at: index, sun: each.sun, place: each.place, colors: colors)
             },
@@ -158,10 +156,10 @@ struct EmakiBook: Sendable {
         return mine.max { ($0.visits, $0.walk) < ($1.visits, $1.walk) }
     }
 
-    private func rule(_ sky: [EmakiWalk], _ lunation: Lunation, longitude: Double?) -> EmakiRule? {
-        if sky.isEmpty { return .noWalks }
+    private func rule(_ sky: ArraySlice<EmakiWalk>, _ lunation: Lunation) -> EmakiRule? {
+        guard let last = sky.last else { return .noWalks }
         if sky.contains(where: EmakiAlmanac.isEclipsed) { return .eclipse }
-        return EmakiAlmanac.isBlueMoon(lunation, longitude: longitude) ? .blueMoon : nil
+        return EmakiAlmanac.isBlueMoon(lunation, longitude: last.longitude) ? .blueMoon : nil
     }
 
     /// Where most of these walks were.

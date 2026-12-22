@@ -85,6 +85,16 @@ final class EmakiArchivingTests: XCTestCase {
         }
     }
 
+    func testGreatTree_doesNotBecomeAPineWhenItsBlossomIsArchived() throws {
+        let walks = EmakiWalks.moon(330, count: 2) { walk, index in
+            walk.seekArrivals = index == 0 ? 1 : 0
+            walk.mark = index == 1 ? .peaceful : nil
+        }
+        let before = book(walks)
+        XCTAssertEqual(try month(330, before).tree, .broad)
+        XCTAssertEqual(try month(330, book([archived(walks[0]), walks[1]], before.ledger)).tree, .broad)
+    }
+
     func testSeason_staysAfterATripSouthIsArchived() throws {
         let home = EmakiWalks.moon(330, count: 1)
         let trip = (10..<12).map { EmakiWalks.walk(EmakiWalks.hour(12, day: $0, of: 330), latitude: -40) }
@@ -103,15 +113,13 @@ final class EmakiArchivingTests: XCTestCase {
 
     /// Marks can be given to old walks, and what a walk earns must show.
     func testMarkGivenLater_shows() throws {
-        for (mark, tree) in [(EmakiMark.transformative, EmakiTree.broad), (.peaceful, .pine)] {
-            for moon in 330..<336 {
-                var walks = EmakiWalks.moon(moon, count: 2)
-                let before = book(walks)
-                walks[0].mark = mark
-                let after = try month(moon, book(walks, before.ledger))
-                XCTAssertEqual(after.walks[0].mark, mark)
-                XCTAssertEqual(after.tree, tree)
-            }
+        for moon in 330..<336 {
+            var walks = EmakiWalks.moon(moon, count: 2)
+            let before = book(walks)
+            walks[0].mark = .transformative
+            let after = try month(moon, book(walks, before.ledger))
+            XCTAssertEqual(after.walks[0].mark, .transformative)
+            XCTAssertEqual(after.tree, .broad, "only this one can turn red")
         }
     }
 
