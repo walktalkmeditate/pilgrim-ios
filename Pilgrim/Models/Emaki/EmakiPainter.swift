@@ -9,6 +9,8 @@ enum EmakiPainter {
         let stage: EmakiStage?
         switch composition.scene {
         case .range: stage = range(month)
+        case .lakes: stage = lakes(month)
+        case .river: stage = river(month)
         default: stage = nil
         }
         return stage?.canvas.image()

@@ -50,10 +50,10 @@ extension EmakiStage {
         }
         if let spot = spots.grove, marks.hasGrove { paintGrove(x: spot.x * width, y: spot.y * height, scale: spot.size) }
         if let spot = spots.red, marks.hasRedTree {
-            paintBlossom(x: spot.x * width, y: spot.y * height, height: spot.size * height, chance(3), tone: 0.8, pigment: .leafRed)
+            paintBlossom(x: spot.x * width, y: spot.y * height, height: spot.size * height, chance(3), pigment: .leafRed)
         }
         if let spot = spots.bloom, marks.hasBlossom {
-            paintBlossom(x: spot.x * width, y: spot.y * height, height: spot.size * height, chance(4), tone: 0.8, pigment: .blossomPink)
+            paintBlossom(x: spot.x * width, y: spot.y * height, height: spot.size * height, chance(4), pigment: .blossomPink)
         }
         if let spot = spots.stones, marks.waypoints > 0 {
             paintStones(marks.waypoints, x: spot.x * width, y: spot.y * height, scale: spot.size)
@@ -72,7 +72,7 @@ extension EmakiStage {
         for index in 0..<shown {
             let step = ((Double(index) + 0.5) / share * 160).rounded(.down)
             let along = (step / 160 - 0.5) * 150 * scale * share / 2
-            paintFlowers(marks.photos[index], x: x + along, y: y, scale: scale, share: share, r)
+            paintFlowers(marks.photos[index], at: CGPoint(x + along, y), scale: scale, share: share, r)
         }
     }
 

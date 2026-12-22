@@ -55,7 +55,7 @@ extension EmakiStage {
         let width = EmakiCanvas.width, count = width * (y1 - y0)
         let shore = EmakiField(count: count, filledWith: 1000), scale = EmakiField(count: count, filledWith: 1)
         for index in points.indices.dropLast() {
-            measure(from: points[index], to: points[index + 1], y0: y0, y1: y1, shore: shore, scale: scale)
+            measure(from: points[index], to: points[index + 1], rows: y0..<y1, shore: shore, scale: scale)
         }
         let canvas = self.canvas, noise = EmakiNoise.shared, paper = canvas.paper, water = ground.water, bank = ground.land
         canvas.rows(y0..<y1) { row in
@@ -84,15 +84,15 @@ extension EmakiStage {
 
     /// Distance from every nearby pixel to one step of the stream, less its half width.
     private func measure(
-        from a: EmakiRiverPoint, to b: EmakiRiverPoint, y0: Int, y1: Int, shore: EmakiField, scale: EmakiField
+        from a: EmakiRiverPoint, to b: EmakiRiverPoint, rows: Range<Int>, shore: EmakiField, scale: EmakiField
     ) {
-        let flat = 2.3, width = EmakiCanvas.width, top = Double(y0)
+        let flat = 2.3, width = EmakiCanvas.width, top = Double(rows.lowerBound)
         let reach = max(a.halfWidth, b.halfWidth) + 26
         let dx = b.x - a.x, dy = (b.y - a.y) * flat, squared = dx * dx + dy * dy, length = squared == 0 ? 1 : squared
         let across = EmakiMath.span(min(a.x, b.x) - reach, max(a.x, b.x) + reach, limit: width)
-        for row in EmakiMath.span(min(a.y, b.y) - reach / flat - top, max(a.y, b.y) + reach / flat - top, limit: y1 - y0) {
+        for row in EmakiMath.span(min(a.y, b.y) - reach / flat - top, max(a.y, b.y) + reach / flat - top, limit: rows.count) {
             for column in across {
-                let px = Double(column) - a.x, py = (Double(row + y0) - a.y) * flat
+                let px = Double(column) - a.x, py = (Double(row) + top - a.y) * flat
                 let u = EmakiMath.clamp((px * dx + py * dy) / length), half = EmakiMath.mix(a.halfWidth, b.halfWidth, u)
                 let ox = px - u * dx, oy = py - u * dy
                 let distance = (ox * ox + oy * oy).squareRoot() - half, place = row * width + column

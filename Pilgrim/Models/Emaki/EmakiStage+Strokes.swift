@@ -14,6 +14,11 @@ final class EmakiField {
         values.initialize(repeating: value, count: count)
     }
 
+    init(copying source: UnsafeMutablePointer<Float>, count: Int) {
+        values = .allocate(capacity: count)
+        values.initialize(from: source, count: count)
+    }
+
     deinit { values.deallocate() }
 }
 

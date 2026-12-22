@@ -102,6 +102,18 @@ final class EmakiCanvas {
         mask.update(repeating: 0, count: Self.width * Self.height)
     }
 
+    /// Which pixels of a patch the scratch sheet covers, row by row. Wipes the scratch sheet clean.
+    func readScratch(_ columns: Range<Int>, _ rows: Range<Int>) -> [Bool] {
+        brush.flush()
+        var covered: [Bool] = []
+        covered.reserveCapacity(rows.count * columns.count)
+        for row in rows {
+            for column in columns { covered.append(mask[row * Self.width + column] > 127) }
+        }
+        mask.update(repeating: 0, count: Self.width * Self.height)
+        return covered
+    }
+
     /// Stamps the scratch sheet as pigment. `grain` is how much the paper breaks it up.
     func press(_ pigment: EmakiPigment, _ strength: Double, _ box: Box = .page, grain: Double = 0.5) {
         let noise = self.noise

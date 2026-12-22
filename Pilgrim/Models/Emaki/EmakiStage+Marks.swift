@@ -158,7 +158,8 @@ extension EmakiStage {
     // MARK: - Small things on the ground
 
     /// Photographs come up as wildflowers, in their own color.
-    func paintFlowers(_ photo: [[Double]], x: Double, y: Double, scale s: Double, share: Double, _ r: EmakiRandom) {
+    func paintFlowers(_ photo: [[Double]], at place: CGPoint, scale s: Double, share: Double, _ r: EmakiRandom) {
+        let x = place.x, y = place.y
         guard let first = photo.first else { return }
         let main = Self.softened(first), heart = photo.count > 1 ? Self.softened(photo[1]) : nil
         let count = Int(max(7, 26 / share.squareRoot()))

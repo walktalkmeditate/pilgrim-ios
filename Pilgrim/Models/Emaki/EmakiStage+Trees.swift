@@ -77,12 +77,12 @@ extension EmakiStage {
     }
 
     /// A small tree in flower, or in red leaf, with petals on the ground.
-    func paintBlossom(x: Double, y: Double, height h: Double, _ r: EmakiRandom, tone: Double, pigment: EmakiPigment) {
+    func paintBlossom(x: Double, y: Double, height h: Double, _ r: EmakiRandom, pigment: EmakiPigment) {
         paintVeil(x: x, y: y - h * 0.62, radiusX: h * 0.55, radiusY: h * 0.42, amount: 0.85)
         var tips: [CGPoint] = []
         sketchTrunk(from: CGPoint(x, y), height: h, r, tips: &tips)
         let box = EmakiCanvas.Box(x0: x - h, y0: y - h * 1.5, x1: x + h, y1: y + 6)
-        canvas.press(.sumi, tone * 1.25, box)
+        canvas.press(.sumi, 1, box)
         let passes: [(count: Int, size: Double, spread: Double, alpha: Double, strength: Double)] = [
             (1, 0.06, 0.1, 0.05, 0.75), (2, 0.02, 0.09, 0.16, 0.8), (3, 0.0085, 0.13, 0.55, 0.95)
         ]

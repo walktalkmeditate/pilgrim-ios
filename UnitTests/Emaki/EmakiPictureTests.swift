@@ -39,4 +39,12 @@ final class EmakiPictureTests: XCTestCase {
     func testHighRange() throws {
         try assertPictures("range", "range-red-gold", "range-bloom-gate", "range-night")
     }
+
+    func testLakeCountry() throws {
+        try assertPictures("lakes", "lakes-red-gold", "lakes-bloom-gate", "lakes-night")
+    }
+
+    func testRiverValley() throws {
+        try assertPictures("river", "river-red-gold", "river-bloom-gate", "river-night")
+    }
 }
