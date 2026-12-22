@@ -45,9 +45,15 @@ extension EmakiPainter {
         let u = (Double(index) * 0.618 + phase).truncatingRemainder(dividingBy: 1), side: Double = u > 0.5 ? 1 : -1
         let x = EmakiCanvas.w * EmakiMath.mix(EmakiMath.mix(0.14, 0.24, near), EmakiMath.mix(0.86, 0.76, near), u)
         let y = EmakiCanvas.h * EmakiMath.mix(0.38, 0.9, pow(q, 1.12))
-        let lake = stage.paintLake(walk, x: x, y: y, width: wide, tilt: EmakiMath.mix(0.2, 0.3, near), depth: 0.55)
-        let island = CGPoint(x + side * wide * 0.1 * (r() - 0.3), y - wide * lake.tilt * 0.02)
-        paintIsland(of: walk, number: index, at: island, scale: EmakiMath.mix(0.42, 1.35, near), on: stage)
+        let isHome = walk.index == stage.returningWalk?.index
+        let lake = isHome
+            ? stage.paintReturningLake(walk, x: x, y: y, width: wide, tilt: EmakiMath.mix(0.24, 0.34, near))
+            : stage.paintLake(walk, x: x, y: y, width: wide, tilt: EmakiMath.mix(0.2, 0.3, near), depth: 0.55)
+        // Lotus leaves need the room an island would take.
+        if !isHome || EmakiLakeStage(visits: stage.month.visits) < .lotus {
+            let island = CGPoint(x + side * wide * 0.1 * (r() - 0.3), y - wide * lake.tilt * 0.02)
+            paintIsland(of: walk, number: index, at: island, scale: EmakiMath.mix(0.42, 1.35, near), on: stage)
+        }
         return (x - side * wide * 0.53, y + wide * lake.tilt * 0.12, side)
     }
 

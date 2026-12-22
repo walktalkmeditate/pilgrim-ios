@@ -16,7 +16,13 @@ extension EmakiPainter {
             bloom: .init(stage.across(0.36), 0.905, 0.085),
             birds: .init(stage.across(-0.22), 0.235, 0.15),
             gold: (0.565, facing)))
-        if let walk = month.walks.last { paintPath(of: walk, facing: facing, on: stage) }
+        if let home = stage.returningWalk {
+            let width = EmakiCanvas.w, y = EmakiCanvas.h * 0.945
+            stage.paintReturningLake(home, x: width * (stage.isLeft ? 0.58 : 0.42), y: y, width: width * 0.5, tilt: 0.19)
+            stage.paintPilgrim(x: width * (stage.isLeft ? 0.2 : 0.8), y: y, height: 50, facing: facing)
+        } else if let walk = month.walks.last {
+            paintPath(of: walk, facing: facing, on: stage)
+        }
         return stage
     }
 
