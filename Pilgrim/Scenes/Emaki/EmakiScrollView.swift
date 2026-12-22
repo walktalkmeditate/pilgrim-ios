@@ -10,6 +10,8 @@ struct EmakiScrollView: View {
     @State private var place: Int?
     @State private var opened: Int?
     @State private var hasScrolledBack = UserPreferences.emakiHasScrolledBack.value
+    /// Whether it was still to be learned when the scroll opened. Its room stays until then, so nothing jumps.
+    @State private var isNewHere = !UserPreferences.emakiHasScrolledBack.value
     @Namespace private var pages
 
     var body: some View {
@@ -27,10 +29,12 @@ struct EmakiScrollView: View {
         .task {
             guard unrolling.state != .open else { return }
             await unrolling.open()
-            place = moon ?? unrolling.leaves.first?.moon
+            place = unrolling.present(moon)
         }
         .task(id: [place, unrolling.renewals]) {
-            if let place { await unrolling.show(place) }
+            guard let place else { return }
+            await unrolling.show(place)
+            if !Task.isCancelled, unrolling.present(place) != place { self.place = unrolling.present(place) }
         }
         .onChange(of: place) { before, now in
             guard let before, let now, now < before, !hasScrolledBack else { return }
@@ -65,21 +69,27 @@ struct EmakiScrollView: View {
                 .matchedTransitionSource(id: leaf.moon, in: pages)
                 .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
                 .animation(.easeIn(duration: 0.6), value: unrolling.paintings[leaf.moon] != nil)
-            Text(EmakiWords.name(of: leaf.moon))
-                .font(Constants.Typography.displayMedium)
-                .foregroundStyle(Color.ink)
-            Text("\(EmakiWords.month(of: leaf.moon)) · \(EmakiWords.count(leaf.range.count))")
-                .font(Constants.Typography.caption)
-                .foregroundStyle(Color.fog)
+            // The page gives way before its words do.
+            Group {
+                Text(EmakiWords.name(of: leaf.moon))
+                    .font(Constants.Typography.displayMedium)
+                    .foregroundStyle(Color.ink)
+                Text("\(EmakiWords.month(of: leaf.moon)) · \(EmakiWords.count(leaf.range.count))")
+                    .font(Constants.Typography.caption)
+                    .foregroundStyle(Color.fog)
+            }
+            .multilineTextAlignment(.center)
+            .layoutPriority(1)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(unrolling.description(of: leaf))
+        .accessibilityValue(EmakiWords.month(of: leaf.moon))
         .accessibilityIdentifier("emaki_moon")
     }
 
     /// Until the walker has done it once.
     @ViewBuilder private var invitation: some View {
-        if unrolling.leaves.count > 1 {
+        if isNewHere, unrolling.leaves.count > 1 {
             line("Your older moons are painted too. Scroll back")
                 .opacity(hasScrolledBack ? 0 : 1)
                 .animation(.easeOut(duration: 0.8), value: hasScrolledBack)

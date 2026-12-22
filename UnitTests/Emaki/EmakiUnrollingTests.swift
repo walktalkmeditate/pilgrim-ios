@@ -45,6 +45,13 @@ final class EmakiUnrollingTests: XCTestCase {
         XCTAssertEqual(unrolling.roll?.book.walks.filter(\.isReleased).map(\.id), [fakes.walks[gone].id])
     }
 
+    /// Deleting the only walk of the first moon shortens the scroll under whoever looks at it.
+    func testMoonThatIsGone_makesWayForTheNewest() async {
+        let unrolling = EmakiUnrolling(studio: fakes.studio())
+        await unrolling.open(now: now)
+        XCTAssertEqual([332, 320, nil].map(unrolling.present), [332, 334, 334])
+    }
+
     func testNoWalks_isAnEmptyScroll() async {
         fakes.walks = []
         let unrolling = EmakiUnrolling(studio: fakes.studio())

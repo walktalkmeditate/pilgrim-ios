@@ -131,14 +131,14 @@ struct WalkSummaryView: View {
                     }
                     promptsButton
                     detailsSection
-                    if let reading = lightReading, hasRevealedLightReading {
-                        WalkLightReadingCard(reading: reading)
-                            .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
-                    }
                     if showsEmaki, revealPhase == .revealed, let id = walk.uuid {
                         EmakiCard(
                             walk: id, isNew: isNew,
                             changes: [selectedFavicon?.rawValue ?? ""] + photoCandidates.filter(\.isPinned).map(\.localIdentifier))
+                    }
+                    if let reading = lightReading, hasRevealedLightReading {
+                        WalkLightReadingCard(reading: reading)
+                            .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
                     }
                     shareCard
                 }

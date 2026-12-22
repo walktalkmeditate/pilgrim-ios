@@ -23,7 +23,8 @@ struct EmakiCard: View {
 
     var body: some View {
         if !isHidden {
-            Button { showsScroll = true } label: { card }
+            // VoiceOver opens it without touching, so it has to be ready.
+            Button { if painting != nil { showsScroll = true } } label: { card }
                 .buttonStyle(.plain)
                 .allowsHitTesting(painting != nil)
                 .onScrollVisibilityChange(threshold: 0.5) { isInView = $0 }
@@ -42,7 +43,7 @@ struct EmakiCard: View {
                 .padding(.horizontal, Constants.UI.Padding.big)
             Text(place.map { EmakiWords.name(of: $0.leaf.moon) } ?? " ")
                 .font(Constants.Typography.displayMedium).foregroundStyle(Color.ink)
-            Text(painting == nil ? "The ink is still wet" : isNew ? "Today’s walk is in it now" : "This walk’s part of the moon")
+            Text(caption)
                 .font(Constants.Typography.caption).foregroundStyle(Color.fog)
         }
         .padding(.vertical, Constants.UI.Padding.normal)
@@ -51,8 +52,13 @@ struct EmakiCard: View {
         .cornerRadius(Constants.UI.CornerRadius.normal)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel((place?.leaf).map(unrolling.description) ?? "This moon’s painting")
+        .accessibilityValue(caption)
         .accessibilityHint("Opens the scroll")
         .accessibilityIdentifier("emaki_card")
+    }
+
+    private var caption: String {
+        painting == nil ? "The ink is still wet" : isNew ? "Today’s walk is in it now" : "This walk’s part of the moon"
     }
 
     private func paint() async {

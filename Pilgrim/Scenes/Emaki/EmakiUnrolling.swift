@@ -35,6 +35,9 @@ final class EmakiUnrolling {
     /// Newest first.
     var leaves: [EmakiBook.Leaf] { roll?.book.leaves.reversed() ?? [] }
 
+    /// This moon, or the newest when the scroll no longer has it.
+    func present(_ moon: Int?) -> Int? { moon.flatMap { roll?.leaf(of: $0)?.moon } ?? leaves.first?.moon }
+
     func description(of leaf: EmakiBook.Leaf) -> String {
         guard let roll else { return EmakiWords.name(of: leaf.moon) }
         if let known = descriptions[leaf.moon] { return known }

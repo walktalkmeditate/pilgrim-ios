@@ -38,7 +38,6 @@ struct GoshuinView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                pageBar
                 switch page {
                 case .seals:
                     filterBar
@@ -53,6 +52,8 @@ struct GoshuinView: View {
             .navigationTitle("Goshuin")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // In place of the title, because the seals need every point of height on a small phone.
+                ToolbarItem(placement: .principal) { pageBar }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                         .font(Constants.Typography.button)
@@ -66,15 +67,20 @@ struct GoshuinView: View {
     }
 
     private var pageBar: some View {
-        HStack(spacing: Constants.UI.Padding.big) {
+        HStack(spacing: 0) {
             ForEach(Page.allCases, id: \.self) { each in
-                Button(each.rawValue) { page = each }
-                    .font(Constants.Typography.heading)
-                    .foregroundStyle(page == each ? Color.ink : Color.fog)
-                    .accessibilityAddTraits(page == each ? .isSelected : [])
+                Button { page = each } label: {
+                    Text(each.rawValue)
+                        .font(Constants.Typography.heading)
+                        .foregroundStyle(page == each ? Color.ink : Color.fog)
+                        .padding(.horizontal, Constants.UI.Padding.small)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(page == each ? .isSelected : [])
             }
         }
-        .padding(.top, Constants.UI.Padding.small)
     }
 
     /// The sheet has to be gone before the summary can come.

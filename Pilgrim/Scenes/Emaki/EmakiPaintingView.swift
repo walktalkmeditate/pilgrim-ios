@@ -23,7 +23,8 @@ struct EmakiPaintingView: View {
     var body: some View {
         VStack(spacing: Constants.UI.Padding.normal) {
             page
-            caption.frame(minHeight: 88, alignment: .top)
+            // The page gives way before its words do.
+            caption.frame(minHeight: 88, alignment: .top).layoutPriority(1)
         }
         .padding(Constants.UI.Padding.normal)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -54,6 +55,7 @@ struct EmakiPaintingView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isImage)
             .accessibilityLabel(leaf.map(unrolling.description) ?? "")
+            .accessibilityValue(EmakiWords.month(of: moon))
             .accessibilityIdentifier("emaki_painting")
     }
 
