@@ -19,9 +19,19 @@ import NaturalLanguage
 /// surface-form fallback `TranscriptNLP` degrades to when no model is present
 /// — guard with `try XCTSkipUnless(NLAssetAvailability.lemmaAvailable, ...)`.
 /// See `NLAssetWarmupTests` for the probe that reports which case is true.
+///
+/// A listed model is not enough either. On 2026-12-22 an iOS 27.2 simulator
+/// listed both schemes and still tagged every word as `OtherWord` with no
+/// lemma, so the tagger is asked about one word as well.
 enum NLAssetAvailability {
     static let lemmaAvailable: Bool = {
         let schemes = NLTagger.availableTagSchemes(for: .word, language: .english)
-        return schemes.contains(.lemma) && schemes.contains(.lexicalClass)
+        guard schemes.contains(.lemma), schemes.contains(.lexicalClass) else { return false }
+        let text = "The rivers were wide."
+        let tagger = NLTagger(tagSchemes: [.lemma, .lexicalClass])
+        tagger.string = text
+        guard let word = text.range(of: "rivers") else { return false }
+        return tagger.tag(at: word.lowerBound, unit: .word, scheme: .lemma).0?.rawValue == "river"
+            && tagger.tag(at: word.lowerBound, unit: .word, scheme: .lexicalClass).0 == .noun
     }()
 }

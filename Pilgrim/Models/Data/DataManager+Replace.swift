@@ -50,11 +50,15 @@ extension DataManager {
 
         let validatedObjects = objects.filter { !($0 is Walk) }
 
-        dataStack.perform(asynchronous: { (transaction) -> ([Walk], Int, [UUID: [String]]) in
-            try replaceWalksInTransaction(validatedObjects, transaction: transaction)
+        dataStack.perform(asynchronous: { (transaction) -> ([Walk], Int, [UUID: [String]], WalkTraces) in
+            var replaced = try traces(of: Set(validatedObjects.compactMap(\.uuid)), in: transaction)
+            let (walks, count, paths) = try replaceWalksInTransaction(validatedObjects, transaction: transaction)
+            replaced.photos.subtract(validatedObjects.flatMap(\.walkPhotos).map(\.localIdentifier))
+            return (walks, count, paths, replaced)
         }) { (result) in
             switch result {
-            case .success(let (createdWalks, replacedCount, capturedPaths)):
+            case .success(let (createdWalks, replacedCount, capturedPaths, replaced)):
+                emakiShelf.forget(walksFrom: replaced.starts, photos: replaced.photos)
                 let walks = dataStack.fetchExisting(createdWalks)
                 let error: SaveMultipleError? = validatedObjects.count == objects.count ? nil : .notAllSaved
                 completion(true, error, walks, replacedCount, capturedPaths)
@@ -62,6 +66,18 @@ extension DataManager {
                 completion(false, .databaseError(error: error), [], 0, [:])
             }
         }
+    }
+
+    /// What the shelf of the Emaki needs to know to forget walks: when they began, and their photos.
+    struct WalkTraces {
+        var starts: [Date] = []
+        var photos: Set<String> = []
+    }
+
+    /// Ask before the walks are deleted.
+    static func traces(of walks: Set<UUID>, in transaction: AsynchronousDataTransaction) throws -> WalkTraces {
+        let found = try walks.flatMap { id in try transaction.fetchAll(From<Walk>().where(\._uuid == id)) }
+        return WalkTraces(starts: found.map(\._startDate.value), photos: Set(found.flatMap { $0._walkPhotos.value.map(\._localIdentifier.value) }))
     }
 
     /// Transaction body for `replaceWalks`. Internal (not private) so tests

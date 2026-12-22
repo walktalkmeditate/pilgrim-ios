@@ -72,6 +72,21 @@ enum DebugDataSeeder {
         WalkSpec(daysAgo: 1, hour: 10, distanceMeters: 4500, durationMinutes: 70, latitude: 34.6937, longitude: 135.5023, talkMinutes: 10, meditateMinutes: 8),
     ]
 
+    /// A shape for each walk: two of three go around, the others wander one way.
+    private static func route(of spec: WalkSpec, from start: Date) -> [TempRouteDataSample] {
+        let turn = Double(spec.daysAgo % 7), size = spec.distanceMeters / 7 / 111_320, isLoop = spec.daysAgo % 3 != 0
+        return (0...150).map { step in
+            let part = Double(step) / 150, angle = part * 2 * .pi
+            let reach = size * (1 + 0.28 * sin(2 * angle + turn) + 0.16 * cos(3 * angle + 2 * turn))
+            let east = isLoop ? reach * cos(angle) : size * 5 * part
+            let north = isLoop ? reach * sin(angle) * 0.7 : size * (0.6 * sin(1.5 * angle + turn) + 0.3 * sin(4 * angle))
+            return TempRouteDataSample(
+                uuid: nil, timestamp: start.addingTimeInterval(part * spec.durationMinutes * 60),
+                latitude: spec.latitude + north, longitude: spec.longitude + east, altitude: 80 + 60 * sin(angle + turn),
+                horizontalAccuracy: 5, verticalAccuracy: 3, speed: spec.distanceMeters / (spec.durationMinutes * 60), direction: 0)
+        }
+    }
+
     static func seed(completion: @escaping (Int) -> Void) {
         let calendar = Calendar.current
         let now = Date()
@@ -87,18 +102,6 @@ enum DebugDataSeeder {
             }
 
             let endDate = adjustedStart.addingTimeInterval(spec.durationMinutes * 60)
-
-            let routeSample = TempRouteDataSample(
-                uuid: nil,
-                timestamp: adjustedStart,
-                latitude: spec.latitude,
-                longitude: spec.longitude,
-                altitude: 50 + Double.random(in: -30...100),
-                horizontalAccuracy: 5,
-                verticalAccuracy: 3,
-                speed: spec.distanceMeters / (spec.durationMinutes * 60),
-                direction: Double.random(in: 0..<360)
-            )
 
             var voiceRecordings: [TempV4.VoiceRecording] = []
             if spec.talkMinutes > 0 {
@@ -137,7 +140,7 @@ enum DebugDataSeeder {
                 isUserModified: false,
                 finishedRecording: true,
                 heartRates: [],
-                routeData: [routeSample],
+                routeData: route(of: spec, from: adjustedStart),
                 pauses: [],
                 workoutEvents: [],
                 voiceRecordings: voiceRecordings,

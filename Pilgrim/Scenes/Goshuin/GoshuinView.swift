@@ -17,6 +17,9 @@ struct GoshuinView: View {
         self.honorArrivalCounts = counts.honorArrivals
     }
 
+    private enum Page: String, CaseIterable { case seals = "Seals", emaki = "Emaki" }
+
+    @State private var page = Page.seals
     @State private var activeFilter: WalkFavicon?
     @State private var shareURL: URL?
     @Environment(\.dismiss) private var dismiss
@@ -35,14 +38,22 @@ struct GoshuinView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                filterBar
-                bookContent
-                shareButton
+                switch page {
+                case .seals:
+                    filterBar
+                    bookContent
+                    shareButton
+                case .emaki:
+                    EmakiScrollView(onOpenWalk: open)
+                        .padding(.vertical, Constants.UI.Padding.normal)
+                }
             }
             .canvasBackground()
             .navigationTitle("Goshuin")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // In place of the title, because the seals need every point of height on a small phone.
+                ToolbarItem(placement: .principal) { pageBar }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                         .font(Constants.Typography.button)
@@ -53,6 +64,29 @@ struct GoshuinView: View {
                 ShareSheet(items: [url])
             }
         }
+    }
+
+    private var pageBar: some View {
+        HStack(spacing: 0) {
+            ForEach(Page.allCases, id: \.self) { each in
+                Button { page = each } label: {
+                    Text(each.rawValue)
+                        .font(Constants.Typography.heading)
+                        .foregroundStyle(page == each ? Color.ink : Color.fog)
+                        .padding(.horizontal, Constants.UI.Padding.small)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(page == each ? .isSelected : [])
+            }
+        }
+    }
+
+    /// The sheet has to be gone before the summary can come.
+    private func open(_ walk: UUID) {
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { onSelectWalk(walk) }
     }
 
     // MARK: - Filter Bar
@@ -109,12 +143,7 @@ struct GoshuinView: View {
                             globalStartIndex: pageIndex * 6,
                             arrivalCounts: arrivalCounts,
                             honorArrivalCounts: honorArrivalCounts,
-                            onSelectWalk: { uuid in
-                                dismiss()
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                                    onSelectWalk(uuid)
-                                }
-                            }
+                            onSelectWalk: open
                         )
                         .padding(.horizontal, Constants.UI.Padding.normal)
                     }

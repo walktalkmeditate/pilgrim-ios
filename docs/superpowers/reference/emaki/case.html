@@ -1,0 +1,5 @@
+<!DOCTYPE html><meta charset="utf8"><body style="margin:0"><script src="engine.js"></script><script src="compose.js"></script><script src="scenes.js"></script><script src="dress.js"></script><script src="marks.js"></script><script src="adapter.js"></script><script src="fixtures.js"></script><script>
+// Several cases per page, side by side, so 60-odd renders need only a few browsers.
+const names = location.hash.slice(1).split(','); document.body.style.width = names.length * 1000 + 'px';
+for (const name of names) try { const c = FIX.cases.find((c) => c.name === name), p = Scenes.paint(c.scene, Fixture.month(Fixture.resolve(FIX, c))), v = document.createElement('canvas'); v.width = 1000; v.height = 1500; v.style.float = 'left'; v.getContext('2d').drawImage(p.render(), 0, 0); document.body.append(v); } catch (e) { console.log(name, 'FAILED', e.stack); }
+</script>

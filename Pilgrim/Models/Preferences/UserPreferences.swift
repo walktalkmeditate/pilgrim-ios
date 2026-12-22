@@ -94,6 +94,9 @@ struct UserPreferences {
         defaultValue: [:]
     )
 
+    /// The scroll invites to its older moons until someone has gone there.
+    static let emakiHasScrolledBack = UserPreference.Required<Bool>(key: "emakiHasScrolledBack", defaultValue: false)
+
     static let dynamicVoiceEnabled = UserPreference.Required<Bool>(key: "dynamicVoiceEnabled", defaultValue: true)
     static let autoTranscribe = UserPreference.Required<Bool>(key: "autoTranscribe", defaultValue: false)
     static let threadsAfterWalks = UserPreference.Required<Bool>(key: "threadsAfterWalks", defaultValue: true)
