@@ -30,7 +30,7 @@ struct DataManager {
     static var transcriptContextStore: TranscriptContextStore = .shared
 
     /// Overridden by tests.
-    static var emakiLedgerFile = EmakiLedgerFile.standard
+    static var emakiShelf = EmakiShelf.standard
 
     // MARK: - Database setup
 
@@ -788,6 +788,7 @@ struct DataManager {
     public static func deleteObject<ObjectType: DataTypeProtocol>(object: ObjectType, completion: @escaping (_ success: Bool, _ error: DataManager.DeleteError?) -> Void) {
 
         let walkUUID = (object as? Walk)?.uuid
+        let walkStart = (object as? Walk)?.startDate
 
         dataStack.perform(asynchronous: { (transaction) -> ([String], [UUID]) in
 
@@ -809,6 +810,7 @@ struct DataManager {
                 if let uuid = walkUUID {
                     UserPreferences.unmarkWalkArchived(uuid: uuid)
                 }
+                emakiShelf.forget(walksFrom: [walkStart].compactMap(\.self))
                 completion(true, nil)
             case .failure(let error):
                 completion(false, .databaseError(error: error))
@@ -855,11 +857,7 @@ struct DataManager {
                 transcriptContextStore.insertTombstones(for: allRecordingUUIDs)
                 transcriptContextStore.deleteAll()
                 UserPreferences.clearArchivedRegistry()
-                do {
-                    try emakiLedgerFile.delete()
-                } catch {
-                    print("[DataManager] Failed to delete the Emaki ledger: \(error)")
-                }
+                emakiShelf.forgetEverything()
                 UserDefaults.standard.removeObject(forKey: ThreadsDossierBuilder.moonLineDefaultsKey)
                 completion(true, nil)
             case .failure(let error):

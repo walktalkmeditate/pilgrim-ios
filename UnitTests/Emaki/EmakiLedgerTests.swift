@@ -37,11 +37,11 @@ final class EmakiLedgerTests: XCTestCase {
     }
 
     func testDeletingEverything_deletesTheLedger() throws {
-        let stack = DataManager.dataStack, standard = DataManager.emakiLedgerFile, emptied = expectation(description: "deleted")
-        defer { (DataManager.dataStack, DataManager.emakiLedgerFile) = (stack, standard) }
+        let stack = DataManager.dataStack, standard = DataManager.emakiShelf, emptied = expectation(description: "deleted")
+        defer { (DataManager.dataStack, DataManager.emakiShelf) = (stack, standard) }
         DataManager.dataStack = DataStack(PilgrimV7.schema)
         try DataManager.dataStack.addStorageAndWait(InMemoryStore())
-        DataManager.emakiLedgerFile = file
+        DataManager.emakiShelf = EmakiShelf(folder: file.url.deletingLastPathComponent().appending(path: "pictures"), ledgerFile: file)
         try file.write(sample)
         DataManager.deleteAll { success, _ in
             XCTAssertTrue(success)
