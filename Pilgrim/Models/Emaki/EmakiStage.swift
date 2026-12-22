@@ -22,6 +22,7 @@ final class EmakiStage {
     let month: EmakiMonth
     let canvas: EmakiCanvas
     let ground: EmakiGround
+    let marks: EmakiMarks
     let moon: EmakiMoonDisc
     let horizon: Double
     let isLeft: Bool
@@ -77,6 +78,7 @@ final class EmakiStage {
         guard let canvas = EmakiCanvas(paper: paper) else { return nil }
         canvas.damp = EmakiMath.mix(0.92, 1.12, EmakiMath.clamp((month.humidity - 40) / 50))
         self.month = month
+        marks = EmakiMarks(month.walks)
         self.canvas = canvas
         self.ground = ground
         self.moon = moon

@@ -6,8 +6,28 @@ extension EmakiPainter {
     static func range(_ month: EmakiMonth) -> EmakiStage? {
         guard let stage = EmakiStage(month: month, setting: EmakiSetting(
             horizon: 0.36, skyReach: 0.34, glowHeight: 0.22, moonY: 0.125, moonRadius: 0.062)) else { return nil }
+        let facing: Double = stage.isLeft ? 1 : -1
         raiseMountains(stage)
+        stage.paintAir(horizon: 0.4)
+        stage.place(EmakiSpots(
+            gate: .init(stage.across(0.02), 0.868, 58),
+            grove: .init(stage.across(0.36), 0.8, 0.62),
+            red: .init(stage.across(-0.38), 0.925, 0.105),
+            bloom: .init(stage.across(0.36), 0.905, 0.085),
+            birds: .init(stage.across(-0.22), 0.235, 0.15),
+            gold: (0.565, facing)))
+        if let walk = month.walks.last { paintPath(of: walk, facing: facing, on: stage) }
         return stage
+    }
+
+    /// The newest walk comes down out of the mountains as a stream.
+    private static func paintPath(of walk: EmakiMonth.Walk, facing: Double, on stage: EmakiStage) {
+        let shape = EmakiRiverShape(
+            startX: stage.across(-0.14), endX: stage.across(0.12), sway: 0.16, power: 1.2, farWidth: 1, nearWidth: 48)
+        let stream = stage.riverPoints(walk, far: EmakiCanvas.h * 0.885, near: EmakiCanvas.h * 1.02, shape)
+        stage.paintFlow(stream)
+        stage.place(EmakiSpots(stones: .init(stage.across(-0.19), 0.965, 0.8), flowers: .init(stage.across(0.2), 0.965, 0.9)))
+        stage.paintPilgrim(x: stream[70].x - facing * 70, y: stream[70].y + 8, height: 46, facing: facing)
     }
 
     private struct Climb {

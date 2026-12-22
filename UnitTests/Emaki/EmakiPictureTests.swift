@@ -35,4 +35,8 @@ final class EmakiPictureTests: XCTestCase {
     func testMountainsOfReleasedWalks() throws {
         try assertPictures("released-only")
     }
+
+    func testHighRange() throws {
+        try assertPictures("range", "range-red-gold", "range-bloom-gate", "range-night")
+    }
 }
