@@ -27,8 +27,14 @@ struct WalkSummaryView: View {
     @State private var transcriptions: [UUID: String] = [:]
     @State private var selectedFavicon: WalkFavicon?
     @State private var showPrompts = false
-    init(walk: WalkInterface, onWalkAgain: ((WalkInterface) -> Void)? = nil) {
+    private let isNew: Bool
+    private let showsEmaki: Bool
+
+    /// `isNew` when it was walked just now.
+    init(walk: WalkInterface, isNew: Bool = false, showsEmaki: Bool = true, onWalkAgain: ((WalkInterface) -> Void)? = nil) {
         self.walk = walk
+        self.isNew = isNew
+        self.showsEmaki = showsEmaki
         self.onWalkAgain = onWalkAgain
         self.walkTurning = TurningDayService.turning(for: walk.startDate, hemisphere: .current)
         self.cachedSeekSummary = SeekSummaryModel.summaryData(for: walk)
@@ -128,6 +134,11 @@ struct WalkSummaryView: View {
                     if let reading = lightReading, hasRevealedLightReading {
                         WalkLightReadingCard(reading: reading)
                             .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
+                    }
+                    if showsEmaki, revealPhase == .revealed, let id = walk.uuid {
+                        EmakiCard(
+                            walk: id, isNew: isNew,
+                            changes: [selectedFavicon?.rawValue ?? ""] + photoCandidates.filter(\.isPinned).map(\.localIdentifier))
                     }
                     shareCard
                 }
