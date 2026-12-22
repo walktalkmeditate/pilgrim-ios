@@ -217,7 +217,7 @@ const Scenes = (() => {
       return [
         (o.x0 ?? 0.5) * W * (1 - z) + (o.x1 ?? 0.5) * W * z + (l / mx) * W * (o.sway || 0.3) * 0.9 * Math.pow(v, 0.8),
         mix(yF, yN, z) + (i > 150 ? (i - 150) * 7 : 0),
-        mix(o.wF || 3, o.wN || 110, Math.pow(v, 1.7)) * (0.75 + 0.5 * w.dwell[i] * 0.6),
+        mix(o.wF || 3, o.wN || 110, Math.pow(v, 1.7)) * (0.75 + 0.5 * clamp(w.dwell[i], 0.5, 2) * 0.6),
       ];
     });
   }

@@ -4,7 +4,7 @@ import XCTest
 final class EmakiMonthTests: XCTestCase {
     func testEveryFixture_decodes() throws {
         let names = try EmakiFixtures.names()
-        XCTAssertEqual(names.count, 77)
+        XCTAssertEqual(names.count, 85)
         for name in names {
             let month = try EmakiFixtures.composition(name).month
             for walk in month.walks {

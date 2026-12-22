@@ -21,9 +21,6 @@ enum EmakiMath {
 
     @inline(__always)
     static func mix(_ a: EmakiPigment, _ b: EmakiPigment, _ t: Double) -> EmakiPigment { a + (b - a) * t }
-
-    /// The seed is truncated toward zero to 32 bits, as the reference does.
-    static func seed(_ x: Double) -> Int { Int(x.truncatingRemainder(dividingBy: 4_294_967_296)) }
 }
 
 /// Mulberry32. A class, because a scene hands one stream of chance to many

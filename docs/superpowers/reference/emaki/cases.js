@@ -133,6 +133,15 @@ for (const [t, d, s] of [
   add(`tree-${t}-${d}`, 'tree', 'tree', { tree: t, dayOfYear: d, sunElevation: s });
 add('meteors', 'lanterns', 'lanterns', { meteors: true });
 add('released-only', 'range', 'range', { walks: [] });
+// The app's own turning colors, on the days they belong to.
+for (const [season, scene, set, rgb] of [
+  ['spring', 'meadow', { dayOfYear: 79, sunElevation: 20 }, [116, 180, 149]],
+  ['summer', 'lakes', { dayOfYear: 172, sunElevation: 30 }, [201, 166, 70]],
+  ['fall', 'river', { dayOfYear: 266, sunElevation: 8 }, [139, 68, 85]],
+  ['winter', 'snow', { dayOfYear: 355, sunElevation: -14, winterSolstice: true }, [35, 119, 164]],
+])
+  add(`turning-${season}`, scene, scene, { ...set, turningPigment: Compose.kit.pigment(rgb).map(r3) });
+for (const element of ['fire', 'earth', 'air', 'water']) add(`element-${element}`, 'lakes', 'lakes', { element });
 const F = { months, cases };
 fs.writeFileSync(OUT + 'fixtures.json', JSON.stringify(F));
 fs.writeFileSync('fixtures.js', 'const FIX=' + JSON.stringify(F));

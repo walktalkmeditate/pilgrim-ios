@@ -71,7 +71,7 @@ extension EmakiStage {
         }
     }
 
-    func wash(_ pigment: EmakiPigment, _ density: @escaping (Double, Double) -> Double) {
+    func wash(_ pigment: EmakiPigment, _ density: (Double, Double) -> Double) {
         let canvas = self.canvas
         canvas.rows(0..<EmakiCanvas.height) { row in
             for column in 0..<EmakiCanvas.width {

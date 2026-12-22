@@ -79,6 +79,17 @@ final class EmakiEdgeTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(EmakiPainter.paint(composition)?.dataProvider?.data as Data?), alone)
     }
 
+    func testVeryLongPause_widensTheRiverNoMoreThanAShortOne() throws {
+        func painting(lingering: Double) throws -> Data {
+            var composition = try EmakiFixtures.composition("river")
+            for index in composition.month.walks.indices { composition.month.walks[index].dwell[80] = lingering }
+            return try XCTUnwrap(EmakiPainter.paint(composition)?.dataProvider?.data as Data?)
+        }
+        let longest = try painting(lingering: 2)
+        XCTAssertEqual(try painting(lingering: 40), longest)
+        XCTAssertNotEqual(try painting(lingering: 1), longest)
+    }
+
     func testValuesThatAreNotNumbers_paintNothing() throws {
         let breaks: [(String, (inout EmakiMonth) -> Void)] = [
             ("sun", { $0.sunElevation = .nan }), ("day", { $0.dayOfYear = .infinity }), ("temperature", { $0.temperature = .nan }),

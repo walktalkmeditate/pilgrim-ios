@@ -97,6 +97,14 @@ final class EmakiPictureTests: XCTestCase {
             "visitor-frog", "visitor-fox", "visitor-kite", "visitor-dragonfly", "visitor-deer", "visitor-turtle")
     }
 
+    func testTurningDays() throws {
+        try assertPictures("turning-spring", "turning-summer", "turning-fall", "turning-winter")
+    }
+
+    func testElements() throws {
+        try assertPictures("element-fire", "element-earth", "element-air", "element-water")
+    }
+
     func testRuleBreakers() throws {
         try assertPictures("eclipse-range", "eclipse-still", "blue-river")
     }

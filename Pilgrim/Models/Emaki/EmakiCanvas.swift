@@ -76,7 +76,7 @@ final class EmakiCanvas {
 
     /// Runs `row` for every y in the range, several rows at once. A row may
     /// touch only its own pixels and must not draw from an EmakiRandom.
-    func rows(_ range: Range<Int>, _ row: @escaping (Int) -> Void) {
+    func rows(_ range: Range<Int>, _ row: (Int) -> Void) {
         guard !range.isEmpty else { return }
         let bands = min(12, range.count)
         DispatchQueue.concurrentPerform(iterations: bands) { band in
@@ -90,7 +90,7 @@ final class EmakiCanvas {
 
     /// Reads the scratch sheet inside `box`, hands each touched pixel to
     /// `apply`, then wipes the scratch sheet clean.
-    private func consume(_ box: Box, _ apply: @escaping (_ index: Int, _ x: Int, _ y: Int, _ alpha: Double) -> Void) {
+    private func consume(_ box: Box, _ apply: (_ index: Int, _ x: Int, _ y: Int, _ alpha: Double) -> Void) {
         let x0 = max(0, Int(box.x0)), y0 = max(0, Int(box.y0))
         let x1 = min(Self.width, Int(box.x1)), y1 = min(Self.height, Int(box.y1))
         guard x1 > x0, y1 > y0 else { return }

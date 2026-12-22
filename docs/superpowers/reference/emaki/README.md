@@ -17,7 +17,8 @@ All months here are made up. No real walk belongs in this folder.
 To make the fixtures again (needs Node, Chrome and ImageMagick):
 
 ```bash
-node cases.js && ./render.sh
+node cases.js && ./render.sh              # every picture
+node cases.js && ./render.sh turning-fall # only the ones named
 ```
 
 Change a picture only when the look is meant to change. Finished moons keep

@@ -20,7 +20,8 @@ extension EmakiStage {
             let bend = step.y / reach * EmakiCanvas.w * shape.sway * 0.9 * pow(along, 0.8)
             // The last steps run off the page, so the stream never ends in view.
             let runoff = index > 150 ? Double(index - 150) * 7 : 0
-            let lingered = walk.dwell.indices.contains(index) ? walk.dwell[index] : 1
+            // One long rest makes a pool, not a flood.
+            let lingered = walk.dwell.indices.contains(index) ? EmakiMath.clamp(walk.dwell[index], 0.5, 2) : 1
             let width = EmakiMath.mix(shape.farWidth, shape.nearWidth, pow(along, 1.7)) * (0.75 + 0.5 * lingered * 0.6)
             return EmakiRiverPoint(x: middle + bend, y: EmakiMath.mix(far, near, z) + runoff, halfWidth: width)
         }
