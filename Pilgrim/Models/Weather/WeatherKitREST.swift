@@ -75,7 +75,7 @@ final class WeatherKitREST {
         return "\(headerB64).\(payloadB64).\(signatureB64)"
     }
 
-    private func parseResponse(_ data: Data) throws -> WeatherSnapshot? {
+    func parseResponse(_ data: Data) throws -> WeatherSnapshot? {
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             print("[WeatherKitREST] Not valid JSON")
             return nil
@@ -103,13 +103,16 @@ final class WeatherKitREST {
 
         let humidityValue = currentWeather["humidity"] as? Double ?? 0
 
-        let windSpeed: Double
-        if let windDict = currentWeather["windSpeed"] as? [String: Any],
-           let ws = windDict["value"] as? Double {
-            windSpeed = ws / 3.6
+        let windSpeedKMH: Double
+        if let ws = currentWeather["windSpeed"] as? Double {
+            windSpeedKMH = ws
+        } else if let windDict = currentWeather["windSpeed"] as? [String: Any], let ws = windDict["value"] as? Double {
+            windSpeedKMH = ws
         } else {
-            windSpeed = 0
+            print("[WeatherKitREST] No windSpeed")
+            windSpeedKMH = 0
         }
+        let windSpeed = windSpeedKMH / 3.6
 
         let condition = mapConditionCode(conditionCode, windSpeed: windSpeed)
         return WeatherSnapshot(
