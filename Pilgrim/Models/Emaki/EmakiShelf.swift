@@ -1,0 +1,142 @@
+import CryptoKit
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+/// Keeps pictures, photo colors and the ledger on disk, and forgets them when a walk goes.
+/// A picture holds the shapes of routes, so it is as private as they are.
+final class EmakiShelf: @unchecked Sendable {
+    static let standard = EmakiShelf(folder: URL.cachesDirectory.appending(path: "Emaki"), ledgerFile: .standard)
+
+    let folder: URL
+    let ledgerFile: EmakiLedgerFile
+    private let lock = NSLock()
+    private var forgettings = 0
+
+    init(folder: URL, ledgerFile: EmakiLedgerFile) {
+        self.folder = folder
+        self.ledgerFile = ledgerFile
+    }
+
+    /// Goes up whenever something is forgotten. Work begun in an earlier edition may still hold it, so it is not kept.
+    var edition: Int { lock.withLock { forgettings } }
+
+    /// Changes with anything that would change the picture. Nil when the composition cannot be painted.
+    static func key(_ composition: EmakiComposition, brush: Int) -> String? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let data = try? encoder.encode(composition) else { return nil }
+        return "\(brush)-" + SHA256.hash(data: data).prefix(12).map { String(format: "%02x", $0) }.joined()
+    }
+
+    // MARK: - Pictures
+
+    func painting(of moon: Int, key: String) -> EmakiPainting? {
+        guard let data = try? Data(contentsOf: file(moon, key)), data.count > EmakiOwnerMap.byteCount,
+              let owners = EmakiOwnerMap(data.prefix(EmakiOwnerMap.byteCount)),
+              let source = CGImageSourceCreateWithData(data.dropFirst(EmakiOwnerMap.byteCount) as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+        else { return nil }
+        return EmakiPainting(image: image, owners: owners)
+    }
+
+    func keep(_ painting: EmakiPainting, of moon: Int, key: String, edition: Int) {
+        guard let picture = Self.encoded(painting.image) else { return }
+        write(painting.owners.data + picture, to: file(moon, key), edition: edition) { self.removePictures(of: [moon]) }
+    }
+
+    private func file(_ moon: Int, _ key: String) -> URL { folder.appending(path: "\(moon)_\(key)") }
+
+    private static func encoded(_ image: CGImage) -> Data? {
+        let data = NSMutableData()
+        guard let to = CGImageDestinationCreateWithData(data, UTType.heic.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(to, image, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
+        return CGImageDestinationFinalize(to) ? data as Data : nil
+    }
+
+    // MARK: - Photo colors
+
+    private var colorsFile: URL { folder.appending(path: "colors.json") }
+
+    /// By photo identifier. Kept because a photo that has moved to iCloud can no longer be read.
+    func colors() -> [String: [[Double]]] {
+        guard let data = try? Data(contentsOf: colorsFile) else { return [:] }
+        return (try? JSONDecoder().decode([String: [[Double]]].self, from: data)) ?? [:]
+    }
+
+    func keep(_ colors: [String: [[Double]]], edition: Int) {
+        guard let data = try? JSONEncoder().encode(colors) else { return }
+        write(data, to: colorsFile, edition: edition)
+    }
+
+    // MARK: - Pictures to share
+
+    /// Where a picture waits for the share sheet, so that it is forgotten with the others.
+    func share(_ png: Data, named name: String, edition: Int) -> URL? {
+        let url = folder.appending(path: "Shared/\(name).png")
+        write(png, to: url, edition: edition)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    // MARK: - Ledger
+
+    func ledger() -> EmakiLedger { ledgerFile.read() }
+
+    func keep(_ ledger: EmakiLedger, edition: Int) {
+        lock.withLock {
+            guard edition == forgettings else { return }
+            attempt { try ledgerFile.write(ledger) }
+        }
+    }
+
+    // MARK: - Forgetting
+
+    /// Call it once the database no longer has what these walks held.
+    func forget(walksFrom dates: [Date]) {
+        guard !dates.isEmpty else { return }
+        lock.withLock {
+            forgettings += 1
+            removePictures(of: Set(dates.map { LunationCalendar.lunation(containing: $0).index }))
+            remove(colorsFile)
+            remove(folder.appending(path: "Shared"))
+        }
+    }
+
+    func forgetEverything() {
+        lock.withLock {
+            forgettings += 1
+            remove(folder)
+            attempt { try ledgerFile.delete() }
+        }
+    }
+
+    private func removePictures(of moons: Set<Int>) {
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] {
+            if let moon = name.split(separator: "_").first.flatMap({ Int($0) }), moons.contains(moon) {
+                remove(folder.appending(path: name))
+            }
+        }
+    }
+
+    // MARK: - Disk
+
+    private func write(_ data: Data, to url: URL, edition: Int, before: () -> Void = {}) {
+        lock.withLock {
+            guard edition == forgettings else { return }
+            before()
+            attempt {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try data.write(to: url, options: .atomic)
+            }
+        }
+    }
+
+    private func remove(_ url: URL) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        attempt { try FileManager.default.removeItem(at: url) }
+    }
+
+    private func attempt(_ work: () throws -> Void) {
+        do { try work() } catch { print("[EmakiShelf] \(error)") }
+    }
+}
