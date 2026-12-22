@@ -74,6 +74,8 @@ struct EmakiScrollView: View {
                 Text(EmakiWords.name(of: leaf.moon))
                     .font(Constants.Typography.displayMedium)
                     .foregroundStyle(Color.ink)
+                    // Large to begin with. Any larger and nothing is left of the painting on a small phone.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 Text("\(EmakiWords.month(of: leaf.moon)) · \(EmakiWords.count(leaf.range.count))")
                     .font(Constants.Typography.caption)
                     .foregroundStyle(Color.fog)
@@ -98,6 +100,10 @@ struct EmakiScrollView: View {
     }
 
     private func line(_ text: String) -> some View {
-        Text(text).font(Constants.Typography.body).foregroundStyle(Color.fog)
+        Text(text)
+            .font(Constants.Typography.body)
+            .foregroundStyle(Color.fog)
+            .multilineTextAlignment(.center)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }

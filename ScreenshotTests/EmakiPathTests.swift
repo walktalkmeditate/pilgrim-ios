@@ -16,7 +16,9 @@ final class EmakiPathTests: ScreenshotTestCase {
         tapTab("Journal")
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Seed 32 walks"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 4)
+        // The journal counts them once the last is saved, and until then the scroll waits behind the saving.
+        let counted = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*3[2-9] walks.*"))
+        XCTAssertTrue(counted.firstMatch.waitForExistence(timeout: 60), "all the walks are saved")
     }
 
     func testFromSealsToAWalkAndBack() {
@@ -66,6 +68,7 @@ final class EmakiPathTests: ScreenshotTestCase {
         chooseFirstWalk()
         XCTAssertTrue(open.waitForExistence(timeout: 5))
         XCTAssertTrue(app.windows.firstMatch.frame.contains(open.frame), "the way to the walk is on the screen")
+        XCTAssertGreaterThan(app.images["emaki_painting"].firstMatch.frame.width, app.windows.firstMatch.frame.width / 2, "the words leave room for the painting")
         capture("emaki_4_large_text")
         chooseFirstWalk()
         XCTAssertTrue(open.waitForNonExistence(timeout: 5), "choosing it again lets the mist lift")

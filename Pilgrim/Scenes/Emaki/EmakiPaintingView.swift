@@ -80,8 +80,7 @@ struct EmakiPaintingView: View {
     @ViewBuilder private var caption: some View {
         VStack(spacing: Constants.UI.Padding.xs) {
             if let walk = found?.walk {
-                Text(walk.isReleased ? "A walk you released" : EmakiWords.day(walk.start))
-                    .font(Constants.Typography.displayMedium).foregroundStyle(Color.ink)
+                title(walk.isReleased ? "A walk you released" : EmakiWords.day(walk.start))
                 Text(walk.isReleased ? EmakiWords.day(walk.start) : distance(walk))
                     .font(Constants.Typography.caption).foregroundStyle(Color.fog)
                 if !walk.isReleased {
@@ -89,12 +88,20 @@ struct EmakiPaintingView: View {
                         .font(Constants.Typography.button).foregroundStyle(Color.stone)
                 }
             } else {
-                Text(EmakiWords.name(of: moon)).font(Constants.Typography.displayMedium).foregroundStyle(Color.ink)
+                title(EmakiWords.name(of: moon))
                 Text("\(EmakiWords.month(of: moon)) · \(EmakiWords.count(leaf?.range.count ?? 0))")
                     .font(Constants.Typography.caption).foregroundStyle(Color.fog)
             }
         }
         .multilineTextAlignment(.center)
+    }
+
+    /// Large to begin with. Any larger and nothing is left of the painting on a small phone.
+    private func title(_ text: String) -> some View {
+        Text(text)
+            .font(Constants.Typography.displayMedium)
+            .foregroundStyle(Color.ink)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private func distance(_ walk: EmakiWalk) -> String {
