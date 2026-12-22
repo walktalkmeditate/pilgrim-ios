@@ -18,7 +18,7 @@ final class EmakiWorkTests: XCTestCase {
 
     private func paint(_ wanted: Switch) throws -> EmakiPainting? {
         let composition = try EmakiFixtures.composition("range")
-        return EmakiWork.$isWanted.withValue({ wanted.isWanted() }) { EmakiPainter.painting(composition) }
+        return EmakiWork.$asking.withValue(.init { wanted.isWanted() }) { EmakiPainter.painting(composition) }
     }
 
     func testUnwantedPainting_isNil() throws {
