@@ -2585,4 +2585,27 @@ Plan 3 has to:
 
 ## Results
 
-Not run yet.
+Built 2026-12-22. The code blocks above are what was planned. The branch differs where building and a fresh review found problems:
+
+| Found | Now |
+|---|---|
+| Archived walks borrowed the sun from later moons | Only from their own moon or earlier, else from the first walk after |
+| Archiving could change a finished moon's sky, season, tree, animal or accents | The ledger keeps everything that was decided, not only the scene |
+| Archiving the walk on an eclipse or solstice took that away | The date of an archived walk still counts |
+| Absurd numbers in an imported file crashed the painter | The reader leaves them out |
+| Photo colors relied on memory that Swift may free | Core Graphics owns it |
+
+| Check | Result |
+|---|---|
+| Full unit suite | 2,083 tests, 0 failures, 43 skipped |
+| Real export, on the owner's Mac | Same ten scenes and visitors. Newly painted: one lunar eclipse, equinox and solstice colors, two nights of falling stars, all from archived walks |
+| That export archived at random, 200 times | No finished moon lost anything but shapes and the marks of archived walks |
+| Deciding all ten moons of 280 walks, on a Mac | 2.5 ms |
+| 2,000 made-up walks in one city, 1,001 places, on a Mac | 3.8 s with a test run going on beside it |
+| Phone | Not measured. No phone was connected |
+
+Plan 3 also has to:
+
+- make the cache key from the whole composition, because visits, animals and accents depend on earlier moons too
+- read again when a walk is archived while reading
+- not make the book from nothing after each walk if a phone needs long for it

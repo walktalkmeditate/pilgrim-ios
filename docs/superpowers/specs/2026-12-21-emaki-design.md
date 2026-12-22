@@ -194,18 +194,17 @@ ten-walk month nearly empty.
 **Remembering it.** When a moon settles, its scene goes into a small ledger
 file with the brush version. So does everything else that was decided for it:
 the visitor, the number of walks, the height of the sun in whole degrees, the
-hemisphere, the kind of great tree, and accents there was no room for. Later archiving then removes shapes from a
-finished painting but does not turn it into a different scene, and a great
-tree stays the same kind of tree. The ledger
-holds no route, date or text. If it is lost, scenes are worked out again.
+hemisphere, the kind of great tree, and accents there was no room for. Later
+archiving then removes shapes from a finished painting and nothing else. A mark
+given to an old walk later still shows. The ledger holds no route, date or
+text. If it is lost, scenes are worked out again.
 
 **Walks from before the Emaki.** Every moon since the first walk is decided the
 first time the Emaki runs, oldest first, even though each is painted only when
 someone scrolls to it. Otherwise a walk archived in between could change an old
 moon's scene. Archiving its own walk sends a visitor away, and no other comes.
-Archiving other walks never does. If a moon has more
-walks than the ledger says, some were imported since, and that moon is decided
-again.
+Archiving other walks never does. If a moon has more walks than the ledger says,
+some were imported since, and that moon is decided again.
 
 ### Moons that break the rules
 
