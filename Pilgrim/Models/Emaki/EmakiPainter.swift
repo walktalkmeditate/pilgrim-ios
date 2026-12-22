@@ -21,6 +21,7 @@ enum EmakiPainter {
         case .meadow: stage = meadow(month)
         case .gates: stage = gates(month)
         }
+        if let visitor = month.visitor { stage?.paintVisitor(visitor, in: composition.scene) }
         return stage?.canvas.image()
     }
 

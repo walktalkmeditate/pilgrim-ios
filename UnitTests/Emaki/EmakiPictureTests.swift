@@ -91,4 +91,9 @@ final class EmakiPictureTests: XCTestCase {
     func testAvenueOfGates() throws {
         try assertPictures("gates", "gates-red-gold", "gates-bloom-gate", "gates-night")
     }
+
+    func testVisitors() throws {
+        try assertPictures("visitor-owl", "visitor-hare", "visitor-crane", "visitor-goose", "visitor-goat", "visitor-crow",
+            "visitor-frog", "visitor-fox", "visitor-kite", "visitor-dragonfly", "visitor-deer", "visitor-turtle")
+    }
 }
