@@ -145,9 +145,25 @@ much paper stays bare. The things in section 3 then take their places in it.
 **Choosing.** Each scene scores the month's amount against a minimum. Below
 the minimum it scores zero. Above it, the score is the amount divided by
 what is typical for this walker in earlier moons, so a scene appears when a
-month is unusual *for you*. Last moon's scene is multiplied by 0.55 and the
-two before it by 0.8. The highest score wins. If every scene scores zero,
-it is One great tree. Ties go to the order of the table.
+month is unusual *for you*. Last moon's scene cannot win again, and the two
+before it are multiplied by 0.8. The highest score wins. One great tree only
+counts when no other scene reaches 1. If every scene scores zero, it is One
+great tree. Ties go to the order of the table.
+
+*Changed by the scene study.* The first rule gave the tree four of ten real
+moons. This one gives it three, uses seven scenes, and never repeats
+back to back.
+
+**No two alike.** A scene is a way of composing, not a fixed layout. Peaks,
+bends, lakes, the bridge and the flock's path move from moon to moon. The
+great tree is also a different tree:
+
+| Season | Tree |
+|---|---|
+| Spring | Blossom or willow |
+| Summer | Broadleaf, pine or willow |
+| Fall | Maple or ginkgo |
+| Winter | Bare, or pine under snow |
 
 **When it settles.** At the new moon, from all of the moon's walks. Until
 then the scene is chosen again after each walk, so a painting in progress can
@@ -190,6 +206,10 @@ the number of visits up to that moon, on the step numbers cairns already use:
 | 42 | A heron |
 | 77 | A small boat |
 | 108 | The moon lies in it, whatever the hour |
+
+The lake appears in Lake country, One great tree, High range and The great
+flock, which have room for it. The other scenes keep the route as a river or
+path, or show none.
 
 Only one lake per painting shows its stage: the most visited. Archived walks
 have no route, so they do not count here. If archiving lowers a lake's
