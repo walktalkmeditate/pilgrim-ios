@@ -11,7 +11,7 @@ extension EmakiPainter {
         // Here the moon's place decides the sides, not the stream of chance.
         let isLeft = stage.moon.x < 0.5, side: Double = isLeft ? 1 : -1
         func across(_ distance: Double) -> Double { 0.5 + side * distance }
-        paintTurningFlock(stage, isLeft: isLeft)
+        stage.shared(by: month.walks.filter { $0.talkMinutes > 0 }) { paintTurningFlock(stage, isLeft: isLeft) }
         stage.paintFarHills(atLeast: 5) { index, count, rise in
             let along = Double(index) / Double(count - 1)
             return EmakiRidge(
@@ -28,17 +28,18 @@ extension EmakiPainter {
             bloom: .init(across(-0.38), 0.868, 0.07),
             gold: (0.775, -side)))
         paintFlockWater(stage, isLeft: isLeft)
-        paintFlockShore(stage, shore: isLeft ? 0.82 : 0.18, side: side)
+        stage.shared(by: month.walks) { paintFlockShore(stage, shore: isLeft ? 0.82 : 0.18, side: side) }
         return stage
     }
 
     private static func paintFlockWater(_ stage: EmakiStage, isLeft: Bool) {
         if let home = stage.returningWalk {
-            stage.paintReturningLake(
-                home, x: EmakiCanvas.w * (isLeft ? 0.36 : 0.64), y: EmakiCanvas.h * 0.925, width: EmakiCanvas.w * 0.5, tilt: 0.17)
+            let x = EmakiCanvas.w * (isLeft ? 0.36 : 0.64), y = EmakiCanvas.h * 0.925
+            stage.owned(by: home) { _ = stage.paintReturningLake(home, x: x, y: y, width: EmakiCanvas.w * 0.5, tilt: 0.17) }
         } else if let walk = stage.month.walks.first {
             let shape = EmakiRiverShape(sway: 0.26, power: 1.4, nearWidth: 60)
-            stage.paintFlow(stage.riverPoints(walk, far: EmakiCanvas.h * 0.845, near: EmakiCanvas.h * 1.01, shape))
+            let stream = stage.riverPoints(walk, far: EmakiCanvas.h * 0.845, near: EmakiCanvas.h * 1.01, shape)
+            stage.owned(by: walk) { stage.paintFlow(stream) }
         }
     }
 

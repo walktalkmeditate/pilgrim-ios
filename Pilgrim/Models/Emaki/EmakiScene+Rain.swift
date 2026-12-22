@@ -19,7 +19,7 @@ extension EmakiPainter {
             bloom: .init(stage.across(-0.3), 0.474, 0.07),
             birds: .init(stage.across(0.12), 0.3, 0.2),
             gold: (0.375, facing)))
-        paintBridge(stage, facing: facing)
+        stage.shared(by: month.walks) { paintBridge(stage, facing: facing) }
         paintRainyBank(stage)
         paintRainfall(stage, facing: facing)
         return stage

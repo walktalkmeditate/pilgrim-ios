@@ -80,6 +80,10 @@ extension EmakiStage {
                 }
             }
         }
+        canvas.claimMiddles(EmakiCanvas.Box(x0: 0, y0: Double(y0), x1: EmakiCanvas.w, y1: Double(y1))) { x, y in
+            let row = Int(y)
+            return row >= y0 && row < y1 && shore.values[(row - y0) * width + Int(x)] < 0
+        }
     }
 
     /// Distance from every nearby pixel to one step of the stream, less its half width.

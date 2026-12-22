@@ -58,6 +58,10 @@ extension EmakiStage {
                 }
             }
         }
+        canvas.claimMiddles(EmakiCanvas.Box(x0: frame.minX, y0: frame.minY, x1: frame.maxX, y1: frame.maxY)) { px, py in
+            let column = Int(px), row = Int(py)
+            return line.columns.contains(column) && line.rows.contains(row) && line.isWater[line.place(column, row)]
+        }
         return EmakiLake(outline: outline, x: x, y: y, width: width, tilt: tilt, scale: scale) { px, py in
             let column = Int(px), row = Int(py)
             guard px > Double(line.columns.lowerBound), px < Double(line.columns.upperBound),
@@ -176,10 +180,12 @@ extension EmakiStage {
             let size = 0.55 + 0.45 * (longest > 0 ? walk.km / longest : 1)
             let rise = (0.22 + 0.78 * max(main, other)) * EmakiMath.mix(1, 0.36, q)
             let h = peak * rise * size * (0.82 + r() * 0.3), foot = base + EmakiCanvas.h * 0.05 * (q - 0.5)
-            canvas.paintRidge(EmakiRidge(
-                x: x * EmakiCanvas.w, width: EmakiCanvas.w * (0.15 + 0.17 * size) * EmakiMath.mix(1.15, 0.85, q), height: h,
-                base: foot, seed: Double(index) * 5.31 + count, tone: EmakiMath.mix(0.3, 0.66, pow(q, 1.3)),
-                pigment: ground.land, foot: ground.foot, sharp: EmakiMath.mix(1.5, 0.6, q), mist: EmakiMath.mix(1.25, 1, q)))
+            owned(by: [.released(index)]) {
+                canvas.paintRidge(EmakiRidge(
+                    x: x * EmakiCanvas.w, width: EmakiCanvas.w * (0.15 + 0.17 * size) * EmakiMath.mix(1.15, 0.85, q), height: h,
+                    base: foot, seed: Double(index) * 5.31 + count, tone: EmakiMath.mix(0.3, 0.66, pow(q, 1.3)),
+                    pigment: ground.land, foot: ground.foot, sharp: EmakiMath.mix(1.5, 0.6, q), mist: EmakiMath.mix(1.25, 1, q)))
+            }
             if walk.sunElevation < -6 {
                 lights.append((x * EmakiCanvas.w + (r() - 0.5) * 90, foot - h * 0.1, 6 + 6 * q))
             }

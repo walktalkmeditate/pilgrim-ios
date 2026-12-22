@@ -23,11 +23,14 @@ extension EmakiPainter {
             gold: (0.585, -facing)))
         if let walk = month.walks.first {
             let shape = EmakiRiverShape(endX: stage.isLeft ? 0.7 : 0.3, sway: 0.3, nearWidth: 70)
-            stage.paintFlow(stage.riverPoints(walk, far: height * 0.67, near: height * 0.99, shape), tone: 0.9)
+            let stream = stage.riverPoints(walk, far: height * 0.67, near: height * 0.99, shape)
+            stage.owned(by: walk) { stage.paintFlow(stream, tone: 0.9) }
         }
         let speeds = month.walks.map(\.windSpeed).sorted(), middle = speeds.isEmpty ? 0 : speeds[speeds.count / 2]
         let wind = EmakiMath.clamp(middle / 12, 0.3, 1)
-        for bed in ReedBed.all { paintReeds(bed, wind: wind, facing: facing, on: stage) }
+        stage.shared(by: month.walks) {
+            for bed in ReedBed.all { paintReeds(bed, wind: wind, facing: facing, on: stage) }
+        }
         stage.place(EmakiSpots(stones: .init(stage.across(0.25), 0.838, 0.9), flowers: .init(stage.across(0.39), 0.85, 1.1)))
         stage.paintPilgrim(x: width * (stage.isLeft ? 0.84 : 0.16), y: height * 0.815, height: 66, facing: -facing)
         paintDrift(facing: facing, on: stage)

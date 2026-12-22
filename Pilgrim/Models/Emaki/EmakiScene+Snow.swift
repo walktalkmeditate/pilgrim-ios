@@ -14,11 +14,14 @@ extension EmakiPainter {
         stage.wash(.slate) { x, y in 0.3 * (0.8 + 0.4 * noise.fractal(x * 0.004, y * 0.01, 3)) }
         for index in month.released.indices {
             let place = (Double(index) * 0.618 + 0.2).truncatingRemainder(dividingBy: 1)
-            stage.canvas.paintRidge(EmakiRidge(
+            let ridge = EmakiRidge(
                 x: place * width, width: width * 0.3, height: height * (0.06 + 0.06 * r()), base: height * 0.475,
-                seed: Double(index) * 4.1 + 1, tone: 0.62, pigment: .slate, foot: .slate, snow: 1.1, sharp: 1.2))
+                seed: Double(index) * 4.1 + 1, tone: 0.62, pigment: .slate, foot: .slate, snow: 1.1, sharp: 1.2)
+            stage.owned(by: [.released(index)]) { stage.canvas.paintRidge(ridge) }
         }
-        for index in 0..<5 { paintDriftedField(index, on: stage) }
+        stage.shared(by: month.walks) {
+            for index in 0..<5 { paintDriftedField(index, on: stage) }
+        }
         stage.paintAir(horizon: 0.465)
         stage.place(EmakiSpots(
             gate: .init(stage.across(-0.28), 0.64, 92),
@@ -28,7 +31,7 @@ extension EmakiPainter {
             stones: .init(stage.across(0.2), 0.905, 1),
             birds: .init(stage.across(-0.1), 0.3, 0.2),
             gold: (0.415, -facing)))
-        if let walk = month.walks.first { paintFootprints(of: walk, facing: facing, on: stage) }
+        if let walk = month.walks.first { stage.owned(by: walk) { paintFootprints(of: walk, facing: facing, on: stage) } }
         for _ in 0..<900 {
             let x = r() * width, y = r() * height * 0.97, radius = 0.6 + pow(r(), 5) * 6
             stage.canvas.paintDot(x: x, y: y, radius: radius, amount: 0.55 + r() * 0.4, color: EmakiPigment(0.99, 0.99, 0.985))

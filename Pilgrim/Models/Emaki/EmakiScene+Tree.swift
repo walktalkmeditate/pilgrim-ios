@@ -10,16 +10,21 @@ extension EmakiPainter {
         paintTreeDistance(stage)
         stage.place(EmakiSpots(gold: (0.625, -facing)))
         if let home = stage.returningWalk {
-            stage.paintReturningLake(home, x: width * (stage.isLeft ? 0.36 : 0.64), y: height * 0.9, width: width * 0.58, tilt: 0.27)
+            stage.owned(by: home) {
+                _ = stage.paintReturningLake(home, x: width * (stage.isLeft ? 0.36 : 0.64), y: height * 0.9, width: width * 0.58, tilt: 0.27)
+            }
         } else if let walk = month.walks.first {
-            stage.paintLake(walk, x: width * (stage.isLeft ? 0.34 : 0.66), y: height * 0.895, width: width * 0.5, tilt: 0.26, depth: 0.35)
+            let x = width * (stage.isLeft ? 0.34 : 0.66), y = height * 0.895
+            stage.owned(by: walk) { _ = stage.paintLake(walk, x: x, y: y, width: width * 0.5, tilt: 0.26, depth: 0.35) }
         }
         let foot = CGPoint(width * (stage.isLeft ? 0.62 : 0.38), height * 0.765), tall = height * 0.5
         let dress = GreatTree(month: month, marks: stage.marks, leaf: stage.ground.leaf, roll: stage.r())
-        switch dress.kind {
-        case .pine: stage.paintGreatPine(at: foot, height: tall, leaning: -facing, isSnowy: dress.isCold)
-        case .willow: stage.paintGreatWillow(at: foot, height: tall, leaning: -facing)
-        case .bare, .broad, .ginkgo: stage.paintCrown(dress, at: foot, height: tall, leaning: -facing)
+        stage.shared(by: month.walks) {
+            switch dress.kind {
+            case .pine: stage.paintGreatPine(at: foot, height: tall, leaning: -facing, isSnowy: dress.isCold)
+            case .willow: stage.paintGreatWillow(at: foot, height: tall, leaning: -facing)
+            case .bare, .broad, .ginkgo: stage.paintCrown(dress, at: foot, height: tall, leaning: -facing)
+            }
         }
         stage.canvas.paintRidge(EmakiRidge(
             x: foot.x, width: width * 0.44, height: 24, base: foot.y + 22, seed: Double(month.id) + 2, tone: 0.85,

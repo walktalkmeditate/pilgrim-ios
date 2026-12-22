@@ -127,6 +127,10 @@ extension EmakiStage {
                 canvas.lift(row * EmakiCanvas.width + column, amount, EmakiPigment(0.86, 0.67, 0.33) * shade)
             }
         }
+        for bar in bars {
+            let left = bar.x - bar.half, right = bar.x + bar.half
+            canvas.claim(EmakiCanvas.Box(x0: left, y0: bar.y - bar.radius, x1: right, y1: bar.y + bar.radius)) { _, _ in true }
+        }
     }
 
     func paintLantern(x: Double, y: Double, radius: Double) {
@@ -141,6 +145,7 @@ extension EmakiStage {
             }
         }
         canvas.paintDot(x: x, y: y, radius: max(1, radius * 0.1), amount: 0.95, color: EmakiPigment(1, 0.97, 0.84))
+        canvas.claim(EmakiCanvas.Box(x0: x - radius, y0: y - radius, x1: x + radius, y1: y + radius)) { _, _ in true }
     }
 
     func paintHaze(seed: Double, y: Double, _ r: EmakiRandom) {

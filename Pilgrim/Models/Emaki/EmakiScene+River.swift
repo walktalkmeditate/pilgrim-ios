@@ -18,8 +18,9 @@ extension EmakiPainter {
         shape.nearWidth = 70 + r() * 55
         shape.power = 1.45 + r() * 0.3
         let stream = stage.riverPoints(longest, far: height * 0.375, near: height * 1.04, shape)
-        stage.paintFlow(stream)
-        paintBanks(along: stream, on: stage)
+        stage.owned(by: longest) { stage.paintFlow(stream) }
+        let others = month.walks.filter { $0.index != longest.index }
+        paintBanks(of: others.isEmpty ? [longest] : others, along: stream, on: stage)
         paintShore(of: stream, facing: facing, on: stage)
         return stage
     }
@@ -29,26 +30,31 @@ extension EmakiPainter {
         stream.min { abs($0.y - y) < abs($1.y - y) } ?? EmakiRiverPoint(x: EmakiCanvas.w / 2, y: y, halfWidth: 0)
     }
 
-    private static func paintBanks(along stream: [EmakiRiverPoint], on stage: EmakiStage) {
+    private static func paintBanks(of walks: [EmakiMonth.Walk], along stream: [EmakiRiverPoint], on stage: EmakiStage) {
         let r = stage.r, count = 8 + Int(r() * 4), beat = Int(r() * 3)
         for index in 0..<count {
-            let q = Double(index) / Double(count - 1), y = EmakiCanvas.h * EmakiMath.mix(0.395, 0.9, pow(q, 1.3))
-            let water = crossing(stream, y), side: Double = water.x > EmakiCanvas.w * 0.5 ? -1 : 1
-            let width = EmakiCanvas.w * EmakiMath.mix(0.22, 0.4, q), turned = (index + beat) % 3 == 2 ? -side : side
-            stage.canvas.paintRidge(EmakiRidge(
-                x: water.x + turned * (water.halfWidth * 0.8 + width * 0.9), width: width,
-                height: EmakiCanvas.h * EmakiMath.mix(0.04, 0.135, q) * (0.8 + r() * 0.4), base: y,
-                seed: Double(stage.month.id) + Double(index) * 5.7, tone: EmakiMath.mix(0.42, 0.92, q),
-                pigment: stage.ground.land, foot: stage.ground.foot, sharp: EmakiMath.mix(0.9, 0.5, q), mist: 0.95))
-            guard index % 3 == 1 else { continue }
-            let scale = EmakiMath.mix(0.45, 1.2, q)
-            for pine in 0..<3 {
-                let away = water.halfWidth + (40 + Double(pine) * 34) * scale
-                let height = 125 * scale * (0.7 + r() * 0.5), tilt = (r() - 0.5) * 0.5
-                stage.canvas.sketchPine(x: water.x - turned * away, y: y + Double(pine) * 4, height: height, r, lean: tilt)
-            }
-            stage.canvas.press(stage.ground.land, 1.2, grain: 0.35)
+            stage.owned(by: walks[index % walks.count]) { paintBank(index, of: count, beat: beat, along: stream, on: stage) }
         }
+    }
+
+    private static func paintBank(_ index: Int, of count: Int, beat: Int, along stream: [EmakiRiverPoint], on stage: EmakiStage) {
+        let r = stage.r
+        let q = Double(index) / Double(count - 1), y = EmakiCanvas.h * EmakiMath.mix(0.395, 0.9, pow(q, 1.3))
+        let water = crossing(stream, y), side: Double = water.x > EmakiCanvas.w * 0.5 ? -1 : 1
+        let width = EmakiCanvas.w * EmakiMath.mix(0.22, 0.4, q), turned = (index + beat) % 3 == 2 ? -side : side
+        stage.canvas.paintRidge(EmakiRidge(
+            x: water.x + turned * (water.halfWidth * 0.8 + width * 0.9), width: width,
+            height: EmakiCanvas.h * EmakiMath.mix(0.04, 0.135, q) * (0.8 + r() * 0.4), base: y,
+            seed: Double(stage.month.id) + Double(index) * 5.7, tone: EmakiMath.mix(0.42, 0.92, q),
+            pigment: stage.ground.land, foot: stage.ground.foot, sharp: EmakiMath.mix(0.9, 0.5, q), mist: 0.95))
+        guard index % 3 == 1 else { return }
+        let scale = EmakiMath.mix(0.45, 1.2, q)
+        for pine in 0..<3 {
+            let away = water.halfWidth + (40 + Double(pine) * 34) * scale
+            let height = 125 * scale * (0.7 + r() * 0.5), tilt = (r() - 0.5) * 0.5
+            stage.canvas.sketchPine(x: water.x - turned * away, y: y + Double(pine) * 4, height: height, r, lean: tilt)
+        }
+        stage.canvas.press(stage.ground.land, 1.2, grain: 0.35)
     }
 
     private static func paintShore(of stream: [EmakiRiverPoint], facing: Double, on stage: EmakiStage) {

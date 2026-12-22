@@ -24,7 +24,9 @@ extension EmakiPainter {
 
         let phase = r()
         var stand = (x: width / 2, y: height * 0.9, side: facing)
-        for (index, walk) in month.walks.enumerated() { stand = paintWalkedLake(walk, at: index, phase: phase, on: stage) }
+        for (index, walk) in month.walks.enumerated() {
+            stand = stage.owned(by: walk) { paintWalkedLake(walk, at: index, phase: phase, on: stage) }
+        }
         let x = EmakiMath.clamp(stand.x, 60, width - 60)
         stage.place(EmakiSpots(
             stones: .init(EmakiMath.clamp(x / width + stand.side * 0.1, 0.1, 0.9), stand.y / height + 0.022, 0.8),

@@ -19,6 +19,9 @@ final class EmakiCanvas {
     /// What mist and water lift toward. Night scenes change it part way.
     var paper: EmakiPigment
     var damp = 1.0
+    var owners = EmakiOwnerMap()
+    /// Whose marks are being painted right now.
+    var claimants: [EmakiOwner] = []
     let brush: CGContext
     private let mask: UnsafeMutablePointer<UInt8>
     private let noise = EmakiNoise.shared
@@ -97,6 +100,11 @@ final class EmakiCanvas {
             for x in x0..<x1 {
                 let value = mask[y * Self.width + x]
                 if value != 0 { apply(y * Self.width + x, x, y, Double(value) / 255) }
+            }
+        }
+        claim(box) { x, y in
+            stride(from: y, to: y + Self.ownerCell, by: 3).contains { row in
+                stride(from: x, to: x + Self.ownerCell, by: 3).contains { mask[row * Self.width + $0] > 60 }
             }
         }
         mask.update(repeating: 0, count: Self.width * Self.height)

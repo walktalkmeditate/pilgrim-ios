@@ -18,7 +18,9 @@ extension EmakiPainter {
             gold: (0.565, facing)))
         if let home = stage.returningWalk {
             let width = EmakiCanvas.w, y = EmakiCanvas.h * 0.945
-            stage.paintReturningLake(home, x: width * (stage.isLeft ? 0.58 : 0.42), y: y, width: width * 0.5, tilt: 0.19)
+            stage.owned(by: home) {
+                _ = stage.paintReturningLake(home, x: width * (stage.isLeft ? 0.58 : 0.42), y: y, width: width * 0.5, tilt: 0.19)
+            }
             stage.paintPilgrim(x: width * (stage.isLeft ? 0.2 : 0.8), y: y, height: 50, facing: facing)
         } else if let walk = month.walks.last {
             paintPath(of: walk, facing: facing, on: stage)
@@ -31,12 +33,13 @@ extension EmakiPainter {
         let shape = EmakiRiverShape(
             startX: stage.across(-0.14), endX: stage.across(0.12), sway: 0.16, power: 1.2, farWidth: 1, nearWidth: 48)
         let stream = stage.riverPoints(walk, far: EmakiCanvas.h * 0.885, near: EmakiCanvas.h * 1.02, shape)
-        stage.paintFlow(stream)
+        stage.owned(by: walk) { stage.paintFlow(stream) }
         stage.place(EmakiSpots(stones: .init(stage.across(-0.19), 0.965, 0.8), flowers: .init(stage.across(0.2), 0.965, 0.9)))
         stage.paintPilgrim(x: stream[70].x - facing * 70, y: stream[70].y + 8, height: 46, facing: facing)
     }
 
     private struct Climb {
+        let owner: EmakiOwner
         let height: Double
         let profile: [Double]?
     }
@@ -45,8 +48,8 @@ extension EmakiPainter {
     private static func raiseMountains(_ stage: EmakiStage) {
         let month = stage.month, r = stage.r
         // Released walks have no climb left, so each stands for a modest hill.
-        let climbs = month.walks.map { Climb(height: $0.climb, profile: $0.profile) }
-            + month.released.map { _ in Climb(height: 60, profile: nil) }
+        let climbs = month.walks.map { Climb(owner: .walk($0.index), height: $0.climb, profile: $0.profile) }
+            + month.released.indices.map { Climb(owner: .released($0), height: 60, profile: nil) }
         let top = climbs.map(\.height).max() ?? 0, highest = top == 0 ? 1 : top
         let tiers = 5 + Int(r() * 3), perTier = min(5, (climbs.count + tiers - 1) / tiers)
         var waiting = climbs.enumerated().sorted { ($0.element.height, $0.offset) < ($1.element.height, $1.offset) }.map(\.element)[...]
@@ -62,22 +65,24 @@ extension EmakiPainter {
                 let seed = Double(month.id) + Double(tier) * 7.3 + Double(place) * 3.1
                 let depth = EmakiMath.mix(0.34, 0.98, pow(q, 1.2))
                 guard let main, place == perTier - 1 else {
-                    _ = waiting.popFirst()
+                    let small = waiting.popFirst() ?? main
                     let side: Double = place % 2 == 1 ? 1 : -1
                     let x = focus + side * (0.16 + 0.13 * Double(place)) + (r() - 0.5) * 0.08
                     let height = EmakiMath.mix(0.105, 0.085, q) * (0.7 + r() * 0.5)
-                    stage.canvas.paintRidge(EmakiRidge(
+                    let ridge = EmakiRidge(
                         x: EmakiMath.clamp(x, -0.05, 1.05) * EmakiCanvas.w, width: EmakiCanvas.w * EmakiMath.mix(0.2, 0.3, q),
                         height: EmakiCanvas.h * height, base: base + 16, seed: seed, tone: depth * 0.8,
-                        pigment: stage.ground.land, foot: stage.ground.foot, snow: snow, sharp: 1.1, mist: 1.05))
+                        pigment: stage.ground.land, foot: stage.ground.foot, snow: snow, sharp: 1.1, mist: 1.05)
+                    stage.owned(by: small.map { [$0.owner] } ?? []) { stage.canvas.paintRidge(ridge) }
                     continue
                 }
                 let share = 0.72 + 0.28 * main.height / highest
                 let height = (tier == 0 ? tall : 1) * EmakiMath.mix(0.225, 0.17, q) * share
-                stage.canvas.paintRidge(EmakiRidge(
+                let ridge = EmakiRidge(
                     x: focus * EmakiCanvas.w, width: EmakiCanvas.w * EmakiMath.mix(0.3, 0.42, q), height: EmakiCanvas.h * height,
                     base: base, seed: seed, tone: depth, pigment: stage.ground.land, foot: stage.ground.foot,
-                    snow: snow, sharp: 1.75, mist: 1.05, profile: main.profile.map(outline)))
+                    snow: snow, sharp: 1.75, mist: 1.05, profile: main.profile.map(outline))
+                stage.owned(by: [main.owner]) { stage.canvas.paintRidge(ridge) }
             }
             if tier < tiers - 1 {
                 stage.canvas.paintMist(at: base + 12, height: 22 + 14 * q, amount: 0.62, seed: Double(tier) * 3)

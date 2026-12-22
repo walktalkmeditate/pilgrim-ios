@@ -23,7 +23,7 @@ extension EmakiPainter {
         if let walk = month.walks.last {
             let shape = EmakiRiverShape(startX: stage.isLeft ? 0.6 : 0.4, endX: stage.isLeft ? 0.32 : 0.68, sway: 0.18, nearWidth: 34)
             path = stage.riverPoints(walk, far: height * 0.355, near: height * 0.72, shape)
-            stage.paintFlow(path)
+            stage.owned(by: walk) { stage.paintFlow(path) }
         }
         stage.paintAir(horizon: 0.345)
         stage.place(EmakiSpots(
@@ -35,16 +35,18 @@ extension EmakiPainter {
             birds: .init(stage.across(-0.05), 0.225, 0.16),
             gold: (0.278, -facing)))
         stage.paintPilgrim(x: crossing(path, height * 0.445).x + facing * 62, y: height * 0.447, height: 46, facing: -facing)
-        let blooms = month.walks.flatMap(\.photos).filter { !$0.isEmpty }.map(Bloom.init)
+        let blooms = stage.marks.photos.map { Bloom(of: $0.walk, photo: $0.colors) }
         for bed in FlowerBed.all { plant(bed, with: blooms, on: stage) }
         return stage
     }
 
     private struct Bloom {
+        let walk: EmakiMonth.Walk
         let petal, heart: EmakiPigment
         let isPale: Bool
 
-        init(photo: [[Double]]) {
+        init(of walk: EmakiMonth.Walk, photo: [[Double]]) {
+            self.walk = walk
             let main = photo[0], accent = photo.count > 1 ? photo[1] : photo[0]
             petal = EmakiInk.matching(red: main[0], green: main[1], blue: main[2]).blended(.slate, 0.16)
             heart = EmakiInk.matching(red: accent[0], green: accent[1], blue: accent[2])
@@ -72,10 +74,11 @@ extension EmakiPainter {
     private static func plant(_ bed: FlowerBed, with blooms: [Bloom], on stage: EmakiStage) {
         let flowers = sketchStems(bed, kinds: blooms.count, on: stage)
         sketchGrass(bed, on: stage)
-        stage.canvas.press(stage.ground.leaf, EmakiMath.mix(0.55, 1.05, bed.nearness))
+        stage.shared(by: stage.month.walks) { stage.canvas.press(stage.ground.leaf, EmakiMath.mix(0.55, 1.05, bed.nearness)) }
         for (index, bloom) in blooms.enumerated() {
             let mine = flowers.filter { $0.bloom == index }
-            if !mine.isEmpty { paint(mine, as: bloom, kind: index % 3, seeds: bed.layer > 2 ? 14 : 2, on: stage) }
+            if mine.isEmpty { continue }
+            stage.owned(by: bloom.walk) { paint(mine, as: bloom, kind: index % 3, seeds: bed.layer > 2 ? 14 : 2, on: stage) }
         }
     }
 

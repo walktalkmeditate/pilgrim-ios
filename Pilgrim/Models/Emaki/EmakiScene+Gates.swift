@@ -14,9 +14,12 @@ extension EmakiPainter {
         stage.place(EmakiSpots(birds: .init(0.5, 0.315, 0.1), gold: (0.445, facing)))
         for index in stride(from: count - 1, through: 0, by: -1) {
             let q = 1 - Double(index) / Double(count), here = avenue.at(Double(index))
-            paintCedars(beside: avenue.at(Double(index) + 0.35), nearness: q, on: stage)
-            paintPaving(avenue, from: index, on: stage)
-            stage.paintGate(x: here.x, y: here.y, height: EmakiCanvas.h * 0.485 * here.scale, tone: EmakiMath.mix(0.5, 0.92, q))
+            let walk = month.walks.isEmpty ? nil : month.walks[index % month.walks.count]
+            stage.owned(by: walk) {
+                paintCedars(beside: avenue.at(Double(index) + 0.35), nearness: q, on: stage)
+                paintPaving(avenue, from: index, on: stage)
+                stage.paintGate(x: here.x, y: here.y, height: EmakiCanvas.h * 0.485 * here.scale, tone: EmakiMath.mix(0.5, 0.92, q))
+            }
             if index > 0 {
                 stage.canvas.paintMist(
                     at: here.y - 10, height: EmakiCanvas.h * 0.055 * here.scale + 12, amount: 0.4, seed: Double(index) * 3)

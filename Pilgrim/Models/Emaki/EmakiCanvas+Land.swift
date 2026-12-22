@@ -121,6 +121,10 @@ extension EmakiCanvas {
                 self.ink(index, density * turn * 1.05, ridge.foot)
             }
         }
+        claimMiddles(Box(x0: Double(x0), y0: highest, x1: Double(x1), y1: ridge.base)) { x, y in
+            let place = Int(x) - x0
+            return peaks.indices.contains(place) && y >= ridge.base - peaks[place] && y <= ridge.base
+        }
     }
 
     func paintMist(at y: Double, height: Double, amount: Double, seed: Double = 0) {

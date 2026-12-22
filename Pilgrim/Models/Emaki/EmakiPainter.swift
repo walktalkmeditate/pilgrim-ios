@@ -1,11 +1,18 @@
 import CoreGraphics
 
+struct EmakiPainting {
+    let image: CGImage
+    let owners: EmakiOwnerMap
+}
+
 /// Turns one moon's values into a picture. Slow enough that callers must
 /// stay off the main thread.
 enum EmakiPainter {
-    static func paint(_ composition: EmakiComposition) -> CGImage? {
+    static func paint(_ composition: EmakiComposition) -> CGImage? { painting(composition)?.image }
+
+    static func painting(_ composition: EmakiComposition) -> EmakiPainting? {
         let month = composition.month
-        if month.rule == .noWalks { return emptyMoon(month)?.canvas.image() }
+        if month.rule == .noWalks { return emptyMoon(month).flatMap(finished) }
         let stage: EmakiStage?
         switch composition.scene {
         case .range: stage = range(month)
@@ -23,7 +30,11 @@ enum EmakiPainter {
         }
         if let visitor = month.visitor { stage?.paintVisitor(visitor, in: composition.scene) }
         if let rule = month.rule, rule != .noWalks { stage?.finish(rule) }
-        return stage?.canvas.image()
+        return stage.flatMap(finished)
+    }
+
+    private static func finished(_ stage: EmakiStage) -> EmakiPainting? {
+        stage.canvas.image().map { EmakiPainting(image: $0, owners: stage.canvas.owners) }
     }
 
     /// No walks at all: bare paper, sky and moon.

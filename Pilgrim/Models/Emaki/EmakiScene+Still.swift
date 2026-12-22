@@ -8,7 +8,7 @@ extension EmakiPainter {
             horizon: 0.5, glow: 0.62, skyReach: 0.46, glowHeight: 0.4, moonY: 0.235, moonRadius: 0.105)) else { return nil }
         let facing: Double = stage.isLeft ? 1 : -1
         stage.paintReleasedRange(base: 0.485)
-        paintFarShore(stage)
+        stage.shared(by: month.walks) { paintFarShore(stage) }
         stage.paintAir(horizon: 0.485)
         stage.place(EmakiSpots(
             gate: .init(stage.across(-0.12), 0.505, 74),
@@ -18,7 +18,7 @@ extension EmakiPainter {
             birds: .init(stage.across(-0.05), 0.345, 0.2),
             gold: (0.418, -facing)))
         reflect(stage)
-        paintNearShore(stage)
+        stage.shared(by: month.walks) { paintNearShore(stage) }
         stage.place(EmakiSpots(stones: .init(stage.across(0.27), 0.902, 0.9), flowers: .init(stage.across(0.2), 0.905, 1)))
         stage.paintPilgrim(
             x: EmakiCanvas.w * (stage.isLeft ? 0.66 : 0.34), y: EmakiCanvas.h * 0.893, height: 64, facing: -facing)

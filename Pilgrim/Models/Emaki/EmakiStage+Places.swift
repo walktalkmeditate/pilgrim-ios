@@ -5,8 +5,9 @@ import Foundation
 struct EmakiMarks {
     let hasRedTree, hasBlossom, hasGate, hasGold, hasGrove, hasRain, isOvercast: Bool
     let talkMinutes: Double
-    let photos: [[[Double]]]
-    let waypoints, nightWalks: Int
+    let photos: [(walk: EmakiMonth.Walk, colors: [[Double]])]
+    let waypoints: Int
+    let nightWalks: [EmakiMonth.Walk]
 
     init(_ walks: [EmakiMonth.Walk]) {
         hasRedTree = walks.contains { $0.mark == .transformative }
@@ -17,9 +18,9 @@ struct EmakiMarks {
         hasRain = walks.contains { $0.condition == .rain }
         isOvercast = walks.contains { $0.condition == .overcast }
         talkMinutes = walks.map(\.talkMinutes).max() ?? 0
-        photos = walks.flatMap(\.photos).filter { !$0.isEmpty }
+        photos = walks.flatMap { walk in walk.photos.filter { !$0.isEmpty }.map { (walk, $0) } }
         waypoints = walks.map(\.waypoints).reduce(0, +)
-        nightWalks = walks.filter { $0.sunElevation < -6 }.count
+        nightWalks = walks.filter { $0.sunElevation < -6 }
     }
 }
 
@@ -46,25 +47,41 @@ extension EmakiStage {
     func place(_ spots: EmakiSpots) {
         let width = EmakiCanvas.w, height = EmakiCanvas.h
         if let spot = spots.gate, marks.hasGate {
-            paintGate(x: spot.x * width, y: spot.y * height, height: spot.size, tone: spot.tone)
+            owned(by: month.walks.first(where: \.honorArrival)) {
+                paintGate(x: spot.x * width, y: spot.y * height, height: spot.size, tone: spot.tone)
+            }
         }
-        if let spot = spots.grove, marks.hasGrove { paintGrove(x: spot.x * width, y: spot.y * height, scale: spot.size) }
+        if let spot = spots.grove, marks.hasGrove {
+            owned(by: walk(marked: .peaceful)) { paintGrove(x: spot.x * width, y: spot.y * height, scale: spot.size) }
+        }
         if let spot = spots.red, marks.hasRedTree {
-            paintBlossom(x: spot.x * width, y: spot.y * height, height: spot.size * height, chance(3), pigment: .leafRed)
+            owned(by: walk(marked: .transformative)) {
+                paintBlossom(x: spot.x * width, y: spot.y * height, height: spot.size * height, chance(3), pigment: .leafRed)
+            }
         }
         if let spot = spots.bloom, marks.hasBlossom {
-            paintBlossom(x: spot.x * width, y: spot.y * height, height: spot.size * height, chance(4), pigment: .blossomPink)
+            owned(by: month.walks.first { $0.seekArrivals > 0 }) {
+                paintBlossom(x: spot.x * width, y: spot.y * height, height: spot.size * height, chance(4), pigment: .blossomPink)
+            }
         }
         if let spot = spots.stones, marks.waypoints > 0 {
-            paintStones(marks.waypoints, x: spot.x * width, y: spot.y * height, scale: spot.size)
+            shared(by: month.walks.filter { $0.waypoints > 0 }) {
+                paintStones(marks.waypoints, x: spot.x * width, y: spot.y * height, scale: spot.size)
+            }
         }
         if let spot = spots.flowers, !marks.photos.isEmpty { paintBeds(x: spot.x * width, y: spot.y * height, scale: spot.size) }
         if let spot = spots.birds, marks.talkMinutes > 2 {
             let isFlock = marks.talkMinutes > 30, paint = isFlock ? paintMurmur : paintBirds
-            paint(marks.talkMinutes, spot.x * width, spot.y * height, spot.size, chance(13))
+            owned(by: month.walks.first { $0.talkMinutes == marks.talkMinutes }) {
+                paint(marks.talkMinutes, spot.x * width, spot.y * height, spot.size, chance(13))
+            }
         }
-        if let gold = spots.gold, marks.hasGold { paintGold(at: gold.y * height, side: gold.side) }
+        if let gold = spots.gold, marks.hasGold {
+            owned(by: walk(marked: .extraordinary)) { paintGold(at: gold.y * height, side: gold.side) }
+        }
     }
+
+    private func walk(marked mark: EmakiMark) -> EmakiMonth.Walk? { month.walks.first { $0.mark == mark } }
 
     /// Up to four photos, side by side.
     private func paintBeds(x: Double, y: Double, scale: Double) {
@@ -72,7 +89,8 @@ extension EmakiStage {
         for index in 0..<shown {
             let step = ((Double(index) + 0.5) / share * 160).rounded(.down)
             let along = (step / 160 - 0.5) * 150 * scale * share / 2
-            paintFlowers(marks.photos[index], at: CGPoint(x + along, y), scale: scale, share: share, r)
+            let photo = marks.photos[index]
+            owned(by: photo.walk) { paintFlowers(photo.colors, at: CGPoint(x + along, y), scale: scale, share: share, r) }
         }
     }
 
@@ -89,7 +107,9 @@ extension EmakiStage {
     /// Far hills: at least `count`, so the page has a horizon; more and taller for each released walk.
     func paintFarHills(atLeast count: Int, _ ridge: (_ index: Int, _ count: Int, _ rise: Double) -> EmakiRidge) {
         let released = month.released.count, shown = max(count, min(9, released)), rise = 1 + min(0.9, Double(released) * 0.06)
-        for index in 0..<shown { canvas.paintRidge(ridge(index, shown, rise)) }
+        for index in 0..<shown {
+            owned(by: released == 0 ? [] : [.released(index % released)]) { canvas.paintRidge(ridge(index, shown, rise)) }
+        }
     }
 
     /// Weather that is not the scene's own subject stays in the distance.
@@ -113,10 +133,10 @@ extension EmakiStage {
             }
             canvas.press(.slate, 0.8)
         }
-        for index in 0..<min(6, marks.nightWalks) {
+        for (index, walk) in marks.nightWalks.prefix(6).enumerated() {
             let x = (Double(index) * 0.618 + 0.23).truncatingRemainder(dividingBy: 1)
             let y = (horizon + 0.008 + r() * 0.012) * height
-            paintLantern(x: EmakiMath.mix(0.06, 0.94, x) * width, y: y, radius: 7 + r() * 3)
+            owned(by: walk) { paintLantern(x: EmakiMath.mix(0.06, 0.94, x) * width, y: y, radius: 7 + r() * 3) }
         }
     }
 }

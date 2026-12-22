@@ -15,7 +15,9 @@ extension EmakiPainter {
             gate: .init(stage.across(-0.27), 0.668, 92, tone: 1),
             birds: .init(stage.across(-0.02), 0.33, 0.2),
             gold: (0.535, -facing)))
-        for lantern in float(month.walks.count, stage.r) { stage.paintPaperLantern(x: lantern.x, y: lantern.y, radius: lantern.radius) }
+        for (walk, lantern) in zip(month.walks, float(month.walks.count, stage.r)) {
+            stage.owned(by: walk) { stage.paintPaperLantern(x: lantern.x, y: lantern.y, radius: lantern.radius) }
+        }
 
         let shore = stage.isLeft ? 0.8 : 0.2
         canvas.paintRidge(EmakiRidge(
