@@ -74,11 +74,10 @@ final class EmakiShelf: @unchecked Sendable {
 
     // MARK: - Pictures to share
 
-    /// Where a picture waits for the share sheet, so that it is forgotten with the others.
+    /// Where a picture waits for the share sheet, so that it is forgotten with the others. Nil when it could not be written.
     func share(_ png: Data, named name: String, edition: Int) -> URL? {
         let url = folder.appending(path: "Shared/\(name).png")
-        write(png, to: url, edition: edition)
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+        return write(png, to: url, edition: edition) ? url : nil
     }
 
     // MARK: - Ledger
@@ -94,13 +93,17 @@ final class EmakiShelf: @unchecked Sendable {
 
     // MARK: - Forgetting
 
-    /// Call it once the database no longer has what these walks held.
-    func forget(walksFrom dates: [Date]) {
+    /// Call it once the database no longer has what these walks held. `photos` are those that went with them.
+    func forget(walksFrom dates: [Date], photos: Set<String> = []) {
         guard !dates.isEmpty else { return }
         lock.withLock {
             forgettings += 1
             removePictures(of: Set(dates.map { LunationCalendar.lunation(containing: $0).index }))
-            remove(colorsFile)
+            let before = colors(), left = before.filter { !photos.contains($0.key) }
+            if left != before {
+                remove(colorsFile)
+                attempt { try JSONEncoder().encode(left).write(to: colorsFile, options: .atomic) }
+            }
             remove(folder.appending(path: "Shared"))
         }
         NotificationCenter.default.post(name: Self.forgot, object: self)
@@ -125,11 +128,12 @@ final class EmakiShelf: @unchecked Sendable {
 
     // MARK: - Disk
 
-    private func write(_ data: Data, to url: URL, edition: Int, before: () -> Void = {}) {
+    @discardableResult
+    private func write(_ data: Data, to url: URL, edition: Int, before: () -> Void = {}) -> Bool {
         lock.withLock {
-            guard edition == forgettings else { return }
+            guard edition == forgettings else { return false }
             before()
-            attempt {
+            return attempt {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try data.write(to: url, options: .atomic)
             }
@@ -141,7 +145,14 @@ final class EmakiShelf: @unchecked Sendable {
         attempt { try FileManager.default.removeItem(at: url) }
     }
 
-    private func attempt(_ work: () throws -> Void) {
-        do { try work() } catch { print("[EmakiShelf] \(error)") }
+    @discardableResult
+    private func attempt(_ work: () throws -> Void) -> Bool {
+        do {
+            try work()
+            return true
+        } catch {
+            print("[EmakiShelf] \(error)")
+            return false
+        }
     }
 }

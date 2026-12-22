@@ -788,29 +788,29 @@ struct DataManager {
     public static func deleteObject<ObjectType: DataTypeProtocol>(object: ObjectType, completion: @escaping (_ success: Bool, _ error: DataManager.DeleteError?) -> Void) {
 
         let walkUUID = (object as? Walk)?.uuid
-        let walkStart = (object as? Walk)?.startDate
 
-        dataStack.perform(asynchronous: { (transaction) -> ([String], [UUID]) in
+        dataStack.perform(asynchronous: { (transaction) -> ([String], [UUID], WalkTraces) in
 
             var filePaths: [String] = []
             var recordingUUIDs: [UUID] = []
+            let traces = try traces(of: Set([walkUUID].compactMap(\.self)), in: transaction)
             if let walk = object as? Walk,
                let editable = transaction.edit(walk) {
                 filePaths = editable._voiceRecordings.value.compactMap { $0._fileRelativePath.value }
                 recordingUUIDs = editable._voiceRecordings.value.compactMap { $0._uuid.value }
             }
             transaction.delete(object)
-            return (filePaths, recordingUUIDs)
+            return (filePaths, recordingUUIDs, traces)
 
         }) { (result) in
             switch result {
-            case .success(let (filePaths, recordingUUIDs)):
+            case .success(let (filePaths, recordingUUIDs, traces)):
                 cleanupRecordingFiles(relativePaths: filePaths)
                 transcriptContextStore.delete(recordingUUIDs: recordingUUIDs)
                 if let uuid = walkUUID {
                     UserPreferences.unmarkWalkArchived(uuid: uuid)
                 }
-                emakiShelf.forget(walksFrom: [walkStart].compactMap(\.self))
+                emakiShelf.forget(walksFrom: traces.starts, photos: traces.photos)
                 completion(true, nil)
             case .failure(let error):
                 completion(false, .databaseError(error: error))

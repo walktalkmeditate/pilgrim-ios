@@ -398,10 +398,10 @@ enum PilgrimPackageImporter {
             return
         }
 
-        dataStack.perform(asynchronous: { transaction -> ([URL], [Date]) in
+        dataStack.perform(asynchronous: { transaction -> ([URL], DataManager.WalkTraces) in
 
             var capturedFileURLs: [URL] = []
-            let starts = try DataManager.startDates(of: Set(archived.map(\.id)), in: transaction)
+            let traces = try DataManager.traces(of: Set(archived.map(\.id)), in: transaction)
             let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
 
             for payload in archived {
@@ -414,16 +414,16 @@ enum PilgrimPackageImporter {
                 }
             }
 
-            return (capturedFileURLs, starts)
+            return (capturedFileURLs, traces)
 
         }) { result in
             switch result {
-            case .success(let (fileURLs, starts)):
+            case .success(let (fileURLs, traces)):
                 for payload in archived {
                     UserPreferences.markWalkArchived(uuid: payload.id, archivedAt: Date(timeIntervalSince1970: payload.archivedAt))
                 }
                 // After the registry, so that whoever reads the walks again finds them archived.
-                DataManager.emakiShelf.forget(walksFrom: starts)
+                DataManager.emakiShelf.forget(walksFrom: traces.starts, photos: traces.photos)
                 for url in fileURLs {
                     do {
                         try FileManager.default.removeItem(at: url)

@@ -22,21 +22,24 @@ struct EmakiRoll: Sendable {
 /// Reads, decides and paints, one thing at a time and away from the main thread. Rests while a walk is on.
 actor EmakiStudio {
     struct Sources: Sendable {
-        var walks: @Sendable (_ archived: Set<String>, _ known: [UUID: EmakiWalk]) async throws -> [EmakiWalk]
+        /// Takes each walk as soon as its route is read.
+        typealias Keep = @Sendable (EmakiWalk) -> Void
+
+        var walks: @Sendable (_ archived: Set<String>, _ known: [UUID: EmakiWalk], _ keep: @escaping Keep) async throws -> [EmakiWalk]
         var archived: @Sendable () -> Set<String>
         var wishes: @Sendable () -> EmakiWishes
-        var hasPhoto: @Sendable (String) -> Bool
+        var presence: @Sendable (String) -> EmakiPhotoLibrary.Presence
         var colors: @Sendable (String) -> [[Double]]?
         var paint: @Sendable (EmakiComposition) -> EmakiPainting?
 
         static let standard = Sources(
-            walks: { try await EmakiReader.walks(in: DataManager.dataStack, archived: $0, known: $1) },
+            walks: { try await EmakiReader.walks(in: DataManager.dataStack, archived: $0, known: $1, keep: $2) },
             archived: { Set(UserPreferences.archivedWalkRegistry.value.keys) },
             wishes: {
                 let zodiac = ZodiacSystem(rawValue: UserPreferences.zodiacSystem.value) ?? .tropical
                 return EmakiWishes(zodiac: UserPreferences.celestialAwarenessEnabled.value ? zodiac : nil, hemisphere: .current)
             },
-            hasPhoto: { EmakiPhotoLibrary.has($0) },
+            presence: { EmakiPhotoLibrary.presence(of: $0) },
             colors: { EmakiPhotoLibrary.colors(of: $0) },
             paint: { EmakiPainter.painting($0) })
     }
@@ -75,7 +78,13 @@ actor EmakiStudio {
                 try EmakiWork.check()
                 let edition = shelf.edition
                 if edition != knownEdition { (known, knownEdition) = ([:], edition) }
-                let walks = try await sources.walks(sources.archived(), known)
+                let read = OSAllocatedUnfairLock(initialState: known), walks: [EmakiWalk]
+                do {
+                    walks = try await sources.walks(sources.archived(), known) { walk in read.withLock { $0[walk.id] = walk } }
+                } catch {
+                    if edition == shelf.edition { known = read.withLock { $0 } }
+                    throw error
+                }
                 // A walk was archived or deleted in the meantime, and may be in here as it was before.
                 guard edition == shelf.edition else { continue }
                 known = Dictionary(walks.map { ($0.id, $0) }) { first, _ in first }
@@ -103,8 +112,10 @@ actor EmakiStudio {
     }
 
     private func colors(of leaf: EmakiBook.Leaf, in roll: EmakiRoll) -> (String) -> [[Double]]? {
-        let here = roll.book.people(of: leaf).kept.flatMap(\.photos), photos = here.filter(sources.hasPhoto)
-        let before = shelf.colors(), everywhere = Set(roll.book.walks.flatMap(\.photos)), deleted = Set(here).subtracting(photos)
+        let presence = Dictionary(
+            roll.book.people(of: leaf).kept.flatMap(\.photos).map { ($0, sources.presence($0)) }, uniquingKeysWith: { first, _ in first })
+        let photos = presence.filter { $0.value == .here }.keys, deleted = presence.filter { $0.value == .deleted }.keys
+        let before = shelf.colors(), everywhere = Set(roll.book.walks.flatMap(\.photos))
         var colors = before.filter { everywhere.contains($0.key) && !deleted.contains($0.key) }
         for photo in photos where colors[photo] == nil { colors[photo] = sources.colors(photo) }
         if colors != before { shelf.keep(colors, edition: roll.edition) }

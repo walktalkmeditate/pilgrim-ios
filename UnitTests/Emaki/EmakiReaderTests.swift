@@ -1,4 +1,5 @@
 import CoreStore
+import os
 import XCTest
 @testable import Pilgrim
 
@@ -146,6 +147,15 @@ final class EmakiReaderTests: XCTestCase {
         XCTAssertEqual(walk.mark, .extraordinary)
         let released = try await XCTUnwrapAsync(await EmakiReader.walks(in: stack, archived: [id.uuidString], known: [id: before]).first)
         XCTAssertNil(released.line, "whatever was known, a released walk has no route")
+    }
+
+    func testEachRoute_isHandedOverAsSoonAsItIsRead() async throws {
+        let id = try save(fixes: EmakiWalks.fixes(EmakiWalks.circle())), read = OSAllocatedUnfairLock(initialState: [UUID]())
+        _ = try await EmakiReader.walks(in: stack, archived: []) { walk in
+            XCTAssertNotNil(walk.line)
+            read.withLock { $0.append(walk.id) }
+        }
+        XCTAssertEqual(read.withLock { $0 }, [id])
     }
 
     func testCancelledReading_stops() async throws {

@@ -21,7 +21,12 @@ final class EmakiForgettingTests: XCTestCase {
             walk._startDate .= EmakiWalks.day(3, of: 330)
             walk._endDate .= EmakiWalks.day(3.1, of: 330)
             walk._distance .= 3000
+            let photo = transaction.create(Into<WalkPhoto>())
+            photo._uuid .= UUID()
+            photo._localIdentifier .= "its own"
+            photo._workout .= walk
         })
+        files.shelf.keep(["its own": [[1, 2, 3]], "another's": [[4, 5, 6]]], edition: 0)
         for moon in [330, 331] { files.shelf.keep(EmakiSample.painting(), of: moon, key: "a", edition: 0) }
     }
 
@@ -41,6 +46,7 @@ final class EmakiForgettingTests: XCTestCase {
         let walk = try XCTUnwrap(DataManager.dataStack.fetchOne(From<Walk>()))
         wait { done in DataManager.deleteObject(object: walk) { _, _ in done() } }
         XCTAssertEqual(files.pictures, ["331_a"])
+        XCTAssertEqual(Set(files.shelf.colors().keys), ["another's"])
     }
 
     func testArchivingAWalk_forgetsItsMoon() {
@@ -48,6 +54,7 @@ final class EmakiForgettingTests: XCTestCase {
             PilgrimPackageImporter.applyArchivedEntries([ArchivedWalkFixtures.archivedWalk(id: id)], dataStack: DataManager.dataStack) { _ in done() }
         }
         XCTAssertEqual(files.pictures, ["331_a"])
+        XCTAssertEqual(Set(files.shelf.colors().keys), ["another's"])
         XCTAssertTrue(UserPreferences.isArchivedWalk(uuid: id))
     }
 
@@ -59,6 +66,14 @@ final class EmakiForgettingTests: XCTestCase {
         edited.uuid = id
         wait { done in DataManager.replaceWalks(objects: [edited], dataStack: DataManager.dataStack) { _, _, _, _, _ in done() } }
         XCTAssertEqual(files.pictures, ["331_a"])
+        XCTAssertEqual(Set(files.shelf.colors().keys), ["another's"])
+    }
+
+    /// The web editor sends every walk back, most of them just as they were.
+    func testReplacingAWalkThatKeepsItsPhoto_keepsTheColors() throws {
+        let same = try XCTUnwrap(DataManager.dataStack.fetchOne(From<Walk>())).asTemp
+        wait { done in DataManager.replaceWalks(objects: [same], dataStack: DataManager.dataStack) { _, _, _, _, _ in done() } }
+        XCTAssertEqual(Set(files.shelf.colors().keys), ["its own", "another's"])
     }
 
     func testDeletingEverything_forgetsEverything() {

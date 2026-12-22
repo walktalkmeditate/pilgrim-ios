@@ -39,6 +39,27 @@ final class EmakiStudioTests: XCTestCase {
         XCTAssertEqual(fakes.known, [0, 4])
     }
 
+    /// Hundreds of routes take a while the first time, and few people stay on one screen that long.
+    func testInterruptedReading_goesOnWhereItStopped() async throws {
+        let studio = fakes.studio()
+        fakes.interruption = 3
+        let stopped = await isCancelled { _ = try await studio.open(now: now) }
+        fakes.interruption = nil
+        _ = try await studio.open(now: now)
+        XCTAssertTrue(stopped)
+        XCTAssertEqual(fakes.known, [0, 3])
+    }
+
+    func testReadingInterruptedByArchiving_remembersNothing() async throws {
+        let fakes = try XCTUnwrap(fakes), studio = fakes.studio()
+        fakes.interruption = 3
+        fakes.whileReading = { fakes.shelf.forget(walksFrom: [fakes.walks[0].start]) }
+        _ = await isCancelled { _ = try await studio.open(now: now) }
+        (fakes.interruption, fakes.whileReading) = (nil, {})
+        _ = try await studio.open(now: now)
+        XCTAssertEqual(fakes.known, [0, 0], "they may hold the route that was taken away")
+    }
+
     /// The walks were read before the archiving, and still hold the route that was taken away.
     func testWalkArchivedWhileReading_isReadAgain() async throws {
         let fakes = try XCTUnwrap(fakes), gone = fakes.walks[0]
@@ -109,6 +130,21 @@ final class EmakiStudioTests: XCTestCase {
         _ = try await painting(studio, try await studio.open(now: now))
         XCTAssertEqual(fakes.painted.map { $0.month.walks[0].photos.count }, [2, 1])
         XCTAssertEqual(Set(fakes.shelf.colors().keys), ["a"], "no trace of the deleted one")
+    }
+
+    /// Permission can come back. A photo in iCloud could not give its colors a second time.
+    func testPhotosHiddenForAWhile_keepTheirColors() async throws {
+        fakes.walks[0].photos = ["a"]
+        fakes.photos = ["a": true]
+        let studio = fakes.studio()
+        _ = try await painting(studio, try await studio.open(now: now))
+        (fakes.photos, fakes.seesPhotos) = (["a": false], false)
+        _ = try await painting(studio, try await studio.open(now: now))
+        fakes.seesPhotos = true
+        let roll = try await studio.open(now: now), again = try await painting(studio, roll)
+        XCTAssertNotNil(again)
+        XCTAssertEqual(Set(fakes.shelf.colors().keys), ["a"])
+        XCTAssertEqual(fakes.painted.map { $0.month.walks[0].photos.count }, [1, 0, 1])
     }
 
     func testPhotoTakenOffAWalk_leavesNoColorsBehind() async throws {

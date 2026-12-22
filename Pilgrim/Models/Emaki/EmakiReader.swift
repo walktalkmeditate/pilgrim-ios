@@ -4,8 +4,9 @@ import Foundation
 /// Brings walks out of the database as plain values.
 enum EmakiReader {
     /// Reads one route at a time and lets go of the database in between, so that saving a walk never waits for all of them.
-    /// `known` are walks read before, whose routes need not be read again.
-    static func walks(in stack: DataStack, archived: Set<String>, known: [UUID: EmakiWalk] = [:]) async throws -> [EmakiWalk] {
+    /// `known` are walks read before, whose routes need not be read again. `keep` gets each of the others as soon as it is
+    /// whole, so that a reading that is stopped was not for nothing.
+    static func walks(in stack: DataStack, archived: Set<String>, known: [UUID: EmakiWalk] = [:], keep: EmakiStudio.Sources.Keep = { _ in }) async throws -> [EmakiWalk] {
         var walks = try await read(stack) { transaction in
             try transaction.fetchAll(From<Walk>().orderBy(.ascending(\._startDate))).compactMap { summary(of: $0, archived: archived) }
         }
@@ -19,6 +20,7 @@ enum EmakiReader {
             walks[index].latitude = fixes.first?.latitude
             walks[index].longitude = fixes.first?.longitude
             walks[index].line = EmakiLine(fixes)
+            keep(walks[index])
         }
         return walks
     }

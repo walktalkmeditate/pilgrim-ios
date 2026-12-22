@@ -3,11 +3,21 @@ import UIKit
 
 /// Reads flower colors from photos kept with a walk. Call it off the main thread.
 enum EmakiPhotoLibrary {
-    /// False when the photo was deleted, or the walker no longer lets the app see it. Never asks for permission.
-    static func has(_ identifier: String) -> Bool { asset(identifier) != nil }
+    enum Presence {
+        case here, deleted
+        /// The walker does not let the app see it. It may still be there.
+        case hidden
+    }
+
+    private static var status: PHAuthorizationStatus { PHPhotoLibrary.authorizationStatus(for: .readWrite) }
+
+    /// Never asks for permission.
+    static func presence(of identifier: String) -> Presence {
+        if asset(identifier) != nil { return .here }
+        return status == .authorized ? .deleted : .hidden
+    }
 
     private static func asset(_ identifier: String) -> PHAsset? {
-        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard status == .authorized || status == .limited else { return nil }
         return PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject
     }
