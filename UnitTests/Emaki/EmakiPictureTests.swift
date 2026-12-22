@@ -71,4 +71,16 @@ final class EmakiPictureTests: XCTestCase {
     func testGreatFlock() throws {
         try assertPictures("flock", "flock-red-gold", "flock-bloom-gate", "flock-night")
     }
+
+    func testReedsInWind() throws {
+        try assertPictures("reeds", "reeds-red-gold", "reeds-bloom-gate", "reeds-night")
+    }
+
+    func testBridgeInRain() throws {
+        try assertPictures("rain", "rain-red-gold", "rain-bloom-gate", "rain-night")
+    }
+
+    func testSnowfield() throws {
+        try assertPictures("snow", "snow-red-gold", "snow-bloom-gate", "snow-night")
+    }
 }

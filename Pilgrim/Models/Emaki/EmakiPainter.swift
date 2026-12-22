@@ -15,6 +15,9 @@ enum EmakiPainter {
         case .still: stage = still(month)
         case .lanterns: stage = lanterns(month)
         case .flock: stage = flock(month)
+        case .reeds: stage = reeds(month)
+        case .rain: stage = rain(month)
+        case .snow: stage = snow(month)
         default: stage = nil
         }
         return stage?.canvas.image()
