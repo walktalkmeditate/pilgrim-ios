@@ -2821,3 +2821,14 @@ A fresh reviewer read the whole range. Five things were fixed, each with a test 
 - The colors of a deleted or removed photo stayed on disk.
 
 Step 2 of task 8 names the wrong message: the compiler says "cannot find 'EmakiUnrolling' in scope".
+
+### After the last review
+
+Three more fresh reviewers and a stress run on a real export read all three plans' work together. Everything below was fixed, each with a test that failed first where a test could show it. The code differs from the listings in all three plans.
+
+- Archiving one walk repainted up to 39 % of a finished page, and could change other moons. It now changes at most 7 %, all in its own moon (see "Remembering it" in the spec).
+- Archiving one walk, or saving from the web editor, lost the colors of every photo.
+- The first reading of all routes began again whenever the screen was closed too early.
+- A picture that could not be written to disk was still offered for sharing.
+- The visitor could not be touched, falling stars took an accent in a light sky, and the words named a lake that was not there.
+- The switch between seals and Emaki covered the seals, and the card pushed the light reading down the summary.

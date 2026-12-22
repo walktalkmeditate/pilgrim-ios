@@ -100,7 +100,7 @@ would lose its shape and run straight.
 | Solstice or equinox walked on the day | The sky band takes that turning's existing colour |
 | Winter solstice | The darkest sky of the year |
 | Supermoon | A larger moon |
-| Meteor shower, walked that night | Falling stars |
+| Meteor shower, walked that night, in a painting dark enough for stars | Falling stars |
 
 *Changed by the scene study.* The equinox no longer moves the horizon, because
 each scene now depends on where its horizon sits. Climb and meditation show
@@ -199,12 +199,22 @@ archiving then removes shapes from a finished painting and nothing else. A mark
 given to an old walk later still shows. The ledger holds no route, date or
 text. If it is lost, scenes are worked out again.
 
+*Added by the last review.* The ledger also remembers every walk of a finished
+moon by its random id, with its lake and whether it was after dark, along with
+the rule-break, the falling stars and the visit count. Each walk so keeps its
+own seat. When one is archived, its lake, lantern or gate goes and the others
+stay where they were. Whatever is drawn for one walk has its own stream of
+chance, so nothing drawn after it moves. Two things still pass on: the river or
+stream of the longest walk becomes the next walk's, and ground or flowers that
+the archived walk covered may show again.
+
 **Walks from before the Emaki.** Every moon since the first walk is decided the
 first time the Emaki runs, oldest first, even though each is painted only when
 someone scrolls to it. Otherwise a walk archived in between could change an old
 moon's scene. Archiving its own walk sends a visitor away, and no other comes.
 Archiving other walks never does. If a moon has more walks than the ledger says,
-some were imported since, and that moon is decided again.
+or one the ledger does not know, some were imported since, and that moon is
+decided again.
 
 ### Moons that break the rules
 
@@ -241,6 +251,9 @@ the number of visits up to that moon, on the step numbers cairns already use:
 The lake appears in Lake country, One great tree, High range and The great
 flock, which have room for it. The other scenes keep the route as a river or
 path, or show none.
+
+A lake is one place, whatever its walks earned. It shows one of them, in the
+order red tree, blossom, gate, grove, and the rest stand on the far shore.
 
 Only one lake per painting shows its stage: the most visited. Archived walks
 have no route, so they do not count here. If archiving lowers a lake's
@@ -366,7 +379,8 @@ Four parts, each usable and testable alone.
 - Route shapes are turned to their longest axis, so compass direction is
   lost.
 - Photo colours are read on the device. Only the colour values are cached,
-  and they go when the photo or walk goes.
+  and they go when the photo or walk goes. Other photos keep theirs. If photo
+  access is taken away, the flowers are hidden and come back with it.
 
 ### When something is missing
 
