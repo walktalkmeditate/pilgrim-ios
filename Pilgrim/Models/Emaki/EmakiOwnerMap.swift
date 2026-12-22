@@ -12,6 +12,17 @@ struct EmakiOwnerMap {
     /// 0 is nobody, positive a walk, negative a released walk; both count from one.
     private var cells = [Int16](repeating: 0, count: columns * rows)
 
+    static let byteCount = columns * rows * MemoryLayout<Int16>.size
+
+    init() {}
+
+    init?(_ data: Data) {
+        guard data.count == Self.byteCount else { return nil }
+        _ = cells.withUnsafeMutableBytes { data.copyBytes(to: $0) }
+    }
+
+    var data: Data { cells.withUnsafeBytes { Data($0) } }
+
     mutating func claim(column: Int, row: Int, for owner: EmakiOwner) {
         guard (0..<Self.columns).contains(column), (0..<Self.rows).contains(row) else { return }
         cells[row * Self.columns + column] = switch owner {
@@ -22,9 +33,23 @@ struct EmakiOwnerMap {
 
     func owner(x: Double, y: Double) -> EmakiOwner? {
         guard x >= 0, x < 1, y >= 0, y < 1 else { return nil }
-        let value = Int(cells[Int(y * Double(Self.rows)) * Self.columns + Int(x * Double(Self.columns))])
+        return owner(column: Int(x * Double(Self.columns)), row: Int(y * Double(Self.rows)))
+    }
+
+    func owner(column: Int, row: Int) -> EmakiOwner? {
+        guard (0..<Self.columns).contains(column), (0..<Self.rows).contains(row) else { return nil }
+        let value = Int(cells[row * Self.columns + column])
         if value == 0 { return nil }
         return value > 0 ? .walk(value - 1) : .released(-value - 1)
+    }
+
+    /// The nearest owner a fingertip there would cover.
+    func owner(near x: Double, _ y: Double) -> EmakiOwner? {
+        let column = Int((x * Double(Self.columns)).rounded(.down)), row = Int((y * Double(Self.rows)).rounded(.down)), reach = 4
+        let around = (-reach...reach).flatMap { down in (-reach...reach).map { (across: $0, down: down) } }
+        return around.filter { $0.across * $0.across + $0.down * $0.down <= reach * reach }
+            .sorted { $0.across * $0.across + $0.down * $0.down < $1.across * $1.across + $1.down * $1.down }
+            .lazy.compactMap { owner(column: column + $0.across, row: row + $0.down) }.first
     }
 }
 
