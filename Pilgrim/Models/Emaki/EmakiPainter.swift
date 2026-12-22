@@ -22,6 +22,7 @@ enum EmakiPainter {
         case .gates: stage = gates(month)
         }
         if let visitor = month.visitor { stage?.paintVisitor(visitor, in: composition.scene) }
+        if let rule = month.rule, rule != .noWalks { stage?.finish(rule) }
         return stage?.canvas.image()
     }
 
