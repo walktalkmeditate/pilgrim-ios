@@ -5,10 +5,15 @@ import Foundation
 /// because `scripts/xcode-add.rb` registers sources and not resources.
 enum EmakiFixtures {
     static var directory: URL {
+        #if targetEnvironment(simulator)
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("Fixtures/Emaki", isDirectory: true)
+        #else
+        // A phone cannot see the source tree. `EmakiSpeedTests` says how the file gets there.
+        FileManager.default.temporaryDirectory
+        #endif
     }
 
     static func probes() throws -> [String: [[String: Any]]] {

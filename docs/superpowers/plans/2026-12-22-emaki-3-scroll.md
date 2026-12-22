@@ -2799,7 +2799,7 @@ git commit -m "docs: record what plan 3 measured"
 
 ## Results
 
-Built 2026-12-22 on `feat/emaki`. Everything is done except step 4 of task 10, because no phone was connected.
+Built 2026-12-22 on `feat/emaki`. Step 4 of task 10 came last, once a phone was connected.
 
 | Check | Result |
 |---|---|
@@ -2810,7 +2810,7 @@ Built 2026-12-22 on `feat/emaki`. Everything is done except step 4 of task 10, b
 | The same with Reduce Motion | Fades in where it is, in under a second |
 | An archived walk | "A walk you released" and its date, with no way to open it |
 | VoiceOver | The spoken labels were read by the test. Not tried with VoiceOver itself |
-| Speed and memory on a phone | **Not measured** |
+| Speed and memory on a phone | Measured later the same day, see the end |
 
 A fresh reviewer read the whole range. Five things were fixed, each with a test that failed first, so the code now differs from the listings above:
 
@@ -2834,4 +2834,18 @@ Three more fresh reviewers and a stress run on a real export read all three plan
 - The switch between seals and Emaki covered the seals, and the card pushed the light reading down the summary.
 - In the largest text on a small phone the painting shrank to a stamp. The titles now stop growing before that.
 
-After all of it: 2,149 unit tests, 2,128 passed, 0 failed, 21 skipped because the simulator has no language model. The two path tests pass on an iPhone SE, and the thread sanitizer finds nothing. Speed and memory on a phone are still not measured.
+After all of it: 2,149 unit tests, 2,128 passed, 0 failed, 21 skipped because the simulator has no language model. The two path tests pass on an iPhone SE, and the thread sanitizer finds nothing.
+
+### On a phone
+
+iPhone SE (3rd generation), iOS 18.7.8, optimized build, 2026-12-22. The command in step 4 of task 10 cannot work, because other tests need debug-only helpers and a phone cannot see the fixtures. `EmakiSpeedTests` now says how to run it.
+
+| What | Time |
+|---|---|
+| Slowest of 86 made-up months (sixty lakes) | 0.86 s, against a target of 2 s |
+| Next slowest | 0.24 s |
+| Ten moons of a real export, 280 walks | 0.11 to 0.23 s each |
+| The same from disk | About 0.01 s each |
+| First opening with all 280 walks | 1.3 to 1.6 s, then 0.07 s |
+| First opening after a relaunch | 1.2 s |
+| Memory through 20 paintings | Level at 96 to 99 MB, of which 84 MB is the app itself |

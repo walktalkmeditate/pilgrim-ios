@@ -2,7 +2,11 @@ import XCTest
 @testable import Pilgrim
 
 /// Prints the time for every case that paints. The number that matters is
-/// from a Release build on a real phone; see task 13.
+/// from an optimized build on a real phone. The tests do not compile in the
+/// Release configuration, so run them in Debug with
+/// `SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule`, after
+/// copying `fixtures.json` into the app's `tmp` folder with
+/// `xcrun devicectl device copy to --domain-type appDataContainer`.
 final class EmakiSpeedTests: XCTestCase {
     func testPaintingTimes() throws {
         var slowest = (name: "", seconds: 0.0), painted = 0
@@ -19,7 +23,7 @@ final class EmakiSpeedTests: XCTestCase {
         }
         print("EMAKI painted \(painted), slowest \(slowest.name) \(String(format: "%.2f", slowest.seconds))s")
         XCTAssertGreaterThan(painted, 0)
-        #if !DEBUG && !targetEnvironment(simulator)
+        #if !targetEnvironment(simulator)
         XCTAssertLessThan(slowest.seconds, 2)
         #endif
     }
