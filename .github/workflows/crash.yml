@@ -1,0 +1,55 @@
+name: Optimized build check
+
+on:
+  push:
+    branches: [debug/optimized-crash]
+
+jobs:
+  hunt:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-26, xcode-27]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - run: cp Secrets.xcconfig.example Secrets.xcconfig
+      - name: Boot
+        run: |
+          xcodebuild -version; swift --version
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone 1')][-1])")
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl list devices | grep "$UDID"
+          xcrun simctl boot $UDID || true
+          xcrun simctl bootstatus $UDID -b
+      - name: Build optimized
+        run: |
+          xcodebuild build-for-testing -workspace Pilgrim.xcworkspace -scheme Pilgrim -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO \
+            SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule ONLY_ACTIVE_ARCH=YES > build.log 2>&1 || { grep "error:" build.log | head; exit 1; }
+      - name: Studio tests
+        if: always()
+        run: |
+          xcodebuild test-without-building -workspace Pilgrim.xcworkspace -scheme Pilgrim -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath dd -parallel-testing-enabled NO \
+            -only-testing:UnitTests/EmakiStudioTests -only-testing:UnitTests/EmakiUnrollingTests -only-testing:UnitTests/EmakiWorkTests > unit.log 2>&1; rc=$?
+          grep -E "error:|failed|Restarting|last allocation|Executed" unit.log | sort -u | cut -c1-240 | head -30; exit $rc
+      - name: Open a walk
+        if: always()
+        run: |
+          xcodebuild test-without-building -workspace Pilgrim.xcworkspace -scheme Pilgrim -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath dd -parallel-testing-enabled NO \
+            -only-testing:ScreenshotTests/CrashHunt > ui.log 2>&1; rc=$?
+          grep -E "error:|Test Case|Executed" ui.log | sort -u | cut -c1-240 | head -20; exit $rc
+      - name: Crash reports
+        if: always()
+        run: |
+          sleep 10
+          python3 - <<'P'
+          import json,glob,os
+          for f in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/Pilgrim*.ips')):
+              h,b=open(f).read().split('\n',1); d=json.loads(b); im=d['usedImages']; th=d['threads'][d.get('faultingThread',0)]
+              print('==',os.path.basename(f),d['exception'].get('type'),d.get('asi'),th.get('queue'))
+              for fr in th['frames'][:24]: print('  ',im[fr['imageIndex']].get('name'),fr.get('symbol'),fr.get('sourceFile'),fr.get('sourceLine'))
+          P
