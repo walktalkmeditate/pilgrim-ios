@@ -40,6 +40,8 @@ struct EmakiMonth: Codable, Equatable {
         var seekArrivals: Int
         var honorArrival: Bool
         var waypoints: Int
+        /// Walks with the same number were in the same place and share one lake. Nil shares with nobody.
+        var place: Int?
     }
 
     struct Released: Codable, Equatable {
@@ -73,14 +75,16 @@ extension EmakiMonth.Walk {
     static let longestRoute = 181
 
     /// Comes back to where it began and goes around something. Out and back along one road does not.
-    var isLoop: Bool {
+    var isLoop: Bool { Self.isLoop(route) }
+
+    static func isLoop(_ route: [[Double]]) -> Bool {
         guard let first = route.first, let last = route.last else { return false }
         let xs = route.map { $0[0] }, ys = route.map { $0[1] }
         let across = (xs.max() ?? 0) - (xs.min() ?? 0), down = (ys.max() ?? 0) - (ys.min() ?? 0), page = across * down
         guard page > 0 else { return false }
         let gap = hypot(last[0] - first[0], last[1] - first[1]) / max(across, down)
         let twiceInside = zip(route, route.dropFirst() + [first]).reduce(0.0) { $0 + $1.0[0] * $1.1[1] - $1.1[0] * $1.0[1] }
-        return gap < 0.2 && abs(twiceInside) / 2 / page > 0.25
+        return gap < 0.35 && abs(twiceInside) / 2 / page > 0.12
     }
 
     fileprivate var isPaintable: Bool {

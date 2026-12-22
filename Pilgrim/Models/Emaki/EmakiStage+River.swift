@@ -11,7 +11,8 @@ struct EmakiRiverShape {
 extension EmakiStage {
     /// The walk's own line, turned so it comes toward you.
     func riverPoints(_ walk: EmakiMonth.Walk, far: Double, near: Double, _ shape: EmakiRiverShape) -> [EmakiRiverPoint] {
-        let line = straightened(walk.route)
+        let route = outward(walk.route), line = straightened(route)
+        let shown = Double(max(1, route.count - 1)) / Double(max(1, walk.route.count - 1))
         let widest = line.map { abs($0.y) }.max() ?? 0, reach = widest == 0 ? 1 : widest
         return line.enumerated().map { index, step in
             let along = EmakiMath.clamp(EmakiMath.mix(EmakiMath.clamp(step.x), Double(index) / 160, 0.72))
@@ -21,10 +22,20 @@ extension EmakiStage {
             // The last steps run off the page, so the stream never ends in view.
             let runoff = index > 150 ? Double(index - 150) * 7 : 0
             // One long rest makes a pool, not a flood.
-            let lingered = walk.dwell.indices.contains(index) ? EmakiMath.clamp(walk.dwell[index], 0.5, 2) : 1
+            let moment = Int((Double(index) * shown).rounded())
+            let lingered = walk.dwell.indices.contains(moment) ? EmakiMath.clamp(walk.dwell[moment], 0.5, 2) : 1
             let width = EmakiMath.mix(shape.farWidth, shape.nearWidth, pow(along, 1.7)) * (0.75 + 0.5 * lingered * 0.6)
             return EmakiRiverPoint(x: middle + bend, y: EmakiMath.mix(far, near, z) + runoff, halfWidth: width)
         }
+    }
+
+    /// A walk that ends near where it began has no line from start to end to bend around, so only the way out is painted.
+    private func outward(_ route: [[Double]]) -> [[Double]] {
+        guard let first = route.first, let last = route.last else { return route }
+        let away = route.map { hypot($0[0] - first[0], $0[1] - first[1]) }
+        guard let far = away.indices.max(by: { away[$0] < away[$1] }), far > 0,
+              hypot(last[0] - first[0], last[1] - first[1]) < away[far] * 0.35 else { return route }
+        return Array(route[...far])
     }
 
     /// The route as 161 smoothed steps: x along the line from start to end, y away from it.

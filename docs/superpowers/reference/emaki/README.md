@@ -23,3 +23,6 @@ node cases.js && ./render.sh turning-fall # only the ones named
 
 Change a picture only when the look is meant to change. Finished moons keep
 the brush they were painted with, so a new look is a new brush version.
+
+The Swift painter paints only the way out of a walk that ends at home, and one
+lake for each place. The reference does neither; no fixture needs it.

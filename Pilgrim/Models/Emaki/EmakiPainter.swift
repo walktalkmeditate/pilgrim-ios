@@ -9,6 +9,9 @@ struct EmakiPainting {
 /// Turns one moon's values into a picture. Slow enough that callers must
 /// stay off the main thread.
 enum EmakiPainter {
+    /// Raise this with any change that alters a painting. Finished moons remember the brush they were painted with.
+    static let brush = 1
+
     /// Core Graphics smooths edges a little differently when several sheets are drawn on at once,
     /// and the same walks must always give the same picture.
     private static let oneAtATime = NSLock()

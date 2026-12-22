@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// Lake country: every loop walked holds water, with an island of pines.
+/// Lake country: every place walked holds water, with an island of pines.
 extension EmakiPainter {
     static func lakes(_ month: EmakiMonth) -> EmakiStage? {
         guard let stage = EmakiStage(month: month, setting: EmakiSetting(
@@ -24,8 +24,9 @@ extension EmakiPainter {
 
         let phase = r()
         var stand = (x: width / 2, y: height * 0.9, side: facing)
-        for (index, walk) in month.walks.enumerated() {
-            stand = stage.owned(by: walk) { paintWalkedLake(walk, at: index, phase: phase, on: stage) }
+        let waters = waters(of: month.walks)
+        for (index, water) in waters.enumerated() {
+            stand = stage.shared(by: water.walks) { paintWalkedLake(water.lake, at: index, of: waters.count, phase: phase, on: stage) }
         }
         let x = EmakiMath.clamp(stand.x, 60, width - 60)
         stage.place(EmakiSpots(
@@ -35,11 +36,26 @@ extension EmakiPainter {
         return stage
     }
 
+    /// One lake for each place, in the order of its newest walk, with whatever any of its walks earned.
+    private static func waters(of walks: [EmakiMonth.Walk]) -> [(lake: EmakiMonth.Walk, walks: [EmakiMonth.Walk])] {
+        walks.compactMap { newest in
+            guard let place = newest.place else { return (newest, [newest]) }
+            let together = walks.filter { $0.place == place }
+            guard together.last?.index == newest.index else { return nil }
+            var lake = newest
+            lake.km = together.map(\.km).max() ?? newest.km
+            lake.mark = together.last { $0.mark != nil }?.mark
+            lake.seekArrivals = together.map(\.seekArrivals).reduce(0, +)
+            lake.honorArrival = together.contains(where: \.honorArrival)
+            return (lake, together)
+        }
+    }
+
     /// Returns where someone would stand on its shore.
     private static func paintWalkedLake(
-        _ walk: EmakiMonth.Walk, at index: Int, phase: Double, on stage: EmakiStage
+        _ walk: EmakiMonth.Walk, at index: Int, of count: Int, phase: Double, on stage: EmakiStage
     ) -> (x: Double, y: Double, side: Double) {
-        let r = stage.r, count = stage.month.walks.count
+        let r = stage.r
         let far = EmakiMath.clamp(Double(7 - count) / 14, 0, 0.3)
         let along = EmakiMath.mix(far, 1, Double(index) / Double(max(1, count - 1)))
         let q = EmakiMath.clamp(along - (count > 1 ? r() * 0.05 : -0.55)), near = pow(q, 1.25)
