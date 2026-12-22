@@ -398,34 +398,32 @@ enum PilgrimPackageImporter {
             return
         }
 
-        dataStack.perform(asynchronous: { transaction -> ([URL], [(UUID, Date)]) in
+        dataStack.perform(asynchronous: { transaction -> ([URL], DataManager.WalkTraces) in
 
             var capturedFileURLs: [URL] = []
-            var archivedMap: [(UUID, Date)] = []
+            let traces = try DataManager.traces(of: Set(archived.map(\.id)), in: transaction)
             let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
 
             for payload in archived {
                 let uuid = payload.id
-                let archivedAt = Date(timeIntervalSince1970: payload.archivedAt)
-
                 if let walk = try? transaction.fetchOne(From<Walk>().where(\._uuid == uuid)),
                    let editableWalk = transaction.edit(walk) {
                     capturedFileURLs += stripHeavyData(from: editableWalk, docs: docs, in: transaction)
                 } else {
                     createStubWalk(for: payload, in: transaction)
                 }
-
-                archivedMap.append((uuid, archivedAt))
             }
 
-            return (capturedFileURLs, archivedMap)
+            return (capturedFileURLs, traces)
 
         }) { result in
             switch result {
-            case .success(let (fileURLs, archivedMap)):
-                for (uuid, archivedAt) in archivedMap {
-                    UserPreferences.markWalkArchived(uuid: uuid, archivedAt: archivedAt)
+            case .success(let (fileURLs, traces)):
+                for payload in archived {
+                    UserPreferences.markWalkArchived(uuid: payload.id, archivedAt: Date(timeIntervalSince1970: payload.archivedAt))
                 }
+                // After the registry, so that whoever reads the walks again finds them archived.
+                DataManager.emakiShelf.forget(walksFrom: traces.starts, photos: traces.photos)
                 for url in fileURLs {
                     do {
                         try FileManager.default.removeItem(at: url)

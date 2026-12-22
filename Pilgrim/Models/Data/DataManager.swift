@@ -29,6 +29,9 @@ struct DataManager {
     /// Injection seam for tests; production always uses the shared store.
     static var transcriptContextStore: TranscriptContextStore = .shared
 
+    /// Overridden by tests.
+    static var emakiShelf = EmakiShelf.standard
+
     // MARK: - Database setup
 
     /// static optional instance of the local storage holding the walk data
@@ -786,26 +789,28 @@ struct DataManager {
 
         let walkUUID = (object as? Walk)?.uuid
 
-        dataStack.perform(asynchronous: { (transaction) -> ([String], [UUID]) in
+        dataStack.perform(asynchronous: { (transaction) -> ([String], [UUID], WalkTraces) in
 
             var filePaths: [String] = []
             var recordingUUIDs: [UUID] = []
+            let traces = try traces(of: Set([walkUUID].compactMap(\.self)), in: transaction)
             if let walk = object as? Walk,
                let editable = transaction.edit(walk) {
                 filePaths = editable._voiceRecordings.value.compactMap { $0._fileRelativePath.value }
                 recordingUUIDs = editable._voiceRecordings.value.compactMap { $0._uuid.value }
             }
             transaction.delete(object)
-            return (filePaths, recordingUUIDs)
+            return (filePaths, recordingUUIDs, traces)
 
         }) { (result) in
             switch result {
-            case .success(let (filePaths, recordingUUIDs)):
+            case .success(let (filePaths, recordingUUIDs, traces)):
                 cleanupRecordingFiles(relativePaths: filePaths)
                 transcriptContextStore.delete(recordingUUIDs: recordingUUIDs)
                 if let uuid = walkUUID {
                     UserPreferences.unmarkWalkArchived(uuid: uuid)
                 }
+                emakiShelf.forget(walksFrom: traces.starts, photos: traces.photos)
                 completion(true, nil)
             case .failure(let error):
                 completion(false, .databaseError(error: error))
@@ -852,6 +857,7 @@ struct DataManager {
                 transcriptContextStore.insertTombstones(for: allRecordingUUIDs)
                 transcriptContextStore.deleteAll()
                 UserPreferences.clearArchivedRegistry()
+                emakiShelf.forgetEverything()
                 UserDefaults.standard.removeObject(forKey: ThreadsDossierBuilder.moonLineDefaultsKey)
                 completion(true, nil)
             case .failure(let error):
