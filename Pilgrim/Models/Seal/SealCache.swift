@@ -28,11 +28,27 @@ final class SealCache {
     private let hybridStorage: HybridStorage<String, UIImage>?
     private let queue = DispatchQueue(label: "org.walktalkmeditate.pilgrim.sealcache")
 
-    private init() {
+    /// Seals are saved finished, so a change to how they are drawn reaches
+    /// existing walks only when the store is renamed and the old one retired.
+    private static let storeName = "SealCache-2"
+    private static let retiredStoreNames = ["SealCache"]
+
+    init(directory: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first) {
+        for name in Self.retiredStoreNames {
+            guard let old = directory?.appendingPathComponent(name),
+                  FileManager.default.fileExists(atPath: old.path) else { continue }
+            do {
+                try FileManager.default.removeItem(at: old)
+            } catch {
+                print("[SealCache] could not remove \(name): \(error)")
+            }
+        }
+
         let diskConfig = DiskConfig(
-            name: "SealCache",
+            name: Self.storeName,
             expiry: .never,
-            maxSize: 50_000_000
+            maxSize: 50_000_000,
+            directory: directory
         )
 
         // Holds a large goshuin book's thumbnails (and seals) resident so
