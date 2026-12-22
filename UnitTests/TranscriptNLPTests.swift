@@ -31,7 +31,10 @@ final class TranscriptNLPTests: XCTestCase {
         XCTAssertTrue(lemmas.contains("fog"))
     }
 
-    func testMentions_carryCharacterOffsets() {
+    func testMentions_carryCharacterOffsets() throws {
+        try XCTSkipUnless(NLAssetAvailability.lemmaAvailable,
+                          "no NL lemma model is available on this runner; the lemma layer is " +
+                          "unvalidated here — the device harness is the real gate for it")
         let text = "fog on the river"
         let mention = TranscriptNLP.contentLemmaMentions(in: text).first { $0.lemma == "river" }
         XCTAssertNotNil(mention)
