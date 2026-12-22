@@ -29,6 +29,9 @@ struct DataManager {
     /// Injection seam for tests; production always uses the shared store.
     static var transcriptContextStore: TranscriptContextStore = .shared
 
+    /// Overridden by tests.
+    static var emakiLedgerFile = EmakiLedgerFile.standard
+
     // MARK: - Database setup
 
     /// static optional instance of the local storage holding the walk data
@@ -852,6 +855,11 @@ struct DataManager {
                 transcriptContextStore.insertTombstones(for: allRecordingUUIDs)
                 transcriptContextStore.deleteAll()
                 UserPreferences.clearArchivedRegistry()
+                do {
+                    try emakiLedgerFile.delete()
+                } catch {
+                    print("[DataManager] Failed to delete the Emaki ledger: \(error)")
+                }
                 UserDefaults.standard.removeObject(forKey: ThreadsDossierBuilder.moonLineDefaultsKey)
                 completion(true, nil)
             case .failure(let error):
