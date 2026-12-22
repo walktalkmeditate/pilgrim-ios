@@ -8,6 +8,7 @@ enum EmakiPainter {
         if month.rule == .noWalks { return emptyMoon(month)?.canvas.image() }
         let stage: EmakiStage?
         switch composition.scene {
+        case .range: stage = range(month)
         default: stage = nil
         }
         return stage?.canvas.image()

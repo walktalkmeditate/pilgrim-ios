@@ -1,0 +1,26 @@
+import XCTest
+@testable import Pilgrim
+
+/// Prints the time for every case that paints. The number that matters is
+/// from a Release build on a real phone; see task 13.
+final class EmakiSpeedTests: XCTestCase {
+    func testPaintingTimes() throws {
+        var slowest = (name: "", seconds: 0.0), painted = 0
+        for name in try EmakiFixtures.names() {
+            try autoreleasepool {
+                let composition = try EmakiFixtures.composition(name)
+                let start = ContinuousClock.now
+                guard EmakiPainter.paint(composition) != nil else { return }
+                let elapsed = (ContinuousClock.now - start) / .seconds(1)
+                painted += 1
+                if elapsed > slowest.seconds { slowest = (name, elapsed) }
+                print("EMAKI \(name) \(String(format: "%.2f", elapsed))s")
+            }
+        }
+        print("EMAKI painted \(painted), slowest \(slowest.name) \(String(format: "%.2f", slowest.seconds))s")
+        XCTAssertGreaterThan(painted, 0)
+        #if !DEBUG && !targetEnvironment(simulator)
+        XCTAssertLessThan(slowest.seconds, 2)
+        #endif
+    }
+}

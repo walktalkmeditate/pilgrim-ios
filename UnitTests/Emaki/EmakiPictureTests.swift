@@ -31,4 +31,8 @@ final class EmakiPictureTests: XCTestCase {
     func testMoonWithoutWalks() throws {
         try assertPictures("no-walks")
     }
+
+    func testMountainsOfReleasedWalks() throws {
+        try assertPictures("released-only")
+    }
 }
