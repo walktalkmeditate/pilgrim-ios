@@ -353,6 +353,7 @@
 		76B622EBDD59AD9489586120 /* DateFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC2D4ACA7F21BA80523DF98C /* DateFactory.swift */; };
 		774A88D461272D2E08D402F2 /* CollectiveRouteCatalogServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0CF8169656208D52DB6F4D6 /* CollectiveRouteCatalogServiceTests.swift */; };
 		77B84A5DD3344F7995B8F0FB /* ThreadIntentionSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9493E7AD112D41C6B876DB33 /* ThreadIntentionSuggestions.swift */; };
+		77D3E9492D8FD59F47579EEA /* EmakiSceneChoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21B2F9736A33452F0BD544F /* EmakiSceneChoiceTests.swift */; };
 		77E76C8B3A4B95DBF47901C0 /* WayGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 494D7F90572546A4A3A58143 /* WayGeometryTests.swift */; };
 		785609582C94A30C974B0F72 /* PilgrimPackageImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61E0E0469BBA6DBACF1408FA /* PilgrimPackageImporter.swift */; };
 		78A28B3A0CE43E011FCA76C2 /* PilgrimageFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1E6E6D72CACD78103099741 /* PilgrimageFixtures.swift */; };
@@ -366,6 +367,7 @@
 		7D1C96FFEF1624CFB7577515 /* EmakiRealRouteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDDC8C15F4E78155CA3917C /* EmakiRealRouteTests.swift */; };
 		7E1D5C0A93B24F6E8A41C201 /* WeatherKitRESTTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E1D5C0A93B24F6E8A41C202 /* WeatherKitRESTTests.swift */; };
 		7E8F9A0B1C2D3E4F5A6B7C8D /* RouteTrimmerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F9A0B1C2D3E4F5A6B7C8D9E /* RouteTrimmerTests.swift */; };
+		7F5BFEE08A77F0A00C3C425C /* EmakiSceneChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = F650218FC85A0F46E5C398E9 /* EmakiSceneChoice.swift */; };
 		7FD2905D4A42FBCB5059714A /* PilgrimMapView+CameraReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BE7D105766ADF59AB9ECEDD /* PilgrimMapView+CameraReport.swift */; };
 		7ac8ee442a1ce6fcb926501a /* SharePayloadTourTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = cc51a46c5e27674f5165b409 /* SharePayloadTourTests.swift */; };
 		801F76F93C564F65BC1406CF /* MarkerAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 022D4273DD894D1996FFEBBA /* MarkerAnalyzer.swift */; };
@@ -1243,6 +1245,7 @@
 		A1B88BDEB24D53EA8138F1F6 /* SeekSeed.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SeekSeed.swift; sourceTree = "<group>"; };
 		A1E1CDD84132639F8B1B90D8 /* whisper-play-7.aac */ = {isa = PBXFileReference; includeInIndex = 1; path = "whisper-play-7.aac"; sourceTree = "<group>"; };
 		A1EFC525D5AECBC02A3F6879 /* whisper-wonder-2.aac */ = {isa = PBXFileReference; includeInIndex = 1; path = "whisper-wonder-2.aac"; sourceTree = "<group>"; };
+		A21B2F9736A33452F0BD544F /* EmakiSceneChoiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EmakiSceneChoiceTests.swift; sourceTree = "<group>"; };
 		A41669AA4344EC19BDFCBBF1 /* MapboxTelemetryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MapboxTelemetryTests.swift; sourceTree = "<group>"; };
 		A4B5C6D7E8F9A0B1C2D3E4F5 /* SealColorPalette.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SealColorPalette.swift; sourceTree = "<group>"; };
 		A4C5E2D7D058435DA3A5730A /* WayMomentPreview.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WayMomentPreview.swift; sourceTree = "<group>"; };
@@ -1510,6 +1513,7 @@
 		F578B62CF2FE5D35049BA99E /* PendingPlacement.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PendingPlacement.swift; sourceTree = "<group>"; };
 		F5DBDBA14D74B3061F349DA5 /* whisper-stillness-3.aac */ = {isa = PBXFileReference; includeInIndex = 1; path = "whisper-stillness-3.aac"; sourceTree = "<group>"; };
 		F5F0FCF0F88F406D8DECECA9 /* LunationCalendarTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LunationCalendarTests.swift; sourceTree = "<group>"; };
+		F650218FC85A0F46E5C398E9 /* EmakiSceneChoice.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EmakiSceneChoice.swift; sourceTree = "<group>"; };
 		F782D2E7F2CCBF1C751E1000 /* InkScrollView+Scenery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "InkScrollView+Scenery.swift"; sourceTree = "<group>"; };
 		F837FC0ECF4D4ED1BA756517 /* TranscriptContextAnalyzerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TranscriptContextAnalyzerTests.swift; sourceTree = "<group>"; };
 		F84C904FE5DE382CD95787DF /* whispers-bootstrap.json */ = {isa = PBXFileReference; includeInIndex = 1; path = "whispers-bootstrap.json"; sourceTree = "<group>"; };
@@ -2529,6 +2533,7 @@
 				80533C6F2D5C64BC702DCC6C /* EmakiPlacesTests.swift */,
 				5FDDC8C15F4E78155CA3917C /* EmakiRealRouteTests.swift */,
 				C1A3703BE0211C2B6B59E6B6 /* EmakiAlmanacTests.swift */,
+				A21B2F9736A33452F0BD544F /* EmakiSceneChoiceTests.swift */,
 			);
 			name = Emaki;
 			path = Emaki;
@@ -2897,6 +2902,7 @@
 				0D2FB0342BAE6D54AED994B0 /* EmakiTrail.swift */,
 				85E1A189EBBA9B00E5D18E44 /* EmakiPlaces.swift */,
 				C47E758CE43E959FBB836A4F /* EmakiAlmanac.swift */,
+				F650218FC85A0F46E5C398E9 /* EmakiSceneChoice.swift */,
 			);
 			name = Emaki;
 			path = Emaki;
@@ -3903,6 +3909,7 @@
 				E8BB33F31D0B885F294ABA59 /* EmakiTrail.swift in Sources */,
 				DE84B76483AE9F194BBF6170 /* EmakiPlaces.swift in Sources */,
 				0225C13814B1D3E17AF57BE2 /* EmakiAlmanac.swift in Sources */,
+				7F5BFEE08A77F0A00C3C425C /* EmakiSceneChoice.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4115,6 +4122,7 @@
 				831623669D0849340312FE9B /* EmakiPlacesTests.swift in Sources */,
 				7D1C96FFEF1624CFB7577515 /* EmakiRealRouteTests.swift in Sources */,
 				15C07D32D21EF85DC1D4091B /* EmakiAlmanacTests.swift in Sources */,
+				77D3E9492D8FD59F47579EEA /* EmakiSceneChoiceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
