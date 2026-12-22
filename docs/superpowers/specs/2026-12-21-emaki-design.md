@@ -1,7 +1,7 @@
 # Emaki: a painting for every moon
 
 **Date:** 2026-12-21
-**Status:** Spec and look approved 2026-12-22. Section 3 was adjusted afterwards to match what was painted; those changes are marked
+**Status:** Spec and look approved 2026-12-22. Adjusted afterwards to match what was painted, and again when plan 2 was tried on real walks; those changes are marked
 **Repos:** pilgrim-ios only. Android ports later from the same fixtures. Worker and viewer untouched.
 
 ## 1. What this is
@@ -68,7 +68,7 @@ matched it exactly for sky and mountains. Not yet shown: speed on an iPhone.
 
 | Data | In the painting |
 |---|---|
-| Route shape | Water: a loop is a lake, anything else is a stream |
+| Route shape | Water. Where a scene has lakes, a loop is a round lake and any other walk a long, narrow one. Where it has a river, the walk's own line |
 | Speed along the route | Width of the water. It pools where you lingered |
 | Climb, against your highest day so far | The height of that walk's mountain, in High range |
 | Elevation profile | The outline of that mountain |
@@ -84,6 +84,11 @@ matched it exactly for sky and mountains. Not yet shown: speed on an iPhone.
 | Waypoints | Small standing stones |
 | Weather | Rain, snow, haze, or wind leaning the trees |
 | Temperature and humidity | Warmth of the paper, thickness of the mist |
+
+*Changed by real walks.* A walk counts as a loop when its ends come within 35%
+of its longer side and it goes around at least 12% of its frame. When a walk
+ends near where it began, its stream follows only the way out. Drawn whole, it
+would lose its shape and run straight.
 
 ### From the sky at that hour
 
@@ -160,6 +165,12 @@ great tree. Ties go to the order of the table.
 moons. This one gives it three, uses seven scenes, and never repeats
 back to back.
 
+*Changed by real walks.* Talking and sitting on released walks no longer call
+for The great flock or Still water, because nothing in those scenes can be
+painted from them. With that, and matching that finds more shared places, the
+same ten moons give the tree four times and still use seven scenes. A night of
+lanterns always takes the height of its night walks' sun, so it is always dark.
+
 **No two alike.** A scene is a way of composing, not a fixed layout. Peaks,
 bends, lakes, the bridge and the flock's path move from moon to moon. The
 great tree is also a different tree:
@@ -182,6 +193,14 @@ file with the brush version. Later archiving then removes shapes from a
 finished painting but does not turn it into a different scene. The ledger
 holds no route, date or text. If it is lost, scenes are worked out again.
 
+**Walks from before the Emaki.** Every moon since the first walk is decided the
+first time the Emaki runs, oldest first, even though each is painted only when
+someone scrolls to it. Otherwise a walk archived in between could change an old
+moon's scene. The ledger also keeps the visitor and the number of walks. A later
+archive can send a visitor away but never brings another. If a moon has more
+walks than the ledger says, some were imported since, and that moon is decided
+again.
+
 ### Moons that break the rules
 
 At most one applies, in this order. The scene underneath still holds.
@@ -197,7 +216,8 @@ The app says nothing about these beforehand, in release notes or settings.
 ## 5. The lake you return to
 
 Two full walks are the same place when at least 60% of each one's path lies
-within about 50 m of the other. Matching runs on the device from routes the
+within about 50 m of the other. A walk along part of a longer one is a
+different place. Matching runs on the device from routes the
 app already holds.
 
 All walks at one place in a moon share **one** body of water. It grows with
@@ -247,7 +267,11 @@ walker has ten walks.
 "Unusual" means beyond every earlier walk on that measure. Nights run from
 noon to noon, so a walk at 1 a.m. is later than one at 11 p.m. "Far" is the
 distance to the nearest earlier walk, and must be over 50 km. If several
-qualify, the one that beats its old mark by the largest proportion wins.
+qualify, the one that beats its old mark by the largest proportion wins. The
+first of its kind, such as the first walk in snow, counts as half again as much.
+Small amounts never count: under 5 minutes of sitting or talking, 2 km, 30 m of
+climb, or 5 m/s of wind. Heat counts from 25 °C and cold below 5 °C. Hours are
+read from the sun where the walk was, so travel never changes a finished moon.
 
 **Three accents.** The accents are the visitor, gold leaf, red tree,
 blossoming tree, gate, flock and meteors. When more than three are due,
@@ -297,6 +321,8 @@ Four parts, each usable and testable alone.
 - **Brush version.** Any change that alters pixels raises it. Finished moons
   keep the version they were sealed with, so every shipped version stays in
   the app. After a lost ledger they use the newest.
+- **Eclipses and supermoons** before 2026 are not in the app's tables, so older
+  moons show neither.
 - **Cache key:** moon, brush version, celestial setting, and a fingerprint
   of its walks. A change in any of these paints again.
 
