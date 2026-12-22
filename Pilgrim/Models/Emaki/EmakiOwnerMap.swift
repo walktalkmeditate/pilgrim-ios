@@ -33,15 +33,21 @@ extension EmakiCanvas {
     static let ownerCell = width / EmakiOwnerMap.columns
 
     /// Gives the claimants every cell in `box` that `isPainted` accepts. Several claimants share the
-    /// page side by side. Call it after `rows`, never inside, because rows run at the same time.
+    /// mark side by side. Call it after `rows`, never inside, because rows run at the same time.
     func claim(_ box: Box, where isPainted: (_ x: Int, _ y: Int) -> Bool) {
         guard !claimants.isEmpty else { return }
         let cell = Self.ownerCell, size = Double(cell)
+        var painted: [(column: Int, row: Int)] = []
         for row in EmakiMath.span(box.y0 / size, box.y1 / size, limit: EmakiOwnerMap.rows) {
             for column in EmakiMath.span(box.x0 / size, box.x1 / size, limit: EmakiOwnerMap.columns)
             where isPainted(column * cell, row * cell) {
-                owners.claim(column: column, row: row, for: claimants[column * claimants.count / EmakiOwnerMap.columns])
+                painted.append((column, row))
             }
+        }
+        guard let left = painted.map(\.column).min(), let right = painted.map(\.column).max() else { return }
+        for place in painted {
+            let share = (place.column - left) * claimants.count / (right - left + 1)
+            owners.claim(column: place.column, row: place.row, for: claimants[share])
         }
     }
 
@@ -61,6 +67,14 @@ extension EmakiStage {
     /// Whatever is painted here belongs to these walks together, each to a stretch of it.
     func shared<Result>(by walks: [EmakiMonth.Walk], _ paint: () -> Result) -> Result {
         owned(by: walks.map { .walk($0.index) }, paint)
+    }
+
+    /// Whose turn it is for one mark of several: every walk gets a mark, or shares one when there are not enough.
+    func walks(at mark: Int, of marks: Int) -> [EmakiMonth.Walk] { Self.turn(mark, of: marks, among: month.walks) }
+
+    static func turn(_ mark: Int, of marks: Int, among walks: [EmakiMonth.Walk]) -> [EmakiMonth.Walk] {
+        guard walks.count > marks else { return walks.isEmpty ? [] : [walks[mark % walks.count]] }
+        return stride(from: mark, to: walks.count, by: marks).map { walks[$0] }
     }
 
     func owned<Result>(by claimants: [EmakiOwner], _ paint: () -> Result) -> Result {

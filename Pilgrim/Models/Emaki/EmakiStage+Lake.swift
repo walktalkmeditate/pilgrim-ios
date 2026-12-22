@@ -26,14 +26,16 @@ private final class EmakiShoreline {
 
 extension EmakiStage {
 
-    /// A loop closes on itself, so it holds water.
+    /// A loop closes on itself, so it holds water. Any other walk becomes a long, narrow lake along its own line.
     @discardableResult
     func paintLake(
         _ walk: EmakiMonth.Walk, x: Double, y: Double, width: Double, tilt: Double = 0.36, depth: Double = 0.5, tone: Double = 1
     ) -> EmakiLake {
-        let scale = width / 420, outline = shore(of: walk.route, x: x, y: y, width: width, tilt: tilt)
+        let scale = width / 420, halfWidth = walk.isLoop ? nil : width * 0.06
+        let outline = halfWidth.map { middleLine(of: walk.route, x: x, y: y, width: width - 2 * $0, tilt: tilt) }
+            ?? shore(of: walk.route, x: x, y: y, width: width, tilt: tilt)
         let frame = CGRect(x: x - width / 2, y: y - width * tilt / 2, width: width, height: width * tilt)
-        let line = measureShore(outline, within: frame, scale: scale)
+        let line = measureShore(outline, halfWidth: halfWidth, within: frame, scale: scale)
         let canvas = self.canvas, noise = EmakiNoise.shared, paper = canvas.paper, water = ground.water, bank = ground.land
         let top = line.rows.lowerBound, tall = Double(line.rows.count)
         canvas.rows(line.rows) { row in
@@ -82,14 +84,27 @@ extension EmakiStage {
         }
     }
 
-    private func measureShore(_ outline: [CGPoint], within frame: CGRect, scale: Double) -> EmakiShoreline {
-        let margin = 30 * scale + 8, reach = 70 * scale + 10
+    /// Keeps the line's proportions, and lays its longer side across the page.
+    private func middleLine(of route: [[Double]], x: Double, y: Double, width: Double, tilt: Double) -> [CGPoint] {
+        let xs = route.map { $0[0] }, ys = route.map { $0[1] }
+        guard let left = xs.min(), let right = xs.max(), let top = ys.min(), let bottom = ys.max() else { return [] }
+        let isTall = bottom - top > right - left, longest = max(right - left, bottom - top), span = longest == 0 ? 1 : longest
+        return route.map { point in
+            let across = (point[0] - (left + right) / 2) / span, down = (point[1] - (top + bottom) / 2) / span
+            return CGPoint(x + (isTall ? down : across) * width, y + (isTall ? across : down) * width * tilt)
+        }
+    }
+
+    /// With `halfWidth` the outline is the middle of the water; without, it is the shore and closes on itself.
+    private func measureShore(_ outline: [CGPoint], halfWidth: Double?, within frame: CGRect, scale: Double) -> EmakiShoreline {
+        let margin = 30 * scale + 8, reach = 70 * scale + 10 + (halfWidth ?? 0)
         let left = max(0, Int(frame.minX - margin)), top = max(0, Int(frame.minY - margin))
         let columns = left..<max(left, min(EmakiCanvas.width, Int(frame.maxX + margin)))
         let rows = top..<max(top, min(EmakiCanvas.height, Int(frame.maxY + margin)))
         let distance = EmakiField(count: columns.count * rows.count, filledWith: 1000)
         for index in outline.indices {
-            let a = outline[index], b = outline[(index + 1) % outline.count]
+            let next = halfWidth == nil ? (index + 1) % outline.count : min(index + 1, outline.count - 1)
+            let a = outline[index], b = outline[next]
             let dx = b.x - a.x, dy = (b.y - a.y) * 2.3, squared = dx * dx + dy * dy, length = squared == 0 ? 1 : squared
             let x0 = Double(left), y0 = Double(top)
             let near = EmakiMath.span(min(a.x, b.x) - reach - x0, max(a.x, b.x) + reach - x0, limit: columns.count)
@@ -102,6 +117,14 @@ extension EmakiStage {
                     if away < Double(distance.values[place]) { distance.values[place] = Float(away) }
                 }
             }
+        }
+        if let halfWidth {
+            let isWater = (0..<columns.count * rows.count).map { place -> Bool in
+                let beyond = Double(distance.values[place]) - halfWidth
+                distance.values[place] = Float(abs(beyond))
+                return beyond < 0
+            }
+            return EmakiShoreline(columns: columns, rows: rows, distance: distance, isWater: isWater)
         }
         brush.setAlpha(1)
         brush.addLines(between: outline)

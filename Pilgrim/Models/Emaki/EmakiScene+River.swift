@@ -33,7 +33,7 @@ extension EmakiPainter {
     private static func paintBanks(of walks: [EmakiMonth.Walk], along stream: [EmakiRiverPoint], on stage: EmakiStage) {
         let r = stage.r, count = 8 + Int(r() * 4), beat = Int(r() * 3)
         for index in 0..<count {
-            stage.owned(by: walks[index % walks.count]) { paintBank(index, of: count, beat: beat, along: stream, on: stage) }
+            stage.shared(by: EmakiStage.turn(index, of: count, among: walks)) { paintBank(index, of: count, beat: beat, along: stream, on: stage) }
         }
     }
 

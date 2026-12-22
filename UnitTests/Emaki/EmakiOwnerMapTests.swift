@@ -44,4 +44,34 @@ final class EmakiOwnerMapTests: XCTestCase {
             for walk in month.walks { XCTAssertTrue(found.contains(.walk(walk.index)), "\(scene) walk \(walk.index)") }
         }
     }
+
+    /// Out and back along the same road is the most ordinary walk there is.
+    func testWalkThatIsNotALoop_stillHoldsWater() throws {
+        var composition = try EmakiFixtures.composition("tree")
+        let out = (0...90).map { [Double($0) / 90 * 40, sin(Double($0) / 14) * 3] }
+        composition.month.walks[0].route = out + out.dropLast().reversed()
+        let owners = try XCTUnwrap(EmakiPainter.painting(composition)).owners
+        let water = (128..<150).flatMap { y in (0..<100).filter { x in
+            owners.owner(x: (Double(x) + 0.5) / 100, y: (Double(y) + 0.5) / 150) == .walk(0)
+        } }
+        XCTAssertGreaterThan(water.count, 80)
+    }
+
+    func testBusyMoon_everyWalkCanStillBeFound() throws {
+        // Mountains hide one another, so High range has no place for everyone.
+        for scene in EmakiSceneKind.allCases where scene != .range {
+            for count in [12, 30] {
+                var composition = try EmakiFixtures.composition(scene.rawValue)
+                let walks = composition.month.walks
+                composition.month.walks = (0..<count).map { index in
+                    var walk = walks[index % walks.count]
+                    walk.index = index
+                    return walk
+                }
+                let found = everyOwner(try XCTUnwrap(EmakiPainter.painting(composition)).owners)
+                let missing = (0..<count).filter { !found.contains(.walk($0)) }
+                XCTAssertEqual(missing, [], "\(scene) with \(count) walks")
+            }
+        }
+    }
 }

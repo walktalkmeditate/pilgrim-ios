@@ -19,9 +19,7 @@ extension EmakiPainter {
                 seed: Double(index) * 4.1 + 1, tone: 0.62, pigment: .slate, foot: .slate, snow: 1.1, sharp: 1.2)
             stage.owned(by: [.released(index)]) { stage.canvas.paintRidge(ridge) }
         }
-        stage.shared(by: month.walks) {
-            for index in 0..<5 { paintDriftedField(index, on: stage) }
-        }
+        for index in 0..<5 { paintDriftedField(index, on: stage) }
         stage.paintAir(horizon: 0.465)
         stage.place(EmakiSpots(
             gate: .init(stage.across(-0.28), 0.64, 92),
@@ -61,12 +59,15 @@ extension EmakiPainter {
                 canvas.ink(index, cover * (hollow + 0.035 + mottle), shade)
             }
         }
-        let trees = [9, 6, 3, 1, 0][index]
+        let rows = [9, 6, 3, 1, 0], trees = rows[index], before = rows.prefix(index).reduce(0, +)
         for tree in 0..<trees {
             let middle = (isLeft ? 0.74 : 0.26) + (Double(tree) / Double(trees) - 0.5) * EmakiMath.mix(1.1, 0.3, q)
             let x = EmakiMath.clamp(middle + (r() - 0.5) * 0.1, 0.05, 0.95) * EmakiCanvas.w
             let h = EmakiCanvas.h * EmakiMath.mix(0.055, 0.25, q) * (0.75 + r() * 0.4)
-            paintSnowyPine(x: x, y: edge(x) + 4, height: h, ink: EmakiMath.mix(0.75, 1.35, q), on: stage)
+            // Counted from the nearest, because the farthest can be hidden.
+            stage.shared(by: stage.walks(at: 18 - before - tree, of: 10)) {
+                paintSnowyPine(x: x, y: edge(x) + 4, height: h, ink: EmakiMath.mix(0.75, 1.35, q), on: stage)
+            }
         }
     }
 
@@ -91,7 +92,7 @@ extension EmakiPainter {
         let shape = EmakiRiverShape(startX: stage.isLeft ? 0.4 : 0.6, endX: stage.isLeft ? 0.56 : 0.44, sway: 0.2, power: 1.4)
         let path = stage.riverPoints(walk, far: EmakiCanvas.h * 0.6, near: EmakiCanvas.h * 0.985, shape)
         var index = 8, side = 1.0
-        while index < 158 {
+        while index < min(158, path.count) {
             let step = path[index], scale = EmakiMath.mix(0.18, 1, Double(index) / 160)
             if index >= 14, step.y <= EmakiCanvas.h * 0.955 {
                 stage.brush.setAlpha(0.8)
@@ -101,6 +102,8 @@ extension EmakiPainter {
             side = -side
         }
         stage.canvas.press(.indigo.blended(.slate, 0.5), 0.62)
-        stage.paintPilgrim(x: path[13].x, y: path[13].y + 2, height: 44, facing: facing)
+        // A walk too short to draw leaves no footprints, only the walker.
+        let here = path.count > 13 ? path[13] : EmakiRiverPoint(x: shape.startX * EmakiCanvas.w, y: EmakiCanvas.h * 0.61, halfWidth: 0)
+        stage.paintPilgrim(x: here.x, y: here.y + 2, height: 44, facing: facing)
     }
 }

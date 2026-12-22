@@ -2234,4 +2234,7 @@ No screen shows a painting yet, and nothing reads real walks. The app behaves ex
 
 ## Speed results
 
-*Filled in by task 13, step 6.*
+**Real iPhone: not measured yet.** No phone was connected. Task 13, step 6 is still open, and plan 2 should wait for it.
+
+On the owner's Mac, optimized: all 77 cases take 0.01 to 0.10 seconds. Sixty lakes, the slowest month anyone is likely to have, take 0.44 seconds. Most of the work runs on one core, so a phone's single-core speed decides.
+

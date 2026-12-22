@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 struct EmakiPainting {
     let image: CGImage
@@ -8,13 +9,22 @@ struct EmakiPainting {
 /// Turns one moon's values into a picture. Slow enough that callers must
 /// stay off the main thread.
 enum EmakiPainter {
+    /// Core Graphics smooths edges a little differently when several sheets are drawn on at once,
+    /// and the same walks must always give the same picture.
+    private static let oneAtATime = NSLock()
+
     static func paint(_ composition: EmakiComposition) -> CGImage? { painting(composition)?.image }
 
+    /// Nil when a value in the composition cannot be painted.
     static func painting(_ composition: EmakiComposition) -> EmakiPainting? {
-        let month = composition.month
+        guard let month = composition.month.prepared() else { return nil }
+        return oneAtATime.withLock { painting(of: month, as: composition.scene) }
+    }
+
+    private static func painting(of month: EmakiMonth, as scene: EmakiSceneKind) -> EmakiPainting? {
         if month.rule == .noWalks { return emptyMoon(month).flatMap(finished) }
         let stage: EmakiStage?
-        switch composition.scene {
+        switch scene {
         case .range: stage = range(month)
         case .lakes: stage = lakes(month)
         case .river: stage = river(month)
@@ -28,7 +38,7 @@ enum EmakiPainter {
         case .meadow: stage = meadow(month)
         case .gates: stage = gates(month)
         }
-        if let visitor = month.visitor { stage?.paintVisitor(visitor, in: composition.scene) }
+        if let visitor = month.visitor { stage?.paintVisitor(visitor, in: scene) }
         if let rule = month.rule, rule != .noWalks { stage?.finish(rule) }
         return stage.flatMap(finished)
     }

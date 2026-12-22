@@ -35,7 +35,9 @@ extension EmakiPainter {
         let stream = stage.riverPoints(walk, far: EmakiCanvas.h * 0.885, near: EmakiCanvas.h * 1.02, shape)
         stage.owned(by: walk) { stage.paintFlow(stream) }
         stage.place(EmakiSpots(stones: .init(stage.across(-0.19), 0.965, 0.8), flowers: .init(stage.across(0.2), 0.965, 0.9)))
-        stage.paintPilgrim(x: stream[70].x - facing * 70, y: stream[70].y + 8, height: 46, facing: facing)
+        // A walk too short to draw leaves no stream to stand beside.
+        let here = stream.count > 70 ? stream[70] : EmakiRiverPoint(x: stage.across(-0.1) * EmakiCanvas.w, y: EmakiCanvas.h * 0.93, halfWidth: 0)
+        stage.paintPilgrim(x: here.x - facing * 70, y: here.y + 8, height: 46, facing: facing)
     }
 
     private struct Climb {

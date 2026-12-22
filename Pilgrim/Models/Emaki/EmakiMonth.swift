@@ -23,6 +23,7 @@ enum EmakiTree: String, Codable { case bare, broad, pine, willow, ginkgo }
 /// no dates, no coordinates that could be placed on a map.
 struct EmakiMonth: Codable, Equatable {
     struct Walk: Codable, Equatable {
+        /// Position in `walks`.
         var index: Int
         var km, climb, sitMinutes, talkMinutes: Double
         /// Two colors for each photo, as 0...255 RGB.
@@ -31,7 +32,7 @@ struct EmakiMonth: Codable, Equatable {
         var windSpeed, sunElevation: Double
         /// 161 values around 1: how long the walker lingered at each step along the route.
         var dwell: [Double]
-        /// Shape only, already turned to its long axis.
+        /// Shape only, already turned to its long axis. Empty when it was too short to draw.
         var route: [[Double]]
         /// 65 heights from 0 to 1, or nil without altitude.
         var profile: [Double]?
@@ -66,4 +67,47 @@ struct EmakiMonth: Codable, Equatable {
 struct EmakiComposition: Codable, Equatable {
     var scene: EmakiSceneKind
     var month: EmakiMonth
+}
+
+extension EmakiMonth.Walk {
+    static let longestRoute = 181
+
+    /// Comes back to where it began and goes around something. Out and back along one road does not.
+    var isLoop: Bool {
+        guard let first = route.first, let last = route.last else { return false }
+        let xs = route.map { $0[0] }, ys = route.map { $0[1] }
+        let across = (xs.max() ?? 0) - (xs.min() ?? 0), down = (ys.max() ?? 0) - (ys.min() ?? 0), page = across * down
+        guard page > 0 else { return false }
+        let gap = hypot(last[0] - first[0], last[1] - first[1]) / max(across, down)
+        let twiceInside = zip(route, route.dropFirst() + [first]).reduce(0.0) { $0 + $1.0[0] * $1.1[1] - $1.1[0] * $1.0[1] }
+        return gap < 0.2 && abs(twiceInside) / 2 / page > 0.25
+    }
+
+    fileprivate var isPaintable: Bool {
+        let numbers = [km, climb, sitMinutes, talkMinutes, windSpeed, sunElevation] + dwell + (profile ?? []) + route.joined()
+        return numbers.allSatisfy(\.isFinite) && talkMinutes >= 0 && (0..<Int(Int16.max)).contains(index)
+            && route.allSatisfy { $0.count == 2 } && photos.joined().allSatisfy { $0.count == 3 && $0.allSatisfy(\.isFinite) }
+    }
+
+    /// Lakes take longer with every point, and more than this no longer shows.
+    fileprivate var shortened: EmakiMonth.Walk {
+        guard route.count > Self.longestRoute else { return self }
+        var walk = self
+        let steps = Self.longestRoute - 1
+        walk.route = (0...steps).map { route[$0 * (route.count - 1) / steps] }
+        return walk
+    }
+}
+
+extension EmakiMonth {
+    /// This month made ready for the painter, or nil when a value in it cannot be painted.
+    func prepared() -> EmakiMonth? {
+        let numbers = [dayOfYear, sunElevation, temperature, humidity] + (turningPigment ?? [])
+            + released.flatMap { [$0.km, $0.sunElevation] }
+        guard numbers.allSatisfy(\.isFinite), turningPigment?.count ?? 3 == 3, abs(id) < 1_000_000_000,
+              released.count < Int(Int16.max), walks.allSatisfy(\.isPaintable) else { return nil }
+        var month = self
+        month.walks = walks.map(\.shortened)
+        return month
+    }
 }

@@ -66,8 +66,9 @@ extension EmakiStage {
                 for leaf in flowers { paintLotus(beside: leaf, scale: s, box: box, r) }
             }
         }
-        if stage >= .boat { paintBoat(x: x - width * 0.2, y: y + width * 0.015, length: 82 * s, scale: s) }
-        if stage >= .heron {
+        let boat = CGPoint(x - width * 0.2, y + width * 0.015)
+        if stage >= .boat, lake.contains(boat.x, boat.y) { paintBoat(x: boat.x, y: boat.y, length: 82 * s, scale: s) }
+        if stage >= .heron, !lake.outline.isEmpty {
             let hx = x + width * 0.335, hy = y - width * 0.015
             paintAnimal(.heron, x: hx, y: hy, height: 205 * s, facing: -1)
             for index in 0..<4 {
