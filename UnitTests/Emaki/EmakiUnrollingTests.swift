@@ -30,6 +30,21 @@ final class EmakiUnrollingTests: XCTestCase {
         XCTAssertEqual(Set(unrolling.paintings.keys), [330, 331], "the others have left memory")
     }
 
+    /// An import can archive walks while the scroll is open.
+    func testWalkArchivedWhileLookedAt_goesFromTheScreenAndIsPaintedAgain() async throws {
+        let unrolling = EmakiUnrolling(studio: fakes.studio())
+        await unrolling.open(now: now)
+        await unrolling.show(332)
+        let gone = try XCTUnwrap(fakes.walks.firstIndex { LunationCalendar.lunation(containing: $0.start).index == 332 })
+        fakes.walks[gone].isReleased = true
+        fakes.shelf.forget(walksFrom: [fakes.walks[gone].start])
+        for _ in 0..<100 where !unrolling.paintings.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(Set(unrolling.paintings.keys), [], "they may hold the route")
+        await unrolling.show(332)
+        XCTAssertEqual(Set(unrolling.paintings.keys), [331, 332, 333])
+        XCTAssertEqual(unrolling.roll?.book.walks.filter(\.isReleased).map(\.id), [fakes.walks[gone].id])
+    }
+
     func testNoWalks_isAnEmptyScroll() async {
         fakes.walks = []
         let unrolling = EmakiUnrolling(studio: fakes.studio())

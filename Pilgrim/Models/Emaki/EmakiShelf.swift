@@ -6,6 +6,9 @@ import UniformTypeIdentifiers
 /// Keeps pictures, photo colors and the ledger on disk, and forgets them when a walk goes.
 /// A picture holds the shapes of routes, so it is as private as they are.
 final class EmakiShelf: @unchecked Sendable {
+    /// Posted by a shelf once something is forgotten, because a screen may still show it.
+    static let forgot = Notification.Name("emakiShelfForgot")
+
     static let standard = EmakiShelf(folder: URL.cachesDirectory.appending(path: "Emaki"), ledgerFile: .standard)
 
     let folder: URL
@@ -100,6 +103,7 @@ final class EmakiShelf: @unchecked Sendable {
             remove(colorsFile)
             remove(folder.appending(path: "Shared"))
         }
+        NotificationCenter.default.post(name: Self.forgot, object: self)
     }
 
     func forgetEverything() {
@@ -108,6 +112,7 @@ final class EmakiShelf: @unchecked Sendable {
             remove(folder)
             attempt { try ledgerFile.delete() }
         }
+        NotificationCenter.default.post(name: Self.forgot, object: self)
     }
 
     private func removePictures(of moons: Set<Int>) {

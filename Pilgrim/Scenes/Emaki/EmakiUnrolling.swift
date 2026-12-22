@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Observation
 
@@ -9,11 +10,27 @@ final class EmakiUnrolling {
     private(set) var state = State.opening
     private(set) var roll: EmakiRoll?
     private(set) var paintings: [Int: EmakiPainting] = [:]
+    /// Goes up when a walk was archived or deleted elsewhere. Whoever shows a painting asks for it again.
+    private(set) var renewals = 0
     /// Working one out looks at the sky of a whole month, too slow to repeat whenever a screen is drawn.
     @ObservationIgnored private var descriptions: [Int: String] = [:]
+    @ObservationIgnored private var forgetting: AnyCancellable?
     private let studio: EmakiStudio
 
-    init(studio: EmakiStudio = .shared) { self.studio = studio }
+    init(studio: EmakiStudio = .shared) {
+        self.studio = studio
+        forgetting = NotificationCenter.default.publisher(for: EmakiShelf.forgot, object: studio.shelf)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.letGo() } }
+    }
+
+    private func letGo() {
+        paintings = [:]
+        renewals += 1
+    }
+
+    /// The roll was read before something was forgotten, and nothing can be painted from it any more.
+    var isStale: Bool { roll.map { $0.edition != studio.shelf.edition } ?? false }
 
     /// Newest first.
     var leaves: [EmakiBook.Leaf] { roll?.book.leaves.reversed() ?? [] }
@@ -40,6 +57,7 @@ final class EmakiUnrolling {
 
     /// The moon in front first, then the older one, which is where a walker is heading, then the newer.
     func show(_ moon: Int) async {
+        if isStale { await open() }
         let near = [moon, moon - 1, moon + 1]
         paintings = paintings.filter { near.contains($0.key) }
         for moon in near where paintings[moon] == nil {
@@ -48,10 +66,16 @@ final class EmakiUnrolling {
         }
     }
 
+    /// For a page of its own, which cannot count on the scroll beneath it to go on painting.
+    func look(at moon: Int) async {
+        if isStale { await open() }
+        if paintings[moon] == nil { await paint(moon) }
+    }
+
     func paint(_ moon: Int) async {
         guard let roll, let leaf = roll.leaf(of: moon) else { return }
         let painting = await studio.painting(of: leaf, in: roll)
-        if let painting, !Task.isCancelled { paintings[moon] = painting }
+        if let painting, !Task.isCancelled, !isStale { paintings[moon] = painting }
     }
 
     /// Written where archiving a walk also deletes it.

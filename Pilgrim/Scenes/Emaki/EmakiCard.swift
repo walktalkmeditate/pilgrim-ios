@@ -27,7 +27,8 @@ struct EmakiCard: View {
                 .buttonStyle(.plain)
                 .allowsHitTesting(painting != nil)
                 .onScrollVisibilityChange(threshold: 0.5) { isInView = $0 }
-                .task(id: changes) { await paint() }
+                .task(id: changes + ["\(unrolling.renewals)"]) { await paint() }
+                .onChange(of: unrolling.renewals) { (painting, part) = (nil, nil) }
                 .onChange(of: isInView && painting != nil) { _, isReady in if isReady { ink() } }
                 .sheet(isPresented: $showsScroll) {
                     if let moon = place?.leaf.moon { EmakiSheet(moon: moon, from: walk) }
@@ -60,7 +61,11 @@ struct EmakiCard: View {
         guard let place else { return isHidden = true }
         await unrolling.paint(place.leaf.moon)
         if Task.isCancelled { return }
-        guard let new = unrolling.paintings[place.leaf.moon] else { return isHidden = true }
+        guard let new = unrolling.paintings[place.leaf.moon] else {
+            // When it is stale this begins again.
+            if !unrolling.isStale { isHidden = true }
+            return
+        }
         // Together, or the whole painting would show for a moment before the walk does.
         (painting, part) = (new, EmakiPart.mask(of: place.owner, in: new.owners))
     }

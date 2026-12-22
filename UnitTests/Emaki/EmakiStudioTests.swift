@@ -88,7 +88,8 @@ final class EmakiStudioTests: XCTestCase {
     func testWalkArchivedWhilePainting_leavesNoPicture() async throws {
         let studio = fakes.studio(), roll = try await studio.open(now: now), shelf = fakes.shelf, start = fakes.walks[0].start
         fakes.whilePainting = { shelf.forget(walksFrom: [start]) }
-        _ = try await painting(studio, roll)
+        let shown = try await painting(studio, roll)
+        XCTAssertNil(shown, "it still holds the route")
         XCTAssertEqual(fakes.painted.count, 1)
         XCTAssertEqual(fakes.files.pictures, [])
         let late = try await painting(studio, roll)
@@ -107,6 +108,18 @@ final class EmakiStudioTests: XCTestCase {
         studio = fakes.studio()
         _ = try await painting(studio, try await studio.open(now: now))
         XCTAssertEqual(fakes.painted.map { $0.month.walks[0].photos.count }, [2, 1])
+        XCTAssertEqual(Set(fakes.shelf.colors().keys), ["a"], "no trace of the deleted one")
+    }
+
+    func testPhotoTakenOffAWalk_leavesNoColorsBehind() async throws {
+        fakes.walks[0].photos = ["a"]
+        fakes.photos = ["a": true]
+        let studio = fakes.studio()
+        _ = try await painting(studio, try await studio.open(now: now))
+        XCTAssertEqual(Set(fakes.shelf.colors().keys), ["a"])
+        fakes.walks[0].photos = []
+        _ = try await painting(studio, try await studio.open(now: now))
+        XCTAssertEqual(fakes.shelf.colors(), [:])
     }
 
     // MARK: - Resting

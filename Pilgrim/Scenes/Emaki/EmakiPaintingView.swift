@@ -11,7 +11,7 @@ struct EmakiPaintingView: View {
     @State private var isSharing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private struct Found: Equatable {
+    private struct Found {
         let owner: EmakiOwner
         let walk: EmakiWalk
         let part: CGImage?
@@ -23,7 +23,7 @@ struct EmakiPaintingView: View {
     var body: some View {
         VStack(spacing: Constants.UI.Padding.normal) {
             page
-            caption.frame(height: 88, alignment: .top)
+            caption.frame(minHeight: 88, alignment: .top)
         }
         .padding(Constants.UI.Padding.normal)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -37,6 +37,8 @@ struct EmakiPaintingView: View {
         }
         .tint(.stone)
         .sheet(item: $shared) { ShareSheet(items: [$0]) }
+        .task(id: unrolling.renewals) { await unrolling.look(at: moon) }
+        .onChange(of: unrolling.renewals) { found = nil }
     }
 
     private var page: some View {
@@ -61,7 +63,7 @@ struct EmakiPaintingView: View {
         let next = owner.flatMap { owner in
             walk(of: owner).map { Found(owner: owner, walk: $0, part: painting.flatMap { EmakiPart.mask(of: owner, in: $0.owners) }) }
         }
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.5)) { found = next == found ? nil : next }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.5)) { found = next?.owner == found?.owner ? nil : next }
     }
 
     private func walk(of owner: EmakiOwner) -> EmakiWalk? {

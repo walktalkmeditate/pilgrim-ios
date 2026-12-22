@@ -29,7 +29,7 @@ struct EmakiScrollView: View {
             await unrolling.open()
             place = moon ?? unrolling.leaves.first?.moon
         }
-        .task(id: place) {
+        .task(id: [place, unrolling.renewals]) {
             if let place { await unrolling.show(place) }
         }
         .onChange(of: place) { before, now in

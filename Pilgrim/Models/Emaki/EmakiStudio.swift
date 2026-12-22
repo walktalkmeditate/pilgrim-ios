@@ -92,21 +92,23 @@ actor EmakiStudio {
             guard EmakiWork.isWanted(), roll.edition == shelf.edition else { return nil }
             let composition = roll.book.composition(of: leaf, colors: colors(of: leaf, in: roll))
             guard let key = EmakiShelf.key(composition, brush: leaf.decided.brush) else { return nil }
-            if let kept = shelf.painting(of: leaf.moon, key: key) { return kept }
-            guard let painting = sources.paint(composition) else { return nil }
-            shelf.keep(painting, of: leaf.moon, key: key, edition: roll.edition)
-            return painting
+            var painting = shelf.painting(of: leaf.moon, key: key)
+            if painting == nil {
+                painting = sources.paint(composition)
+                if let painting { shelf.keep(painting, of: leaf.moon, key: key, edition: roll.edition) }
+            }
+            // A walk may have been archived in the meantime, and this would still show its route.
+            return roll.edition == shelf.edition ? painting : nil
         }
     }
 
     private func colors(of leaf: EmakiBook.Leaf, in roll: EmakiRoll) -> (String) -> [[Double]]? {
-        let photos = roll.book.people(of: leaf).kept.flatMap(\.photos).filter(sources.hasPhoto)
-        guard !photos.isEmpty else { return { _ in nil } }
-        var kept = shelf.colors()
-        let new = photos.filter { kept[$0] == nil }
-        for photo in new { kept[photo] = sources.colors(photo) }
-        if new.contains(where: { kept[$0] != nil }) { shelf.keep(kept, edition: roll.edition) }
-        let found = kept.filter { photos.contains($0.key) }
+        let here = roll.book.people(of: leaf).kept.flatMap(\.photos), photos = here.filter(sources.hasPhoto)
+        let before = shelf.colors(), everywhere = Set(roll.book.walks.flatMap(\.photos)), deleted = Set(here).subtracting(photos)
+        var colors = before.filter { everywhere.contains($0.key) && !deleted.contains($0.key) }
+        for photo in photos where colors[photo] == nil { colors[photo] = sources.colors(photo) }
+        if colors != before { shelf.keep(colors, edition: roll.edition) }
+        let found = colors.filter { photos.contains($0.key) }
         return { found[$0] }
     }
 }

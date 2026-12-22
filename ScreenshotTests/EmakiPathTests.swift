@@ -2,8 +2,17 @@ import XCTest
 
 /// From the seals to a painting, to a walk in it, to that walk's own card, and back to the scroll.
 final class EmakiPathTests: ScreenshotTestCase {
+    /// Each test chooses its own text size.
     override func setUpWithError() throws {
-        try super.setUpWithError()
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    private func launch(textSize: String = "L") {
+        app.launchArguments = ["--demo-mode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(textSize)"]
+        app.launch()
+        handlePermissionAlerts()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15))
         tapTab("Journal")
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Seed 32 walks"].firstMatch.tap()
@@ -11,6 +20,7 @@ final class EmakiPathTests: ScreenshotTestCase {
     }
 
     func testFromSealsToAWalkAndBack() {
+        launch()
         app.buttons["goshuin_fab"].firstMatch.tap()
         app.buttons["Emaki"].firstMatch.tap()
         let moons = app.buttons.matching(identifier: "emaki_moon")
@@ -36,5 +46,33 @@ final class EmakiPathTests: ScreenshotTestCase {
         capture("emaki_3_card")
         card.tap()
         XCTAssertTrue(moons.firstMatch.waitForExistence(timeout: 20))
+    }
+
+    /// Opened before its paint is dry, with the text as large as it goes.
+    func testPaintingOpenedEarly_isPaintedAndFindsWalksInLargeText() {
+        launch(textSize: "AccessibilityXXXL")
+        continueAfterFailure = true
+        app.buttons["goshuin_fab"].firstMatch.tap()
+        app.buttons["Emaki"].firstMatch.tap()
+        let moon = app.buttons["emaki_moon"].firstMatch
+        XCTAssertTrue(moon.waitForExistence(timeout: 20))
+        moon.tap()
+        let share = app.buttons["Share"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        let isPainted = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: share)
+        XCTAssertEqual(XCTWaiter.wait(for: [isPainted], timeout: 20), .completed, "the painting arrives")
+
+        let open = app.buttons["Open this walk"]
+        chooseFirstWalk()
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(open.frame), "the way to the walk is on the screen")
+        capture("emaki_4_large_text")
+        chooseFirstWalk()
+        XCTAssertTrue(open.waitForNonExistence(timeout: 5), "choosing it again lets the mist lift")
+    }
+
+    private func chooseFirstWalk() {
+        app.buttons["Walks"].firstMatch.tap()
+        app.collectionViews.buttons.firstMatch.tap()
     }
 }
