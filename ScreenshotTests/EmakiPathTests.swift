@@ -27,8 +27,10 @@ final class EmakiPathTests: ScreenshotTestCase {
         app.buttons["Emaki"].firstMatch.tap()
         let moons = app.buttons.matching(identifier: "emaki_moon")
         XCTAssertTrue(moons.firstMatch.waitForExistence(timeout: 20))
-        app.swipeLeft()
+        XCTAssertEqual(moonInFront(moons), 0)
+        app.swipeLeft(velocity: 4000)
         Thread.sleep(forTimeInterval: 5)
+        XCTAssertEqual(moonInFront(moons), 1, "however fast, one flick turns one page")
         capture("emaki_1_scroll")
 
         moons.element(boundBy: 1).tap()
@@ -48,6 +50,15 @@ final class EmakiPathTests: ScreenshotTestCase {
         capture("emaki_3_card")
         card.tap()
         XCTAssertTrue(moons.firstMatch.waitForExistence(timeout: 20))
+    }
+
+    /// Counted from the newest.
+    private func moonInFront(_ moons: XCUIElementQuery) -> Int? {
+        let middle = app.windows.firstMatch.frame.midX, months = DateFormatter()
+        months.dateFormat = "MMMM yyyy"
+        let front = moons.allElementsBoundByIndex.min { abs($0.frame.midX - middle) < abs($1.frame.midX - middle) }
+        guard let month = (front?.value as? String).flatMap(months.date) else { return nil }
+        return Calendar.current.dateComponents([.month], from: month, to: months.date(from: months.string(from: Date())) ?? Date()).month
     }
 
     /// Opened before its paint is dry, with the text as large as it goes.

@@ -1,5 +1,19 @@
 import SwiftUI
 
+/// However fast the flick. Only the next moon is ready, and going further flew past it to an empty page.
+/// The system's own `alwaysByOne` counts from where the finger lets go, often a page too late.
+private struct OneMoonAtATime: ScrollTargetBehavior {
+    let count: Int
+    let spacing: CGFloat
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        ViewAlignedScrollTargetBehavior().updateTarget(&target, context: context)
+        let step = (context.contentSize.width + spacing) / CGFloat(max(count, 1))
+        let turned = ((target.rect.minX - context.originalTarget.rect.minX) / step).rounded()
+        target.rect.origin.x -= (turned - min(max(turned, -1), 1)) * step
+    }
+}
+
 /// Every moon side by side, newest first, scrolling back in time.
 struct EmakiScrollView: View {
     /// Nil opens at the present.
@@ -59,7 +73,7 @@ struct EmakiScrollView: View {
             .scrollTargetLayout()
         }
         .contentMargins(.horizontal, 40, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned)
+        .scrollTargetBehavior(OneMoonAtATime(count: unrolling.leaves.count, spacing: Constants.UI.Padding.normal))
         .scrollPosition(id: $place)
     }
 
