@@ -2832,3 +2832,6 @@ Three more fresh reviewers and a stress run on a real export read all three plan
 - A picture that could not be written to disk was still offered for sharing.
 - The visitor could not be touched, falling stars took an accent in a light sky, and the words named a lake that was not there.
 - The switch between seals and Emaki covered the seals, and the card pushed the light reading down the summary.
+- In the largest text on a small phone the painting shrank to a stamp. The titles now stop growing before that.
+
+After all of it: 2,149 unit tests, 2,128 passed, 0 failed, 21 skipped because the simulator has no language model. The two path tests pass on an iPhone SE, and the thread sanitizer finds nothing. Speed and memory on a phone are still not measured.
