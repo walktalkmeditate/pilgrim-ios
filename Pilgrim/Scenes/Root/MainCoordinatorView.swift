@@ -8,7 +8,9 @@ import StoreKit
 class MainCoordinator: ObservableObject {
 
     let homeViewModel = HomeViewModel()
-    @Published var activeWalkViewModel: ActiveWalkViewModel?
+    @Published var activeWalkViewModel: ActiveWalkViewModel? {
+        didSet { EmakiStudio.shared.isResting = activeWalkViewModel != nil }
+    }
     @Published var completedSnapshot: TempWalk?
     @Published var showSealReveal = false
     @Published var sealRevealWalk: TempWalk?

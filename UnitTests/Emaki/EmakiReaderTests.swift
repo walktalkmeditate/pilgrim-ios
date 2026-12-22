@@ -135,6 +135,19 @@ final class EmakiReaderTests: XCTestCase {
         XCTAssertEqual(walk.climb, 0)
     }
 
+    /// Routes take the longest to read, and never change.
+    func testWalkReadBefore_keepsItsRouteAndShowsWhatIsNew() async throws {
+        let id = try save(fixes: EmakiWalks.fixes(EmakiWalks.straight())) { $0._favicon .= "star" }
+        var before = EmakiWalks.walk(EmakiWalks.day(3, of: 330), latitude: 12) { $0.line = EmakiWalks.loop }
+        before.id = id
+        let walk = try await XCTUnwrapAsync(await EmakiReader.walks(in: stack, archived: [], known: [id: before]).first)
+        XCTAssertEqual(walk.line, EmakiWalks.loop)
+        XCTAssertEqual(walk.latitude, 12)
+        XCTAssertEqual(walk.mark, .extraordinary)
+        let released = try await XCTUnwrapAsync(await EmakiReader.walks(in: stack, archived: [id.uuidString], known: [id: before]).first)
+        XCTAssertNil(released.line, "whatever was known, a released walk has no route")
+    }
+
     func testCancelledReading_stops() async throws {
         try save(fixes: EmakiWalks.fixes(EmakiWalks.circle()))
         let stack = try XCTUnwrap(stack)

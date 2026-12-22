@@ -1,0 +1,112 @@
+import Foundation
+import os
+
+/// The moons as they were when a screen opened.
+struct EmakiRoll: Sendable {
+    let book: EmakiBook
+    /// See `EmakiShelf.edition`.
+    let edition: Int
+
+    func leaf(of moon: Int) -> EmakiBook.Leaf? { book.leaves.first { $0.moon == moon } }
+
+    /// The moon a walk belongs to, and which part of its painting is that walk's.
+    func place(of walk: UUID) -> (leaf: EmakiBook.Leaf, owner: EmakiOwner)? {
+        guard let index = book.walks.firstIndex(where: { $0.id == walk }),
+              let leaf = book.leaves.first(where: { $0.range.contains(index) }) else { return nil }
+        let people = book.people(of: leaf)
+        if let kept = people.kept.firstIndex(where: { $0.id == walk }) { return (leaf, .walk(kept)) }
+        return people.released.firstIndex { $0.id == walk }.map { (leaf, .released($0)) }
+    }
+}
+
+/// Reads, decides and paints, one thing at a time and away from the main thread. Rests while a walk is on.
+actor EmakiStudio {
+    struct Sources: Sendable {
+        var walks: @Sendable (_ archived: Set<String>, _ known: [UUID: EmakiWalk]) async throws -> [EmakiWalk]
+        var archived: @Sendable () -> Set<String>
+        var wishes: @Sendable () -> EmakiWishes
+        var hasPhoto: @Sendable (String) -> Bool
+        var colors: @Sendable (String) -> [[Double]]?
+        var paint: @Sendable (EmakiComposition) -> EmakiPainting?
+
+        static let standard = Sources(
+            walks: { try await EmakiReader.walks(in: DataManager.dataStack, archived: $0, known: $1) },
+            archived: { Set(UserPreferences.archivedWalkRegistry.value.keys) },
+            wishes: {
+                let zodiac = ZodiacSystem(rawValue: UserPreferences.zodiacSystem.value) ?? .tropical
+                return EmakiWishes(zodiac: UserPreferences.celestialAwarenessEnabled.value ? zodiac : nil, hemisphere: .current)
+            },
+            hasPhoto: { EmakiPhotoLibrary.has($0) },
+            colors: { EmakiPhotoLibrary.colors(of: $0) },
+            paint: { EmakiPainter.painting($0) })
+    }
+
+    static let shared = EmakiStudio(shelf: .standard, sources: .standard)
+
+    let shelf: EmakiShelf
+    private let sources: Sources
+    /// Routes never change, so each is read from the database once.
+    private var known: [UUID: EmakiWalk] = [:]
+    private var knownEdition = 0
+    private let resting = OSAllocatedUnfairLock(initialState: false)
+    /// Painting takes too long for the threads that all tasks share.
+    private let queue = DispatchSerialQueue(label: "org.walktalkmeditate.pilgrim.emaki", qos: .utility)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+    init(shelf: EmakiShelf, sources: Sources) {
+        self.shelf = shelf
+        self.sources = sources
+    }
+
+    /// While a walk is on nothing begins, and what was under way stops.
+    nonisolated var isResting: Bool {
+        get { resting.withLock { $0 } }
+        set { resting.withLock { $0 = newValue } }
+    }
+
+    private var isWanted: @Sendable () -> Bool {
+        { [resting] in !Task.isCancelled && !resting.withLock { $0 } }
+    }
+
+    /// Reads the walks as they are now and decides every moon.
+    func open(now: Date = Date()) async throws -> EmakiRoll {
+        try await EmakiWork.$isWanted.withValue(isWanted) {
+            while true {
+                try EmakiWork.check()
+                let edition = shelf.edition
+                if edition != knownEdition { (known, knownEdition) = ([:], edition) }
+                let walks = try await sources.walks(sources.archived(), known)
+                // A walk was archived or deleted in the meantime, and may be in here as it was before.
+                guard edition == shelf.edition else { continue }
+                known = Dictionary(walks.map { ($0.id, $0) }) { first, _ in first }
+                let ledger = shelf.ledger(), book = EmakiBook(walks, ledger: ledger, wishes: sources.wishes(), now: now)
+                if book.ledger != ledger { shelf.keep(book.ledger, edition: edition) }
+                return EmakiRoll(book: book, edition: edition)
+            }
+        }
+    }
+
+    /// Nil when it cannot be painted, or is no longer wanted.
+    func painting(of leaf: EmakiBook.Leaf, in roll: EmakiRoll) -> EmakiPainting? {
+        EmakiWork.$isWanted.withValue(isWanted) {
+            guard EmakiWork.isWanted(), roll.edition == shelf.edition else { return nil }
+            let composition = roll.book.composition(of: leaf, colors: colors(of: leaf, in: roll))
+            guard let key = EmakiShelf.key(composition, brush: leaf.decided.brush) else { return nil }
+            if let kept = shelf.painting(of: leaf.moon, key: key) { return kept }
+            guard let painting = sources.paint(composition) else { return nil }
+            shelf.keep(painting, of: leaf.moon, key: key, edition: roll.edition)
+            return painting
+        }
+    }
+
+    private func colors(of leaf: EmakiBook.Leaf, in roll: EmakiRoll) -> (String) -> [[Double]]? {
+        let photos = roll.book.people(of: leaf).kept.flatMap(\.photos).filter(sources.hasPhoto)
+        guard !photos.isEmpty else { return { _ in nil } }
+        var kept = shelf.colors()
+        let new = photos.filter { kept[$0] == nil }
+        for photo in new { kept[photo] = sources.colors(photo) }
+        if new.contains(where: { kept[$0] != nil }) { shelf.keep(kept, edition: roll.edition) }
+        let found = kept.filter { photos.contains($0.key) }
+        return { found[$0] }
+    }
+}
