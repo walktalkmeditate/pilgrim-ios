@@ -6,8 +6,9 @@ import CoreLocation
 struct WalkSummaryView: View {
 
     let walk: WalkInterface
-    /// Set by the hosts that can present the Honor overview afterwards; the
-    /// recordings list, which has nowhere to send the Way, leaves it nil.
+    /// Set where an older walk is opened and the Honor overview can follow. A
+    /// walk just finished leaves it nil, and so does the recordings list, which
+    /// has nowhere to send the Way. Nil too when no Way can be made of the walk.
     let onWalkAgain: ((WalkInterface) -> Void)?
     /// Computed once per walk identity — `TurningDayService` runs Julian-day
     /// astro math, which must not re-run on every body evaluation.
@@ -21,7 +22,7 @@ struct WalkSummaryView: View {
     /// Drops `private` so `WalkSummaryView+Map.swift` can lay the Way's ghost
     /// line under the walk's own ink.
     let cachedHonorWay: HonorWayState?
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var transcriptionService = TranscriptionService.shared
     @State private var transcriptions: [UUID: String] = [:]
@@ -29,7 +30,8 @@ struct WalkSummaryView: View {
     @State private var showPrompts = false
     init(walk: WalkInterface, onWalkAgain: ((WalkInterface) -> Void)? = nil) {
         self.walk = walk
-        self.onWalkAgain = onWalkAgain
+        let route = Self.computeRouteCoordinates(for: walk)
+        self.onWalkAgain = OwnWalkWayBuilder.canMake(from: walk.uuid, along: route) ? onWalkAgain : nil
         self.walkTurning = TurningDayService.turning(for: walk.startDate, hemisphere: .current)
         self.cachedSeekSummary = SeekSummaryModel.summaryData(for: walk)
         let honor = Self.computeHonorState(for: walk)
@@ -42,7 +44,7 @@ struct WalkSummaryView: View {
         // the distance count-up.
         _cachedSegments = State(initialValue: Self.computeSegments(for: walk))
         _cachedAnnotations = State(initialValue: Self.computeAnnotations(for: walk))
-        _cachedRouteCoordinates = State(initialValue: Self.computeRouteCoordinates(for: walk))
+        _cachedRouteCoordinates = State(initialValue: route)
         _cachedElevation = State(initialValue: Self.computeElevationData(for: walk))
     }
     // The camera, route, annotation, and reveal-phase state below intentionally drops
@@ -673,21 +675,8 @@ struct WalkSummaryView: View {
         }
     }
 
-    @ViewBuilder
     private var shareCard: some View {
         WalkSharingButtons(walk: walk, pinnedPhotos: photoCandidates.filter(\.isPinned), onShare: markSharedAndReveal)
-        // The route is already cached (AF17) — a body must never re-fault
-        // `routeData` to find out whether there is a Way to walk.
-        if cachedRouteCoordinates.count >= 2, let onWalkAgain {
-            Button {
-                onWalkAgain(walk)
-                dismiss()
-            } label: {
-                Label("walk this again", systemImage: "signpost.right")
-                    .font(Constants.Typography.button)
-                    .foregroundColor(.stone)
-            }
-        }
     }
 
     private func markSharedAndReveal() {

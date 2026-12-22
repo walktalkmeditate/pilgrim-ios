@@ -46,6 +46,30 @@ extension WalkSummaryView {
     }
 
     @ViewBuilder
+    private var walkAgainButton: some View {
+        if let onWalkAgain {
+            Button {
+                onWalkAgain(walk)
+                dismiss()
+            } label: {
+                Image(systemName: "signpost.right")
+                    .font(Constants.Typography.button)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .foregroundColor(.stone)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Color.parchmentSecondary))
+                    .overlay(Circle().stroke(Color.stone.opacity(0.3), lineWidth: 1))
+                    .contentShape(Circle())
+            }
+            .accessibilityLabel("Walk this again")
+            .accessibilityIdentifier("walk_again_button")
+            .accessibilityShowsLargeContentViewer {
+                Label("Walk this again", systemImage: "signpost.right")
+            }
+        }
+    }
+
+    @ViewBuilder
     var mapSection: some View {
         Group {
             if !cachedRouteCoordinates.isEmpty {
@@ -73,6 +97,7 @@ extension WalkSummaryView {
                     )
                 )
                 .padding(.horizontal, -Constants.UI.Padding.normal)
+                .overlay(alignment: .topTrailing) { walkAgainButton }
             } else {
                 RoundedRectangle(cornerRadius: Constants.UI.CornerRadius.big)
                     .fill(Color.parchmentSecondary)

@@ -49,7 +49,7 @@ struct MainTabView: View {
         .sheet(item: $coordinator.completedSnapshot, onDismiss: {
             coordinator.handleSummaryDismiss()
         }) { snapshot in
-            WalkSummaryView(walk: snapshot, onWalkAgain: { coordinator.walkAgain($0) })
+            WalkSummaryView(walk: snapshot)
                 .constellationDecorated(nebulae: false)
         }
         .sheet(isPresented: $coordinator.honorWaysPresented, onDismiss: coordinator.promotePendingHonorWay) {
