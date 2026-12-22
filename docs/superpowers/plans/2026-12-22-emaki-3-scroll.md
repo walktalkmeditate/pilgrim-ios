@@ -16,7 +16,7 @@
 |---|---|---|
 | 1. The brush | A month of values in, a painting out | Built. Phone timing open |
 | 2. The month | Real walks to values, backfill included | Built |
-| **3. The scroll** (this one) | Everything a walker sees, and forgetting | Now |
+| **3. The scroll** (this one) | Everything a walker sees, and forgetting | Built. Phone timing open |
 
 ## Already proven
 
@@ -2799,4 +2799,25 @@ git commit -m "docs: record what plan 3 measured"
 
 ## Results
 
-To be filled in by task 10.
+Built 2026-12-22 on `feat/emaki`. Everything is done except step 4 of task 10, because no phone was connected.
+
+| Check | Result |
+|---|---|
+| Whole unit suite, iOS simulator, after the review's fixes | 2,125 tests: 2,082 passed, 0 failed, 43 skipped |
+| The path through the app, and a painting opened early in the largest text | Both pass |
+| SwiftLint | No Emaki warnings, none added elsewhere |
+| A walk ended in the simulator | Its card says "Today's walk is in it now" and shows the moon |
+| The same with Reduce Motion | Fades in where it is, in under a second |
+| An archived walk | "A walk you released" and its date, with no way to open it |
+| VoiceOver | The spoken labels were read by the test. Not tried with VoiceOver itself |
+| Speed and memory on a phone | **Not measured** |
+
+A fresh reviewer read the whole range. Five things were fixed, each with a test that failed first, so the code now differs from the listings above:
+
+- A moon opened before it was painted stayed blank. The large page now asks for its own painting (`EmakiUnrolling.look(at:)`).
+- A walk archived by an import stayed on a screen that was open. The shelf now says when it forgets (`EmakiShelf.forgot`), and open screens let go and paint again (`EmakiUnrolling.renewals`).
+- Large text pushed "Open this walk" off the page.
+- Touching a lit walk again did not let the mist lift.
+- The colors of a deleted or removed photo stayed on disk.
+
+Step 2 of task 8 names the wrong message: the compiler says "cannot find 'EmakiUnrolling' in scope".
