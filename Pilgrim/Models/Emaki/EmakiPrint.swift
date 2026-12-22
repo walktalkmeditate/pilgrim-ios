@@ -12,6 +12,7 @@ enum EmakiPrint {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
+        format.preferredRange = .standard
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             paper.setFill()
             context.fill(CGRect(origin: .zero, size: size))

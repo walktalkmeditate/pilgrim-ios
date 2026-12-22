@@ -47,13 +47,19 @@ final class EmakiShelfTests: XCTestCase {
 
     func testForgetting_takesOnlyTheMoonOfTheWalk() {
         for moon in [329, 330, 331] { shelf.keep(painting, of: moon, key: "a", edition: 0) }
-        shelf.keep(["photo": [[1, 2, 3]]], edition: 0)
+        shelf.keep(["hers": [[1, 2, 3]], "others": [[4, 5, 6]]], edition: 0)
         let shared = shelf.share(Data([1]), named: "Cold Moon", edition: 0)
         XCTAssertEqual(shared?.lastPathComponent, "Cold Moon.png")
-        shelf.forget(walksFrom: [EmakiWalks.day(3, of: 330)])
+        shelf.forget(walksFrom: [EmakiWalks.day(3, of: 330)], photos: ["hers"])
         XCTAssertEqual(files.pictures, ["329_a", "331_a"])
-        XCTAssertEqual(shelf.colors(), [:])
+        XCTAssertEqual(shelf.colors(), ["others": [[4, 5, 6]]])
         XCTAssertFalse(FileManager.default.fileExists(atPath: shared?.path ?? ""))
+    }
+
+    func testPictureThatCouldNotBeWritten_isNotShared() throws {
+        let place = shelf.folder.appending(path: "Shared/Cold Moon.png")
+        try FileManager.default.createDirectory(at: place.appending(path: "in the way"), withIntermediateDirectories: true)
+        XCTAssertNil(shelf.share(Data([1]), named: "Cold Moon", edition: 0))
     }
 
     /// The picture was begun when the walk was still there, and ends after it was archived.
@@ -63,7 +69,7 @@ final class EmakiShelfTests: XCTestCase {
         shelf.keep(painting, of: 330, key: "a", edition: edition)
         shelf.keep(["photo": [[1, 2, 3]]], edition: edition)
         var ledger = EmakiLedger()
-        ledger[330] = .init(scene: .lakes, visitor: nil, walks: 1, brush: 1)
+        ledger[330] = .init(scene: .lakes, visitor: nil, walks: [.init(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!, isDark: true, place: 0)], brush: 1)
         shelf.keep(ledger, edition: edition)
         XCTAssertEqual(files.pictures, [])
         XCTAssertEqual(shelf.colors(), [:])
@@ -76,7 +82,7 @@ final class EmakiShelfTests: XCTestCase {
     func testForgettingEverything_leavesNothing() {
         shelf.keep(painting, of: 330, key: "a", edition: 0)
         var ledger = EmakiLedger()
-        ledger[330] = .init(scene: .lakes, visitor: nil, walks: 1, brush: 1)
+        ledger[330] = .init(scene: .lakes, visitor: nil, walks: [.init(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!, isDark: true, place: 0)], brush: 1)
         shelf.keep(ledger, edition: 0)
         shelf.forgetEverything()
         XCTAssertFalse(FileManager.default.fileExists(atPath: shelf.folder.path))

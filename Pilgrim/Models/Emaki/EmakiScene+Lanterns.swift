@@ -15,9 +15,7 @@ extension EmakiPainter {
             gate: .init(stage.across(-0.27), 0.668, 92, tone: 1),
             birds: .init(stage.across(-0.02), 0.33, 0.2),
             gold: (0.535, -facing)))
-        for (walk, lantern) in zip(month.walks, float(month.walks.count, stage.r)) {
-            stage.owned(by: walk) { stage.paintPaperLantern(x: lantern.x, y: lantern.y, radius: lantern.radius) }
-        }
+        for walk in month.walks { stage.owned(by: walk) { float(walk, among: month.seatCount, on: stage) } }
 
         let shore = stage.isLeft ? 0.8 : 0.2
         canvas.paintRidge(EmakiRidge(
@@ -61,12 +59,14 @@ extension EmakiPainter {
     }
 
     /// Lanterns drift out in a loose spiral, nearer ones larger.
-    private static func float(_ count: Int, _ r: EmakiRandom) -> [(x: Double, y: Double, radius: Double)] {
-        (0..<count).map { index in
-            let near = pow((Double(index) + 0.5) / Double(count), 1.25)
-            let spread = EmakiMath.mix(0.4, 0.34, near) * (0.35 + 0.65 * r()).squareRoot()
-            let x = EmakiMath.clamp(0.5 + cos(Double(index) * 2.399) * spread, 0.07, 0.93) * EmakiCanvas.w
-            return (x, EmakiMath.mix(EmakiCanvas.h * 0.632, EmakiCanvas.h * 0.93, near), EmakiMath.mix(7, 34, near))
+    private static func float(_ walk: EmakiMonth.Walk, among count: Int, on stage: EmakiStage) {
+        let seat = walk.seat ?? walk.index
+        stage.apart(200 + seat) {
+            let near = pow((Double(seat) + 0.5) / Double(count), 1.25)
+            let spread = EmakiMath.mix(0.4, 0.34, near) * (0.35 + 0.65 * stage.r()).squareRoot()
+            let x = EmakiMath.clamp(0.5 + cos(Double(seat) * 2.399) * spread, 0.07, 0.93) * EmakiCanvas.w
+            stage.paintPaperLantern(
+                x: x, y: EmakiMath.mix(EmakiCanvas.h * 0.632, EmakiCanvas.h * 0.93, near), radius: EmakiMath.mix(7, 34, near))
         }
     }
 }

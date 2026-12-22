@@ -12,7 +12,12 @@ final class EmakiVisitorChoiceTests: XCTestCase {
             walk.temperature = 15
         }
         let walks = earlier + [EmakiWalks.walk(EmakiWalks.hour(12, day: 2, of: 330), change)]
-        return EmakiVisitorChoice.visitors(walks, suns: EmakiAlmanac.sunHeights(walks), from: history).first
+        return choose(walks, from: history)
+    }
+
+    private func choose(_ walks: [EmakiWalk], from first: Int) -> EmakiVisitor? {
+        let skies = EmakiAlmanac.placed(walks)
+        return EmakiVisitorChoice.visitors(walks, skies: skies, suns: EmakiAlmanac.sunHeights(skies), from: first).first?.visitor
     }
 
     private func at(_ hour: Double) -> (inout EmakiWalk) -> Void {
@@ -52,6 +57,17 @@ final class EmakiVisitorChoiceTests: XCTestCase {
             walk.km = 12
             walk.isReleased = true
         })
+    }
+
+    /// Late walks that were archived have no place of their own, and were late all the same.
+    func testNightsThatWereArchived_stillCount() {
+        let home = EmakiWalks.moon(328, count: 1), late = EmakiWalks.moon(329, count: 12) { walk, index in
+            walk.start = EmakiWalks.hour(26, day: 1 + index, of: 329)
+            walk.end = walk.start.addingTimeInterval(1800)
+            (walk.isReleased, walk.latitude, walk.longitude) = (true, nil, nil)
+        }
+        let evening = EmakiWalks.walk(EmakiWalks.hour(23, day: 2, of: 330))
+        XCTAssertNil(choose(home + late + [evening], from: 13))
     }
 
     func testTheMostUnusual_wins() {

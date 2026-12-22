@@ -107,8 +107,10 @@ extension EmakiStage {
     /// Far hills: at least `count`, so the page has a horizon; more and taller for each released walk.
     func paintFarHills(atLeast count: Int, _ ridge: (_ index: Int, _ count: Int, _ rise: Double) -> EmakiRidge) {
         let released = month.released.count, shown = max(count, min(9, released)), rise = 1 + min(0.9, Double(released) * 0.06)
-        for index in 0..<shown {
-            owned(by: released == 0 ? [] : [.released(index % released)]) { canvas.paintRidge(ridge(index, shown, rise)) }
+        apart(23) {
+            for index in 0..<shown {
+                owned(by: released == 0 ? [] : [.released(index % released)]) { canvas.paintRidge(ridge(index, shown, rise)) }
+            }
         }
     }
 

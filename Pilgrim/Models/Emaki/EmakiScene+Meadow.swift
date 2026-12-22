@@ -44,6 +44,9 @@ extension EmakiPainter {
         let walk: EmakiMonth.Walk
         let petal, heart: EmakiPigment
         let isPale: Bool
+        /// Made from the colors alone, so a photo keeps its flowers when others come or go.
+        let key, kind: Int
+        private let drift: (x: Double, y: Double)
 
         init(of walk: EmakiMonth.Walk, photo: [[Double]]) {
             self.walk = walk
@@ -51,6 +54,15 @@ extension EmakiPainter {
             petal = EmakiInk.matching(red: main[0], green: main[1], blue: main[2]).blended(.slate, 0.16)
             heart = EmakiInk.matching(red: accent[0], green: accent[1], blue: accent[2])
             isPale = main.reduce(0, +) > 600
+            key = (main + accent).reduce(0) { ($0 * 31 + Int($1.rounded())) % 1_000_003 }
+            let r = EmakiRandom(key)
+            kind = Int(r() * 3)
+            drift = (r() * 200, r() * 200)
+        }
+
+        /// How strongly it grows here. Neighbors come out alike, so the meadow grows in drifts and not in confetti.
+        func strength(_ x: Double, _ y: Double, layer: Int) -> Double {
+            EmakiNoise.shared(x * 0.006 + Double(layer) * 3 + drift.x, y * 0.004 + drift.y)
         }
     }
 
@@ -72,17 +84,19 @@ extension EmakiPainter {
     }
 
     private static func plant(_ bed: FlowerBed, with blooms: [Bloom], on stage: EmakiStage) {
-        let flowers = sketchStems(bed, kinds: blooms.count, on: stage)
+        let flowers = sketchStems(bed, blooms, on: stage)
         sketchGrass(bed, on: stage)
         stage.shared(by: stage.month.walks) { stage.canvas.press(stage.ground.leaf, EmakiMath.mix(0.55, 1.05, bed.nearness)) }
         for (index, bloom) in blooms.enumerated() {
             let mine = flowers.filter { $0.bloom == index }
             if mine.isEmpty { continue }
-            stage.owned(by: bloom.walk) { paint(mine, as: bloom, kind: index % 3, seeds: bed.layer > 2 ? 14 : 2, on: stage) }
+            stage.owned(by: bloom.walk) {
+                stage.apart(bloom.key + bed.layer) { paint(mine, as: bloom, seeds: bed.layer > 2 ? 14 : 2, on: stage) }
+            }
         }
     }
 
-    private static func sketchStems(_ bed: FlowerBed, kinds: Int, on stage: EmakiStage) -> [Flower] {
+    private static func sketchStems(_ bed: FlowerBed, _ blooms: [Bloom], on stage: EmakiStage) -> [Flower] {
         let r = stage.r, q = bed.nearness, brush = stage.brush
         return (0..<bed.count).map { _ in
             let x = r() * EmakiCanvas.w, y = EmakiCanvas.h * EmakiMath.mix(bed.top, bed.bottom, r())
@@ -100,10 +114,8 @@ extension EmakiPainter {
                     stage.taper(leaf, from: 1, to: 0.4, belly: EmakiMath.mix(2, 11, q))
                 }
             }
-            // Neighbors share a color, so the meadow grows in drifts and not in confetti.
-            let drift = EmakiNoise.shared(x * 0.006 + Double(bed.layer) * 3, y * 0.004 + 5) * 1.5 - 0.25
-            let bloom = max(0, min(kinds - 1, Int(drift * Double(kinds))))
-            return Flower(x: x + bend, y: y - h, radius: radius, turn: r() * 6, bloom: bloom)
+            let strengths = blooms.map { $0.strength(x, y, layer: bed.layer) }, most = strengths.max()
+            return Flower(x: x + bend, y: y - h, radius: radius, turn: r() * 6, bloom: strengths.firstIndex { $0 == most } ?? 0)
         }
     }
 
@@ -118,16 +130,16 @@ extension EmakiPainter {
         }
     }
 
-    private static func paint(_ flowers: [Flower], as bloom: Bloom, kind: Int, seeds: Int, on stage: EmakiStage) {
+    private static func paint(_ flowers: [Flower], as bloom: Bloom, seeds: Int, on stage: EmakiStage) {
         let r = stage.r, brush = stage.brush
         brush.setAlpha(1)
-        for flower in flowers { sketchPetals(flower, kind: kind, on: stage) }
+        for flower in flowers { sketchPetals(flower, kind: bloom.kind, on: stage) }
         stage.canvas.wipe(stage.canvas.paper, 0.9)
         for flower in flowers {
             brush.setAlpha(0.34)
-            sketchPetals(flower, kind: kind, scale: 1.02, on: stage)
+            sketchPetals(flower, kind: bloom.kind, scale: 1.02, on: stage)
             brush.setAlpha(0.26)
-            sketchPetals(flower, kind: kind, scale: 0.72, turn: 0.3, on: stage)
+            sketchPetals(flower, kind: bloom.kind, scale: 0.72, turn: 0.3, on: stage)
         }
         stage.canvas.press(bloom.petal, bloom.isPale ? 0.55 : 0.95, grain: 0.3)
         for flower in flowers {

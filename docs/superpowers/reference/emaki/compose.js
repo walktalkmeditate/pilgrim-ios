@@ -151,14 +151,15 @@ const Compose = (() => {
         w: W * (0.15 + 0.17 * size) * mix(1.15, 0.85, q),
         h,
         base: base + H * 0.05 * (q - 0.5),
-        seed: j * 5.31 + n,
+        seed: j * 5.31 + p.spec.id,
         tone: mix(0.3, 0.66, Math.pow(q, 1.3)),
         pig: p.spec.pig,
         pig2: p.spec.pig2,
         sharp: mix(1.5, 0.6, q),
         mist: mix(1.25, 1, q),
       });
-      if (w.sun < -6) lights.push([x * W + (r() - 0.5) * 90, base + H * 0.05 * (q - 0.5) - h * 0.1, 6 + 6 * q]);
+      const drift = (r() - 0.5) * 90;
+      if (w.sun < -6) lights.push([x * W + drift, base + H * 0.05 * (q - 0.5) - h * 0.1, 6 + 6 * q]);
     });
     for (const [x, y, R] of lights) lantern(p, clamp(x, 14, W - 14), y, R);
   }

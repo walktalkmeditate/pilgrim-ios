@@ -37,7 +37,7 @@ enum EmakiWords {
         case .noWalks, nil: break
         }
         parts.append(walks > 1 ? "\(spelled(walks)) walks" : count(walks).capitalizedFirst)
-        if month.visits > 1, composition.scene != .river { parts.append("A lake you keep returning to") }
+        if month.hasReturningLake, [.lakes, .tree, .range, .flock].contains(composition.scene) { parts.append("A lake you keep returning to") }
         if let visitor = month.visitor { parts.append("\(self.visitor(visitor)) has come") }
         return parts.joined(separator: ". ") + "."
     }

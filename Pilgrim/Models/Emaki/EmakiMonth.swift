@@ -42,6 +42,8 @@ struct EmakiMonth: Codable, Equatable {
         var waypoints: Int
         /// Walks with the same number were in the same place and share one lake. Nil shares with nobody.
         var place: Int?
+        /// Position among the walks the moon was finished with. Nil is the same as `index`.
+        var seat: Int?
     }
 
     struct Released: Codable, Equatable {
@@ -56,6 +58,8 @@ struct EmakiMonth: Codable, Equatable {
     var returningWalk: Int?
     var rule: EmakiRule?
     var visitor: EmakiVisitor?
+    /// The walk it came for.
+    var visitorWalk: Int?
     var meteors, supermoon, winterSolstice: Bool
     var turningPigment: [Double]?
     var element: EmakiElement?
@@ -64,6 +68,9 @@ struct EmakiMonth: Codable, Equatable {
     var tree: EmakiTree?
     var walks: [Walk]
     var released: [Released]
+    /// How many walks and places the moon was finished with, so that one archived since leaves its seat empty and the
+    /// others where they are. Nil counts the walks that are here.
+    var seats, places: Int?
 }
 
 struct EmakiComposition: Codable, Equatable {
@@ -104,6 +111,11 @@ extension EmakiMonth.Walk {
 }
 
 extension EmakiMonth {
+    var seatCount: Int { max(seats ?? 0, walks.count) }
+
+    /// Whether some place has been walked often enough for its water to grow.
+    var hasReturningLake: Bool { visits >= 3 && returningWalk != nil }
+
     /// This month made ready for the painter, or nil when a value in it cannot be painted.
     func prepared() -> EmakiMonth? {
         let numbers = [dayOfYear, sunElevation, temperature, humidity] + (turningPigment ?? [])

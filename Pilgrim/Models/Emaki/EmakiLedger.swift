@@ -4,10 +4,20 @@ import Foundation
 /// Holds no route, place, date or text.
 struct EmakiLedger: Codable, Equatable, Sendable {
     struct Entry: Codable, Equatable, Sendable {
+        struct Seat: Codable, Equatable, Sendable {
+            let id: UUID
+            /// It was after dark there.
+            let isDark: Bool
+            /// Lakes are numbered from far to near. Nil when it was archived before the moon ended.
+            let place: Int?
+        }
+
         var scene: EmakiSceneKind
         var visitor: EmakiVisitor?
-        /// More walks than this means some were imported since, and the moon is decided again.
-        var walks: Int
+        /// The walk it came for.
+        var visitorWalk: UUID?
+        /// In order of time. A walk that is not here was imported since, and the moon is decided again.
+        var walks: [Seat]
         var brush: Int
         /// Height of the month's sun in whole degrees. With the date of a walk, an exact one would tell where it was.
         var sun = 0.0
@@ -16,6 +26,17 @@ struct EmakiLedger: Codable, Equatable, Sendable {
         var leftOut: Set<EmakiAccent> = []
         /// Only for the scene of the great tree.
         var tree: EmakiTree?
+        var rule: EmakiRule?
+        var meteors = false
+        /// The place walked most until then, by its number here, and how often.
+        var home: Int?
+        var visits = 0
+
+        /// Whether every one of these walks was here when the moon was decided.
+        func seats(all present: ArraySlice<EmakiWalk>) -> Bool {
+            let seats = Dictionary(walks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            return present.allSatisfy { walk in seats[walk.id].map { walk.isReleased || $0.place != nil } ?? false }
+        }
     }
 
     /// By lunation index.

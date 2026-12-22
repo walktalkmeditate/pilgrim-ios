@@ -158,7 +158,7 @@ extension EmakiStage {
 
     /// The walk whose water has been visited often enough to grow.
     var returningWalk: EmakiMonth.Walk? {
-        guard month.visits >= 3, let home = month.returningWalk else { return nil }
+        guard month.hasReturningLake, let home = month.returningWalk else { return nil }
         return month.walks.first { $0.index == home }
     }
 
@@ -190,7 +190,7 @@ extension EmakiStage {
 
     /// Released walks have no route or weather left. Each one raises the far mountains a little.
     func paintReleasedRange(base height: Double) {
-        let walks = month.released, count = Double(walks.count)
+        let walks = month.released, count = Double(walks.count), r = chance(23)
         let focus = moon.x < 0.5 ? EmakiMath.mix(0.6, 0.74, r()) : EmakiMath.mix(0.26, 0.4, r())
         let share = EmakiMath.mix(1, height / 0.475, 0.5), longest = walks.map(\.km).max() ?? 1
         let peak = EmakiCanvas.h * EmakiMath.clamp(0.05 + count * 0.0062, 0, 0.235) * share, base = EmakiCanvas.h * height
@@ -206,11 +206,12 @@ extension EmakiStage {
             owned(by: [.released(index)]) {
                 canvas.paintRidge(EmakiRidge(
                     x: x * EmakiCanvas.w, width: EmakiCanvas.w * (0.15 + 0.17 * size) * EmakiMath.mix(1.15, 0.85, q), height: h,
-                    base: foot, seed: Double(index) * 5.31 + count, tone: EmakiMath.mix(0.3, 0.66, pow(q, 1.3)),
+                    base: foot, seed: Double(index) * 5.31 + Double(month.id), tone: EmakiMath.mix(0.3, 0.66, pow(q, 1.3)),
                     pigment: ground.land, foot: ground.foot, sharp: EmakiMath.mix(1.5, 0.6, q), mist: EmakiMath.mix(1.25, 1, q)))
             }
+            let drift = (r() - 0.5) * 90
             if walk.sunElevation < -6 {
-                lights.append((x * EmakiCanvas.w + (r() - 0.5) * 90, foot - h * 0.1, 6 + 6 * q))
+                lights.append((x * EmakiCanvas.w + drift, foot - h * 0.1, 6 + 6 * q))
             }
         }
         for light in lights {

@@ -6,18 +6,20 @@ extension EmakiPainter {
     static func gates(_ month: EmakiMonth) -> EmakiStage? {
         guard let stage = EmakiStage(month: month, setting: EmakiSetting(
             horizon: 0.47, skyDensity: 0.7, skyReach: 0.5, moonX: 0.5, moonY: 0.19, moonRadius: 0.072)) else { return nil }
-        let count = max(3, min(12, month.walks.count)), facing: Double = stage.isLeft ? 1 : -1
+        let count = max(3, min(12, month.walks.count)), depth = max(3, min(12, month.seatCount)), facing: Double = stage.isLeft ? 1 : -1
         let avenue = Avenue(facing: facing)
         if !month.released.isEmpty { stage.paintReleasedRange(base: 0.495) }
         stage.paintAir(horizon: 0.49)
         // The avenue is made of gates, so an Honor arrival is not marked again.
         stage.place(EmakiSpots(birds: .init(0.5, 0.315, 0.1), gold: (0.445, facing)))
         for index in stride(from: count - 1, through: 0, by: -1) {
-            let q = 1 - Double(index) / Double(count), here = avenue.at(Double(index))
+            let q = 1 - Double(index) / Double(depth), here = avenue.at(Double(index))
             // The farthest gates are hidden, so the nearest eight are enough to go around.
             stage.shared(by: stage.walks(at: index, of: min(count, 8))) {
-                paintCedars(beside: avenue.at(Double(index) + 0.35), nearness: q, on: stage)
-                paintPaving(avenue, from: index, on: stage)
+                stage.apart(100 + index) {
+                    paintCedars(beside: avenue.at(Double(index) + 0.35), nearness: q, on: stage)
+                    paintPaving(avenue, from: index, on: stage)
+                }
                 stage.paintGate(x: here.x, y: here.y, height: EmakiCanvas.h * 0.485 * here.scale, tone: EmakiMath.mix(0.5, 0.92, q))
             }
             if index > 0 {

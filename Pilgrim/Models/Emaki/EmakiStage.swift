@@ -28,7 +28,8 @@ final class EmakiStage {
     let isLeft: Bool
     /// Trees lean this much when any walk of the month was windy.
     let lean: Double
-    let r: EmakiRandom
+    /// The stream of chance that everything painted now draws from.
+    private(set) var r: EmakiRandom
     /// Set by whoever paints the pilgrim; rule-breaking finishes keep the red hat.
     var pilgrim: (x: Double, y: Double, reach: Double)?
     /// Where still water shows the moon again.
@@ -90,6 +91,14 @@ final class EmakiStage {
         canvas.paintSky(sky, moon: moon)
         if light.stars > 0 { paintStars(light.stars * setting.stars) }
         paintSign()
+    }
+
+    /// Everything in here draws from a stream of its own, so what comes after stays where it is when this changes.
+    func apart<Result>(_ stream: Int, _ paint: () -> Result) -> Result {
+        let before = r
+        r = chance(stream)
+        defer { r = before }
+        return paint()
     }
 
     private func isNearMoon(_ x: Double, _ y: Double, _ radii: Double) -> Bool {

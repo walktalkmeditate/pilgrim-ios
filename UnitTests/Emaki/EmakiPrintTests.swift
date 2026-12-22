@@ -21,4 +21,11 @@ final class EmakiPrintTests: XCTestCase {
             XCTAssertEqual(color[0] > 130 && color[1] < 100, isFinished, "\(color)")
         }
     }
+
+    /// Wide color would double its size, and some apps show it washed out.
+    func testPicture_isPlainEightBitColor() throws {
+        let image = EmakiPrint.image(of: EmakiSample.painting(), name: "Beaver Moon", isFinished: true)
+        XCTAssertEqual(try XCTUnwrap(image.cgImage).bitsPerComponent, 8)
+        XCTAssertEqual(image.cgImage?.colorSpace?.isWideGamutRGB, false)
+    }
 }

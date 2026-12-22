@@ -65,8 +65,8 @@ final class EmakiAlmanacTests: XCTestCase {
 
     func testSouthernSeason_isHalfAYearAway() {
         let moon = LunationCalendar.lunation(at: 330)
-        let north = EmakiAlmanac.dayOfYear(moon, longitude: 0, isSouthern: false)
-        let south = EmakiAlmanac.dayOfYear(moon, longitude: 0, isSouthern: true)
+        let north = EmakiAlmanac.dayOfYear(moon, isSouthern: false)
+        let south = EmakiAlmanac.dayOfYear(moon, isSouthern: true)
         XCTAssertEqual(abs(north - south), 182, accuracy: 2)
     }
 
@@ -74,7 +74,7 @@ final class EmakiAlmanacTests: XCTestCase {
     func testDayOfYear_staysInTheYear() {
         for index in 320..<345 {
             for isSouthern in [false, true] {
-                let day = EmakiAlmanac.dayOfYear(LunationCalendar.lunation(at: index), longitude: 179, isSouthern: isSouthern)
+                let day = EmakiAlmanac.dayOfYear(LunationCalendar.lunation(at: index), isSouthern: isSouthern)
                 XCTAssertTrue((1...366).contains(day))
             }
         }

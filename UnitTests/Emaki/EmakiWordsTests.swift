@@ -20,10 +20,17 @@ final class EmakiWordsTests: XCTestCase {
                 $0.walks = Array(repeating: $0.walks[0], count: 20)
                 $0.released = [.init(km: 1, sunElevation: 0)]
                 $0.visitor = .owl
-                $0.visits = 9
+                ($0.visits, $0.returningWalk) = (9, 0)
             },
             "\(name). Lake country. Twenty-one walks. A lake you keep returning to. An owl has come.")
         XCTAssertEqual(try words("lakes") { $0.walks = []; $0.released = []; $0.rule = .noWalks }, "\(name). Bare paper and a moon. No walks.")
+    }
+
+    func testReturningLake_isSpokenOnlyWhereItIsPainted() throws {
+        for (scene, visits) in [("lanterns", 9), ("river", 9), ("lakes", 2)] {
+            XCTAssertFalse(try words(scene) { ($0.visits, $0.returningWalk) = (visits, 0) }.contains("returning"), scene)
+        }
+        XCTAssertTrue(try words("tree") { ($0.visits, $0.returningWalk) = (3, 0) }.contains("returning"))
     }
 
     func testRareMoons_areSpoken() throws {

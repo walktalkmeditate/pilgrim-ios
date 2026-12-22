@@ -63,4 +63,23 @@ final class EmakiRealRouteTests: XCTestCase {
         composition.month.walks[0].mark = .transformative
         XCTAssertNotEqual(EmakiPainter.paint(composition)?.dataProvider?.data as Data?, plain)
     }
+
+    /// Someone who always sets out from the same door has one lake for everything they earn.
+    func testOneLake_showsEverythingItsWalksEarned() throws {
+        for visits in [0, 20] {
+            var composition = try EmakiFixtures.composition("lakes")
+            for index in composition.month.walks.indices { composition.month.walks[index].place = 1 }
+            (composition.month.visits, composition.month.returningWalk) = (visits, composition.month.walks.count - 1)
+            var pictures = [EmakiPainter.paint(composition)?.dataProvider?.data as Data?]
+            let earn: [(inout EmakiMonth) -> Void] = [
+                { $0.walks[0].mark = .transformative }, { $0.walks[1].seekArrivals = 1 }, { $0.walks[2].honorArrival = true }, { $0.walks[3].mark = .peaceful }
+            ]
+            for add in earn {
+                add(&composition.month)
+                let picture = EmakiPainter.paint(composition)?.dataProvider?.data as Data?
+                XCTAssertFalse(pictures.contains(picture), "\(visits) visits, picture \(pictures.count)")
+                pictures.append(picture)
+            }
+        }
+    }
 }

@@ -12,10 +12,11 @@ extension EmakiPainter {
         let r = stage.r, noise = EmakiNoise.shared, width = EmakiCanvas.w, height = EmakiCanvas.h
         let facing: Double = stage.isLeft ? 1 : -1
         stage.wash(.slate) { x, y in 0.3 * (0.8 + 0.4 * noise.fractal(x * 0.004, y * 0.01, 3)) }
+        let far = stage.chance(23)
         for index in month.released.indices {
             let place = (Double(index) * 0.618 + 0.2).truncatingRemainder(dividingBy: 1)
             let ridge = EmakiRidge(
-                x: place * width, width: width * 0.3, height: height * (0.06 + 0.06 * r()), base: height * 0.475,
+                x: place * width, width: width * 0.3, height: height * (0.06 + 0.06 * far()), base: height * 0.475,
                 seed: Double(index) * 4.1 + 1, tone: 0.62, pigment: .slate, foot: .slate, snow: 1.1, sharp: 1.2)
             stage.owned(by: [.released(index)]) { stage.canvas.paintRidge(ridge) }
         }

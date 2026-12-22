@@ -6,6 +6,9 @@ const Scenes = (() => {
   const RED = [0.18, 1.35, 1.6],
     TINT = { fire: P.rust, earth: P.ochre, air: P.mizu, water: P.indigo };
 
+  // A stream of chance of its own, so a walk that leaves moves nothing but itself.
+  const own = (p, n) => rng(p.spec.id * 31 + n);
+
   function begin(m, o = {}) {
     if (m.rule === 'eclipse') o = { ...o, sky: 0.1, glow: 0.1, stars: 0 };
     const r = rng(m.id * 7919),
@@ -649,7 +652,8 @@ const Scenes = (() => {
         lo = clamp((7 - n) / 14, 0, 0.3);
       let at;
       m.walks.forEach((w, i) => {
-        const q = clamp(mix(lo, 1, i / Math.max(1, n - 1)) - (n > 1 ? r() * 0.05 : -0.55)),
+        const r = own(p, 100 + i),
+          q = clamp(mix(lo, 1, i / Math.max(1, n - 1)) - (n > 1 ? r() * 0.05 : -0.55)),
           z = Math.pow(q, 1.25),
           wide = W * mix(0.3, 0.86, z) * mix(0.85, 1.1, clamp(w.km / 7)),
           u = (i * 0.618 + ph) % 1,
@@ -694,7 +698,7 @@ const Scenes = (() => {
         { r } = p;
       const d_ = p.left ? 1 : -1,
         u_ = (v) => 0.5 + d_ * v;
-      K.range(p, m.released, r, p.spec.moon.x, m.sun, 0.345);
+      K.range(p, m.released, own(p, 23), p.spec.moon.x, m.sun, 0.345);
       Dress.air(p, m, 0.36);
       Dress.put(p, m, { birds: [u_(-0.18), 0.235, 0.15] });
       const w = [...m.walks].sort((a, b) => b.km - a.km)[0],
@@ -758,7 +762,7 @@ const Scenes = (() => {
       const NIGHT = [0.4, 0.5, 0.68],
         p = begin(m, { hz: 0.56, skyH: 0.92, sky: 0.92, moon: { y: 0.13, r: 0.056 }, glow: 0.8, y2: 0.5, near: 0.6 }),
         { r } = p;
-      veiled(p, NIGHT, () => K.range(p, m.released, r, p.spec.moon.x, 20, 0.545));
+      veiled(p, NIGHT, () => K.range(p, m.released, own(p, 23), p.spec.moon.x, 20, 0.545));
       p.m.paper = NIGHT;
       p.ridge({
         cx: W * (p.left ? 0.92 : 0.08),
@@ -799,14 +803,16 @@ const Scenes = (() => {
       const L = m.walks.map((w, i) => {
         const q = (i + 0.5) / m.walks.length,
           a = i * 2.399,
-          z = Math.pow(q, 1.25);
+          z = Math.pow(q, 1.25),
+          r = own(p, 200 + i);
         return [
           clamp(0.5 + Math.cos(a) * mix(0.4, 0.34, z) * Math.sqrt(0.35 + 0.65 * r()), 0.07, 0.93) * W,
           mix(H * 0.632, H * 0.93, z),
           mix(7, 34, z),
+          r,
         ];
       });
-      for (const [x, y, R] of L) {
+      for (const [x, y, R, r] of L) {
         // paper lanterns set on the water
         for (let k = 0; k < 9; k++) {
           const Y = y + R * (1.5 + k * 1.05),
@@ -984,7 +990,7 @@ const Scenes = (() => {
     still(m) {
       const p = begin(m, { hz: 0.5, moon: { y: 0.235, r: 0.105 }, skyH: 0.46, y2: 0.4, glow: 0.62 }),
         { r } = p;
-      K.range(p, m.released, r, p.spec.moon.x, 20, 0.485);
+      K.range(p, m.released, own(p, 23), p.spec.moon.x, 20, 0.485);
       const g = p.g,
         sx = p.left ? 0.8 : 0.2;
       p.ridge({
@@ -1033,7 +1039,7 @@ const Scenes = (() => {
         }
       p.refl = y0 + (y0 - p.spec.moon.y * H) / 0.985;
       mist(p, y0 + 1, 9, 0.55, 2);
-      const rocks = m.walks.length;
+      const rocks = m.id;
       p.m.paper = [0.8, 0.84, 0.87];
       for (let i = 0; i < 3; i++)
         p.ridge({
@@ -1176,7 +1182,7 @@ const Scenes = (() => {
         g = p.g,
         d = left ? 1 : -1;
       wash(p, P.sumi, (x, y) => 0.85 * Math.pow(1 - ss(0, 0.2, y / H + (fbm(x * 0.004, y * 0.012, 3) - 0.5) * 0.16), 1.2));
-      K.range(p, m.released, r, p.spec.moon.x, 20, 0.43);
+      K.range(p, m.released, own(p, 23), p.spec.moon.x, 20, 0.43);
       for (let i = 0; i < 26; i++) {
         const x = r() * W,
           h = H * (0.035 + r() * 0.045);
@@ -1301,12 +1307,13 @@ const Scenes = (() => {
         g = p.g,
         wh = [0.975, 0.978, 0.972];
       wash(p, P.slate, (x, y) => 0.3 * (0.8 + 0.4 * fbm(x * 0.004, y * 0.01, 3)));
+      const far = own(p, 23);
       m.released.forEach((w, j) => {
         const x = ((j * 0.618 + 0.2) % 1) * W;
         p.ridge({
           cx: x,
           w: W * 0.3,
-          h: H * (0.06 + 0.06 * r()),
+          h: H * (0.06 + 0.06 * far()),
           base: H * 0.475,
           seed: j * 4.1 + 1,
           tone: 0.62,
@@ -1407,7 +1414,21 @@ const Scenes = (() => {
         g = p.g,
         pal = m.walks
           .flatMap((w) => w.photos)
-          .map((c) => [lerp(K.pigment(c[0]), P.slate, 0.16), K.pigment(c[1]), c[0].reduce((a, b) => a + b) > 600]);
+          .map((c) => {
+            const key = [...c[0], ...c[1]].reduce((a, v) => (a * 31 + Math.round(v)) % 1000003, 0),
+              r = rng(key);
+            return { c1: lerp(K.pigment(c[0]), P.slate, 0.16), c2: K.pigment(c[1]), pale: c[0].reduce((a, b) => a + b) > 600, key, kind: (r() * 3) | 0, at: [r() * 200, r() * 200] };
+          });
+      // Each bloom drifts through the meadow on its own, and a flower takes the color of the strongest one there.
+      const strongest = (x, y, L) => {
+        let best = -1,
+          top = -1;
+        pal.forEach(({ at }, j) => {
+          const v = noise(x * 0.006 + L * 3 + at[0], y * 0.004 + at[1]);
+          if (v > top) (top = v), (best = j);
+        });
+        return best;
+      };
       const d_ = p.left ? 1 : -1,
         u_ = (v) => 0.5 + d_ * v;
       Dress.far(p, m, 5, (j, r, N, up) => ({
@@ -1480,7 +1501,7 @@ const Scenes = (() => {
                 l = h * 0.26;
               brush(g, curve([x, y - h * z], [x + d * l * 0.4, y - h * z - l * 0.7], [x + d * l * 0.8, y - h * z - l * 0.6]), 1, 0.4, mix(2, 11, q));
             }
-          F.push([x + b, y - h, R, r() * 6, Math.min(pal.length - 1, ((noise(x * 0.006 + L * 3, y * 0.004 + 5) * 1.5 - 0.25) * pal.length) | 0)]);
+          F.push([x + b, y - h, R, r() * 6, strongest(x, y, L)]);
         }
         for (let i = 0; i < n * 2.2; i++) {
           const x = r() * W,
@@ -1490,21 +1511,22 @@ const Scenes = (() => {
           brush(g, curve([x, y], [x, y - h * 0.6], [x + (r() - 0.5) * h * 0.6, y - h]), mix(0.7, 4, q), 0.3);
         }
         p.press(p.spec.leaf, mix(0.55, 1.05, q), box(p));
-        pal.forEach(([c1, c2, pale], j) => {
-          const mine = F.filter((f) => Math.max(0, f[4]) === j);
+        pal.forEach(({ c1, c2, pale, key, kind }, j) => {
+          const mine = F.filter((f) => f[4] === j),
+            r = own(p, key + L);
           if (!mine.length) return;
           const st = [];
           for (const [x, y, R, a] of mine) {
             g.globalAlpha = 1;
             st.push([x, y, R, a, 0]);
-            bloom(x, y, R, a, j % 3);
+            bloom(x, y, R, a, kind);
           }
           wipe(p, p.spec.paper, 0.9, box(p));
           for (const [x, y, R, a] of mine) {
             g.globalAlpha = 0.34;
-            bloom(x, y, R * 1.02, a, j % 3);
+            bloom(x, y, R * 1.02, a, kind);
             g.globalAlpha = 0.26;
-            bloom(x, y, R * 0.72, a + 0.3, j % 3);
+            bloom(x, y, R * 0.72, a + 0.3, kind);
           }
           p.press(c1, pale ? 0.55 : 0.95, box(p), 0.3);
           for (const [x, y, R] of mine) {
@@ -1522,15 +1544,16 @@ const Scenes = (() => {
     },
     gates(m) {
       const p = begin(m, { hz: 0.47, moon: { x: 0.5, y: 0.19, r: 0.072 }, skyH: 0.5, sky: 0.7 }),
-        { r, left } = p,
+        { left } = p,
         g = p.g,
         n = clamp(m.walks.length, 3, 12),
         D = left ? 1 : -1,
         vy = H * 0.5;
+      let r = p.r;
       m.avenue = 1;
       const d_ = p.left ? 1 : -1,
         u_ = (v) => 0.5 + d_ * v;
-      if (m.released.length) K.range(p, m.released, r, p.spec.moon.x, 20, 0.495);
+      if (m.released.length) K.range(p, m.released, own(p, 23), p.spec.moon.x, 20, 0.495);
       Dress.air(p, m, 0.49);
       Dress.put(p, m, { birds: [0.5, 0.315, 0.1], gold: [0.445, d_] });
       const at = (z) => ({ s: 1 / (1 + z * 0.62), x: W * (0.5 + D * 0.045 * Math.sin(z * 0.55)), y: vy + (H * 0.43) / (1 + z * 0.62) });
@@ -1631,6 +1654,7 @@ const Scenes = (() => {
         p.press(lerp(K.matsu, P.sumi, 0.42), dark, bb, 0.35);
       };
       for (let i = n - 1; i >= 0; i--) {
+        r = own(p, 100 + i);
         const a = at(i + 0.35),
           b = at(i),
           q = 1 - i / n;
@@ -1681,12 +1705,12 @@ const Scenes = (() => {
     },
     flock(m) {
       const p = begin(m, { hz: 0.82, skyH: 0.8, moon: { y: 0.3, r: 0.095, x: m.id % 2 ? 0.68 : 0.3 }, y2: 0.7, glow: 1.25, near: 0.85 }),
-        { r } = p,
         g = p.g,
         left = p.spec.moon.x < 0.5,
         D = left ? 1 : -1,
         mins = m.walks.reduce((a, w) => a + w.talk, 0),
         n = Math.min(3200, (mins * 8) | 0);
+      let r = own(p, 29);
       const jit = (x, y, k = 0.1) => [clamp((left ? x : 1 - x) + (r() - 0.5) * k * 1.6, 0.06, 0.94), y + (r() - 0.5) * k],
         S = [
           [jit(0.92, 0.13), jit(0.55, 0.2), jit(0.7, 0.4), jit(0.36, 0.55), jit(0.16, 0.62)],
@@ -1730,6 +1754,7 @@ const Scenes = (() => {
         }
       }
       p.press(P.sumi, 1.2, box(p));
+      r = p.r;
       const u_ = (v) => 0.5 + D * v;
       Dress.far(p, m, 5, (j, r, N, up) => ({
         cx: W * (0.02 + j / (N - 1)),

@@ -47,8 +47,8 @@ enum EmakiAlmanac {
     }
 
     /// Day of the year at full moon. In the south it is moved by half a year, to give the season there.
-    static func dayOfYear(_ lunation: Lunation, longitude: Double?, isSouthern: Bool) -> Double {
-        let day = Double(calendar(at: longitude).ordinality(of: .day, in: .year, for: lunation.fullMoon) ?? 1)
+    static func dayOfYear(_ lunation: Lunation, isSouthern: Bool) -> Double {
+        let day = Double(calendar(at: nil).ordinality(of: .day, in: .year, for: lunation.fullMoon) ?? 1)
         return isSouthern ? (day + 182).truncatingRemainder(dividingBy: 365) + 1 : day
     }
 

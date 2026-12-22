@@ -27,6 +27,14 @@ final class EmakiOwnerMapTests: XCTestCase {
         }
     }
 
+    func testVisitor_leadsToTheWalkItCameFor() throws {
+        var composition = try EmakiFixtures.composition("visitor-crane")
+        func cells() throws -> Int { everyOwner(try XCTUnwrap(EmakiPainter.painting(composition)).owners).count { $0 == .walk(1) } }
+        let without = try cells()
+        composition.month.visitorWalk = 1
+        XCTAssertGreaterThan(try cells(), without + 10)
+    }
+
     func testEmptySky_belongsToNobody() throws {
         XCTAssertNil(try owners("no-walks").map.owner(x: 0.5, y: 0.1))
     }

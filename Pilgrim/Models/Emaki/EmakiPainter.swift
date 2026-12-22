@@ -41,7 +41,9 @@ enum EmakiPainter {
         case .meadow: stage = meadow(month)
         case .gates: stage = gates(month)
         }
-        if let visitor = month.visitor { stage?.paintVisitor(visitor, in: scene) }
+        if let visitor = month.visitor {
+            stage?.owned(by: month.walks.first { $0.index == month.visitorWalk }) { stage?.paintVisitor(visitor, in: scene) }
+        }
         if let rule = month.rule, rule != .noWalks { stage?.finish(rule) }
         return stage.flatMap(finished)
     }

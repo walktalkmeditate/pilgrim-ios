@@ -70,7 +70,7 @@ extension EmakiPainter {
                 stage.canvas.paintRidge(EmakiRidge(
                     x: EmakiCanvas.w * ((stage.isLeft ? 0.2 : 0.8) + (place - 1) * 0.055), width: 34 + 16 * middle,
                     height: 20 + 18 * middle, base: EmakiCanvas.h * (0.815 + 0.012 * place),
-                    seed: place * 3 + Double(stage.month.walks.count), tone: 1.05,
+                    seed: place * 3 + Double(stage.month.id), tone: 1.05,
                     pigment: stage.ground.land, foot: stage.ground.land, sharp: 0.2, mist: 0.35))
             }
             stage.canvas.paintRidge(EmakiRidge(

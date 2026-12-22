@@ -129,7 +129,7 @@ extension EmakiPainter {
     }
 
     private static func paintRainfall(_ stage: EmakiStage, facing: Double) {
-        let r = stage.r, brush = stage.brush, heaviness = EmakiMath.clamp(Double(stage.month.walks.count) / 6, 0.4, 1)
+        let r = stage.r, brush = stage.brush, heaviness = EmakiMath.clamp(Double(stage.month.seatCount) / 6, 0.4, 1)
         let sheets: [(count: Double, strength: Double, slant: Double, pigment: EmakiPigment)] = [
             (330, 0.62, 0.2, .sumi), (230, 0.5, 0.27, .slate)
         ]

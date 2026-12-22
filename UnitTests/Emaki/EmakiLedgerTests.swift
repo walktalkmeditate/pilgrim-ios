@@ -13,7 +13,7 @@ final class EmakiLedgerTests: XCTestCase {
 
     private var sample: EmakiLedger {
         var ledger = EmakiLedger()
-        ledger[330] = .init(scene: .lakes, visitor: .owl, walks: 7, brush: 1)
+        ledger[330] = .init(scene: .lakes, visitor: .owl, walks: [.init(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!, isDark: true, place: 0)], brush: 1)
         return ledger
     }
 

@@ -111,7 +111,7 @@ const Dress = (() => {
     const R = m.released.length,
       N = Math.max(n, Math.min(9, R)),
       up = 1 + Math.min(0.9, R * 0.06),
-      r = p.r;
+      r = local(p, 23);
     for (let j = 0; j < N; j++) p.ridge(o(j, r, N, up));
   }
   // Weather that is not the scene's own subject stays in the distance.

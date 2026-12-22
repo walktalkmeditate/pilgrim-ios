@@ -11,7 +11,7 @@ extension EmakiPainter {
         // Here the moon's place decides the sides, not the stream of chance.
         let isLeft = stage.moon.x < 0.5, side: Double = isLeft ? 1 : -1
         func across(_ distance: Double) -> Double { 0.5 + side * distance }
-        stage.shared(by: month.walks.filter { $0.talkMinutes > 0 }) { paintTurningFlock(stage, isLeft: isLeft) }
+        stage.shared(by: month.walks.filter { $0.talkMinutes > 0 }) { stage.apart(29) { paintTurningFlock(stage, isLeft: isLeft) } }
         stage.paintFarHills(atLeast: 5) { index, count, rise in
             let along = Double(index) / Double(count - 1)
             return EmakiRidge(

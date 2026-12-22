@@ -21,7 +21,7 @@ struct EmakiBook: Sendable {
     /// The one given, with every moon that has ended since.
     private(set) var ledger: EmakiLedger
 
-    /// The walks with a place for each. Only the sky may be read from them.
+    /// The walks with a location for each. Only the sky may be read from them.
     private let skies: [EmakiWalk]
     private let suns: [Double]
     private let places: [Int?]
@@ -37,18 +37,17 @@ struct EmakiBook: Sendable {
         guard let first = walks.first else { return }
         var earlier: [EmakiAmounts] = [], scenes: [EmakiSceneKind] = [], seen: [EmakiAccent: Int] = [:], from = 0
         for moon in LunationCalendar.lunation(containing: first.start).index...LunationCalendar.lunation(containing: now).index {
-            let end = LunationCalendar.lunation(at: moon).end
+            let lunation = LunationCalendar.lunation(at: moon), end = lunation.end
             let to = walks[from...].firstIndex { $0.start >= end } ?? walks.count, range = from..<to
             let amounts = EmakiAmounts(Array(walks[range]), suns: Array(suns[range]))
-            let visitors = EmakiVisitorChoice.visitors(Array(walks[..<to]), suns: Array(suns[..<to]), from: from)
             var leaf: Leaf
-            if let settled = ledger[moon], settled.walks >= range.count {
+            if let settled = ledger[moon], settled.seats(all: walks[range]) {
                 leaf = Leaf(moon: moon, decided: settled, range: range, isFinished: now >= end)
                 // It leaves with the walk it came for, and no other takes its place.
-                if let visitor = settled.visitor, !visitors.contains(visitor) { leaf.decided.visitor = nil }
+                if !walks[range].contains(where: { $0.id == settled.visitorWalk && !$0.isReleased }) { leaf.decided.visitor = nil }
             } else {
                 let scene = amounts.scene(after: earlier, last: scenes)
-                leaf = Leaf(moon: moon, decided: decision(scene, visitors.first, range), range: range, isFinished: now >= end)
+                leaf = Leaf(moon: moon, decided: decision(scene, range, lunation), range: range, isFinished: now >= end)
                 let month = month(leaf) { _ in nil }, due = EmakiAccent.due(in: month, scene: scene)
                 leaf.decided.leftOut = due.subtracting(EmakiAccent.kept(due, seen: seen))
                 if scene == .tree { leaf.decided.tree = tree(leaf, month) }
@@ -64,10 +63,30 @@ struct EmakiBook: Sendable {
         }
     }
 
-    private func decision(_ scene: EmakiSceneKind, _ visitor: EmakiVisitor?, _ range: Range<Int>) -> EmakiLedger.Entry {
-        EmakiLedger.Entry(
-            scene: scene, visitor: visitor, walks: range.count, brush: EmakiPainter.brush,
-            sun: Self.sun(Array(suns[range]), in: scene).rounded(.down), isSouthern: isSouthern(skies[range]))
+    /// Everything about a moon that could look different once some of its walks, or of the walks before it, are archived.
+    private func decision(_ scene: EmakiSceneKind, _ range: Range<Int>, _ lunation: Lunation) -> EmakiLedger.Entry {
+        let until = ..<range.upperBound, sun = Self.sun(Array(suns[range]), in: scene).rounded(.down)
+        let visitor = EmakiVisitorChoice.visitors(
+            Array(walks[until]), skies: Array(skies[until]), suns: Array(suns[until]), from: range.lowerBound).first
+        let lakes = lakes(in: range), visits = Dictionary(grouping: places[until].compactMap(\.self), by: \.self).mapValues(\.count)
+        func often(_ index: Int) -> Int { places[index].flatMap { visits[$0] } ?? 0 }
+        let home = range.filter { places[$0] != nil }.max { (often($0), $0) < (often($1), $1) }
+        return EmakiLedger.Entry(
+            scene: scene, visitor: visitor?.visitor, visitorWalk: visitor.map { walks[$0.walk].id },
+            walks: range.map { .init(id: walks[$0].id, isDark: suns[$0] < EmakiAlmanac.night, place: lakes[$0]) },
+            brush: EmakiPainter.brush, sun: sun, isSouthern: isSouthern(skies[range]), rule: rule(skies[range], lunation),
+            // By day nobody would see them.
+            meteors: EmakiLight.at(sun: sun).stars > 0 && range.contains { EmakiAlmanac.hasMeteors(skies[$0], sun: suns[$0]) },
+            home: home.flatMap { lakes[$0] }, visits: home.map(often) ?? 0)
+    }
+
+    /// A number for the lake of each walk that has not been archived, counting up to the lake of the newest walk.
+    private func lakes(in range: Range<Int>) -> [Int: Int] {
+        let kept = range.filter { !walks[$0].isReleased }
+        // Without a trail a walk shares with nobody.
+        let newest = kept.map { index in places[index].flatMap { place in kept.last { places[$0] == place } } ?? index }
+        let order = Set(newest).sorted()
+        return Dictionary(uniqueKeysWithValues: zip(kept, newest).map { ($0, order.firstIndex(of: $1) ?? 0) })
     }
 
     /// Rolled by the moon and not by the brush, whose rolls shift with the number of hills, and archiving adds hills.
@@ -92,7 +111,7 @@ struct EmakiBook: Sendable {
     func composition(of leaf: Leaf, colors: (String) -> [[Double]]?) -> EmakiComposition {
         let all = month(leaf, colors: colors), lunation = LunationCalendar.lunation(at: leaf.moon)
         var month = trimmed(all, leaf)
-        month.rule = rule(skies[leaf.range], lunation)
+        month.rule = leaf.range.isEmpty ? .noWalks : leaf.decided.rule
         month.supermoon = EmakiAlmanac.isSupermoon(lunation)
         if leaf.scene == .tree { month.tree = tree(leaf, all) }
         let hemisphere: Hemisphere = leaf.decided.isSouthern ? .southern : .northern
@@ -112,28 +131,33 @@ struct EmakiBook: Sendable {
 
     /// Without what takes long to look up and decides nothing: eclipses, solstices, the zodiac and the like.
     private func month(_ leaf: Leaf, colors: (String) -> [[Double]]?) -> EmakiMonth {
-        let lunation = LunationCalendar.lunation(at: leaf.moon), mine = leaf.range.map { (walk: walks[$0], sun: suns[$0], place: places[$0]) }
-        let kept = mine.filter { !$0.walk.isReleased }, released = mine.filter(\.walk.isReleased)
-        let longitude = skies[..<leaf.range.upperBound].last?.longitude, lake = returningLake(leaf, kept.map(\.place))
+        let lunation = LunationCalendar.lunation(at: leaf.moon), decided = leaf.decided
+        let seats = decided.walks.filter { $0.place != nil }, people = people(of: leaf)
+        let kept = people.kept.map { walk in (walk: walk, seat: seats.firstIndex { $0.id == walk.id }) }
+        func height(_ walk: EmakiWalk) -> Double { decided.walks.contains { $0.id == walk.id && $0.isDark } ? -12 : 12 }
+        let home = decided.home.flatMap { home in kept.lastIndex { $0.seat.map { seats[$0].place } == home } }
         return EmakiMonth(
             id: leaf.moon,
-            dayOfYear: EmakiAlmanac.dayOfYear(lunation, longitude: longitude, isSouthern: leaf.decided.isSouthern),
-            sunElevation: leaf.decided.sun,
+            dayOfYear: EmakiAlmanac.dayOfYear(lunation, isSouthern: decided.isSouthern),
+            sunElevation: decided.sun,
             temperature: Self.middle(kept.compactMap(\.walk.temperature)) ?? 15,
             humidity: Self.middle(kept.compactMap(\.walk.humidity)).map { $0 <= 1 ? $0 * 100 : $0 } ?? 60,
-            visits: lake?.visits ?? 0, returningWalk: lake?.walk,
+            visits: home == nil ? 0 : decided.visits, returningWalk: home,
             rule: nil,
-            visitor: leaf.visitor,
-            meteors: leaf.range.contains { EmakiAlmanac.hasMeteors(skies[$0], sun: suns[$0]) },
+            visitor: leaf.visitor, visitorWalk: people.kept.firstIndex { $0.id == decided.visitorWalk },
+            meteors: decided.meteors,
             supermoon: false, winterSolstice: false, turningPigment: nil, element: nil, sign: nil, tree: nil,
             walks: kept.enumerated().map { index, each in
-                Self.painted(each.walk, at: index, sun: each.sun, place: each.place, colors: colors)
+                var walk = Self.painted(each.walk, at: index, sun: height(each.walk), colors: colors)
+                (walk.seat, walk.place) = (each.seat, each.seat.flatMap { seats[$0].place })
+                return walk
             },
-            released: released.map { .init(km: $0.walk.km, sunElevation: $0.sun) })
+            released: people.released.map { .init(km: $0.km, sunElevation: height($0)) },
+            seats: seats.count, places: (seats.compactMap(\.place).max() ?? -1) + 1)
     }
 
     private static func painted(
-        _ walk: EmakiWalk, at index: Int, sun: Double, place: Int?, colors: (String) -> [[Double]]?
+        _ walk: EmakiWalk, at index: Int, sun: Double, colors: (String) -> [[Double]]?
     ) -> EmakiMonth.Walk {
         let condition: EmakiWeather = switch walk.condition {
         case .overcast, .fog, .haze: .overcast
@@ -146,18 +170,11 @@ struct EmakiBook: Sendable {
             index: index, km: walk.km, climb: walk.climb, sitMinutes: walk.sitMinutes, talkMinutes: walk.talkMinutes,
             photos: walk.photos.compactMap(colors), condition: condition, windSpeed: walk.windSpeed ?? 0, sunElevation: sun,
             dwell: walk.line?.dwell ?? [], route: walk.line?.route ?? [], profile: walk.line?.profile, mark: walk.mark,
-            seekArrivals: walk.seekArrivals, honorArrival: walk.honorArrival, waypoints: walk.waypoints, place: place)
-    }
-
-    /// The place walked most by the end of this moon, among those walked in it, and the newest walk there.
-    private func returningLake(_ leaf: Leaf, _ kept: [Int?]) -> (walk: Int, visits: Int)? {
-        let visits = Dictionary(grouping: places[..<leaf.range.upperBound].compactMap(\.self), by: \.self).mapValues(\.count)
-        let mine = kept.enumerated().compactMap { index, place in place.map { (walk: index, visits: visits[$0] ?? 0) } }
-        return mine.max { ($0.visits, $0.walk) < ($1.visits, $1.walk) }
+            seekArrivals: walk.seekArrivals, honorArrival: walk.honorArrival, waypoints: walk.waypoints)
     }
 
     private func rule(_ sky: ArraySlice<EmakiWalk>, _ lunation: Lunation) -> EmakiRule? {
-        guard let last = sky.last else { return .noWalks }
+        guard let last = sky.last else { return nil }
         if sky.contains(where: EmakiAlmanac.isEclipsed) { return .eclipse }
         return EmakiAlmanac.isBlueMoon(lunation, longitude: last.longitude) ? .blueMoon : nil
     }

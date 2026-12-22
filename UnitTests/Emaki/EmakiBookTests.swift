@@ -121,7 +121,7 @@ final class EmakiBookTests: XCTestCase {
         let more = few + EmakiWalks.moon(320, count: 6) { walk, _ in walk.talkMinutes = 40 }
         let after = book(more, ledger: before.ledger, now: 321)
         XCTAssertEqual(after.leaves[0].scene, .flock)
-        XCTAssertEqual(after.ledger[320]?.walks, 7)
+        XCTAssertEqual(after.ledger[320]?.walks.count, 7)
     }
 
     // MARK: - What a painting is told
