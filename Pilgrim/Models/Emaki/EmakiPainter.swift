@@ -1,0 +1,21 @@
+import CoreGraphics
+
+/// Turns one moon's values into a picture. Slow enough that callers must
+/// stay off the main thread.
+enum EmakiPainter {
+    static func paint(_ composition: EmakiComposition) -> CGImage? {
+        let month = composition.month
+        if month.rule == .noWalks { return emptyMoon(month)?.canvas.image() }
+        let stage: EmakiStage?
+        switch composition.scene {
+        default: stage = nil
+        }
+        return stage?.canvas.image()
+    }
+
+    /// No walks at all: bare paper, sky and moon.
+    private static func emptyMoon(_ month: EmakiMonth) -> EmakiStage? {
+        EmakiStage(month: month, setting: EmakiSetting(
+            horizon: 0.62, skyReach: 0.56, glowHeight: 0.5, moonX: month.id % 2 == 0 ? 0.36 : 0.64, moonY: 0.3, moonRadius: 0.135))
+    }
+}

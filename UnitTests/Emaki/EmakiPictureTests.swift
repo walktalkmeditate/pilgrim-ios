@@ -1,0 +1,34 @@
+import UIKit
+import XCTest
+@testable import Pilgrim
+
+/// The limits come from measurement. Matching pictures average 0.001 to
+/// 0.002 apart and two different scenes about 0.16. Do not raise a limit to
+/// make a case pass: look at the attached picture first.
+final class EmakiPictureTests: XCTestCase {
+    private static let meanLimit = 0.006
+    private static let worstLimit = 0.12
+
+    func assertPictures(_ names: String..., line: UInt = #line) throws {
+        for name in names {
+            try autoreleasepool {
+                let composition = try EmakiFixtures.composition(name)
+                let painting = try XCTUnwrap(EmakiPainter.paint(composition), "\(name): no painting", line: line)
+                let url = EmakiFixtures.directory.appendingPathComponent("reference/\(name).png")
+                let result = try XCTUnwrap(EmakiPictureComparison(painting: painting, reference: url), name, line: line)
+                if result.meanDifference > Self.meanLimit || result.worstDifference > Self.worstLimit {
+                    let attachment = XCTAttachment(image: UIImage(cgImage: painting))
+                    attachment.name = name
+                    attachment.lifetime = .keepAlways
+                    add(attachment)
+                }
+                XCTAssertLessThanOrEqual(result.meanDifference, Self.meanLimit, "\(name) mean", line: line)
+                XCTAssertLessThanOrEqual(result.worstDifference, Self.worstLimit, "\(name) worst", line: line)
+            }
+        }
+    }
+
+    func testMoonWithoutWalks() throws {
+        try assertPictures("no-walks")
+    }
+}
