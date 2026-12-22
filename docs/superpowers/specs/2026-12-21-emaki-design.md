@@ -293,6 +293,11 @@ painting, with today's walk inking itself in once. With Reduce Motion on, it
 fades in. Opening an older walk shows its moon with that walk's part lit and
 the rest under light mist. Tapping the card opens the scroll at that moon.
 
+*Settled in plan 3.* The walk inks in first, alone on the paper, and then the
+moon arrives around it. It waits until the card is in view. A walk that owns
+nothing in its painting lights all of it. A mark or photo added on the same
+screen is painted in at once. A summary opened from the scroll has no card.
+
 **The scroll.** The Goshuin sheet gains a second page, *Seals | Emaki*.
 Moons sit side by side, newest first on screen, scrolling back in time. Each
 shows its moon name and number of walks. Tapping a painting opens it full
@@ -300,8 +305,13 @@ screen. Tapping something in it shows the date and distance of that walk,
 with a way to open it. An archived ridge says "A walk you released" and
 its date, and opens nothing.
 
+*Settled in plan 3.* The large painting is a page inside the sheet, reached with
+a zoom, so opening a walk closes one sheet and not two. A list button offers the
+same walks as touching does.
+
 **Sharing.** A finished or unfinished moon shares as one still image, with
-the seal when finished and the moon's name in small type. No statistics.
+the seal when finished and the moon's name in small type. No statistics. The
+seal is a red square with 歩, "to walk".
 
 **The first time.** Everyone's past moons are painted already. The first
 opening of the scroll starts at the present and invites scrolling back. No
@@ -316,7 +326,7 @@ Four parts, each usable and testable alone.
 | `EmakiIngredients` | Turns walks, photos and sky into plain values for one moon | CoreStore models, `LunationCalendar`, `CelestialCalculator`, `AstronomicalEvents` |
 | `EmakiComposer` | Chooses scene, rule-break, lake, visitor and accents, and places everything. Pure | Ingredients only |
 | `EmakiPainter` | Turns a composition into pixels. Pure | Composition only |
-| `EmakiStudio` | Runs one painting at a time, caches images, keeps the ledger, purges | The three above, `Cache` |
+| `EmakiStudio` | Runs one painting at a time, caches images, keeps the ledger, purges | The three above |
 
 - **No database migration.** Everything comes from walks already stored.
 - **Painting** happens in a pixel buffer at 1000 × 1500, with pigments
@@ -329,7 +339,11 @@ Four parts, each usable and testable alone.
 - **Eclipses and supermoons** before 2026 are not in the app's tables, so older
   moons show neither.
 - **Cache key:** moon, brush version, celestial setting, and a fingerprint
-  of its walks. A change in any of these paints again.
+  of everything in its composition, since visits and animals also depend on
+  earlier moons. A change in any of these paints again.
+- **Pictures are files** in the Caches folder, one for each moon, with the map
+  used for tapping in front of the picture. A folder makes it plain that
+  nothing is left after a moon is forgotten.
 
 ### Resource safety
 
@@ -347,6 +361,8 @@ Four parts, each usable and testable alone.
 - Archiving, deleting or replacing a walk removes that moon's cached images
   in the same step that removes the walk's other files, only after the
   database change succeeds. `deleteAll` clears every image and the ledger.
+- A painting begun before a walk was archived, and finished after, is never
+  kept. Neither is a ledger or a picture made ready to share.
 - Route shapes are turned to their longest axis, so compass direction is
   lost.
 - Photo colours are read on the device. Only the colour values are cached,
