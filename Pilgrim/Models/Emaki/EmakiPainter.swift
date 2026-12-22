@@ -18,7 +18,7 @@ enum EmakiPainter {
 
     static func paint(_ composition: EmakiComposition) -> CGImage? { painting(composition)?.image }
 
-    /// Nil when a value in the composition cannot be painted.
+    /// Nil when a value in the composition cannot be painted, or when the painting stops being wanted.
     static func painting(_ composition: EmakiComposition) -> EmakiPainting? {
         guard let month = composition.month.prepared() else { return nil }
         return oneAtATime.withLock { painting(of: month, as: composition.scene) }

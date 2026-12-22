@@ -25,6 +25,8 @@ final class EmakiCanvas {
     let brush: CGContext
     private let mask: UnsafeMutablePointer<UInt8>
     private let noise = EmakiNoise.shared
+    /// Some of the painting was skipped, so none of it may be shown.
+    private var isAbandoned = false
 
     init?(paper: EmakiPigment) {
         let count = Self.width * Self.height
@@ -77,7 +79,11 @@ final class EmakiCanvas {
     /// Runs `row` for every y in the range, several rows at once. A row may
     /// touch only its own pixels and must not draw from an EmakiRandom.
     func rows(_ range: Range<Int>, _ row: (Int) -> Void) {
-        guard !range.isEmpty else { return }
+        guard !range.isEmpty, !isAbandoned else { return }
+        guard EmakiWork.isWanted() else {
+            isAbandoned = true
+            return
+        }
         let bands = min(12, range.count)
         DispatchQueue.concurrentPerform(iterations: bands) { band in
             let from = range.lowerBound + range.count * band / bands
@@ -169,7 +175,7 @@ final class EmakiCanvas {
                 }
             }
         }
-        guard let provider = CGDataProvider(data: Data(bytes) as CFData),
+        guard !isAbandoned, let provider = CGDataProvider(data: Data(bytes) as CFData),
               let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         return CGImage(
             width: Self.width, height: Self.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: bytesPerRow,
