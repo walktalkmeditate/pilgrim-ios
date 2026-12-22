@@ -9,11 +9,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [macos-26, xcode-27]
-    runs-on: ${{ matrix.machine }}
+        code: [before, after]
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
+      - if: matrix.code == 'after'
+        run: git fetch -q origin fix/emaki-crash && git checkout FETCH_HEAD -- Pilgrim UnitTests
       - run: cp Secrets.xcconfig.example Secrets.xcconfig
       - name: Boot
         run: |
