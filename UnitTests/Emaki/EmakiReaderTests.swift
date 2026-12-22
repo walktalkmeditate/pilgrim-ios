@@ -79,6 +79,50 @@ final class EmakiReaderTests: XCTestCase {
         XCTAssertTrue(walk.honorArrival)
     }
 
+    /// An imported file may hold anything.
+    func testNumbersThatCannotBeReal_areLeftOut() async throws {
+        var fixes = EmakiWalks.fixes(EmakiWalks.circle())
+        (fixes[0].latitude, fixes[0].longitude) = (-180, -180)
+        fixes[1].longitude = 1e19
+        try save(fixes: fixes) { walk in
+            walk._talkDuration .= 1e21
+            walk._meditateDuration .= -600
+        }
+        let walks = try await EmakiReader.walks(in: stack, archived: []), walk = try XCTUnwrap(walks.first)
+        XCTAssertEqual(walk.latitude, fixes[2].latitude)
+        XCTAssertEqual(walk.longitude, fixes[2].longitude)
+        XCTAssertEqual(walk.sitMinutes, 0)
+        let book = EmakiBook(walks, ledger: .init(), wishes: EmakiWishes(), now: EmakiWalks.day(20, of: 330))
+        XCTAssertNotNil(EmakiPainter.paint(book.composition(of: book.leaves[0]) { _ in nil }))
+    }
+
+    func testPhotosWaypointsAndWeather_comeAlong() async throws {
+        let stack = try XCTUnwrap(stack)
+        let id = try save { walk in
+            walk._weatherHumidity .= 0.7
+            walk._weatherWindSpeed .= 6
+            walk._favicon .= "flame"
+        }
+        try stack.perform(synchronous: { transaction in
+            let walk = try XCTUnwrap(transaction.fetchOne(From<Walk>().where(\._uuid == id)))
+            for (name, minutes) in [("second", 20.0), ("first", 10)] {
+                let photo = transaction.create(Into<WalkPhoto>())
+                photo._uuid .= UUID()
+                photo._localIdentifier .= name
+                photo._capturedAt .= EmakiWalks.day(3, of: 330).addingTimeInterval(minutes * 60)
+                photo._workout .= walk
+            }
+            let waypoint = transaction.create(Into<Waypoint>())
+            waypoint._uuid .= UUID()
+            waypoint._workout .= walk
+        })
+        let walk = try await XCTUnwrapAsync(await EmakiReader.walks(in: stack, archived: []).first)
+        XCTAssertEqual(walk.photos, ["first", "second"])
+        XCTAssertEqual(walk.waypoints, 1)
+        XCTAssertEqual([walk.humidity, walk.windSpeed], [0.7, 6])
+        XCTAssertEqual(walk.mark, .transformative)
+    }
+
     /// Whatever the database might still hold for an archived walk, the Emaki never sees it.
     func testArchivedWalk_comesOutWithFiveNumbersOnly() async throws {
         let id = try save(fixes: EmakiWalks.fixes(EmakiWalks.circle())) { $0._favicon .= "star" }

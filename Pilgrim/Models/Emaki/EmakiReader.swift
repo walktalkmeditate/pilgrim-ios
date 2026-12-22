@@ -35,11 +35,11 @@ enum EmakiReader {
         guard let id = walk._uuid.value else { return nil }
         var result = EmakiWalk(id: id, start: walk._startDate.value, end: walk._endDate.value)
         result.isReleased = archived.contains(id.uuidString)
-        result.km = walk._distance.value / 1000
-        result.sitMinutes = walk._meditateDuration.value / 60
-        result.talkMinutes = walk._talkDuration.value / 60
+        result.km = sane(walk._distance.value / 1000)
+        result.sitMinutes = sane(walk._meditateDuration.value / 60)
+        result.talkMinutes = sane(walk._talkDuration.value / 60)
         if result.isReleased { return result }
-        result.climb = walk._ascend.value
+        result.climb = sane(walk._ascend.value)
         result.condition = walk._weatherCondition.value.flatMap(WeatherCondition.init)
         result.temperature = walk._weatherTemperature.value
         result.humidity = walk._weatherHumidity.value
@@ -60,6 +60,9 @@ enum EmakiReader {
         return result
     }
 
+    /// An imported file may hold anything, and one absurd number must not cost a whole moon its painting.
+    private static func sane(_ value: Double) -> Double { value.isFinite ? min(max(value, 0), 100_000) : 0 }
+
     /// Four columns as plain rows. Loading every sample as an object takes many times longer.
     private static func route(of id: UUID, in transaction: AsynchronousDataTransaction) throws -> [EmakiFix] {
         guard let walk = try transaction.fetchOne(From<Walk>().where(\._uuid == id)) else { return [] }
@@ -72,7 +75,8 @@ enum EmakiReader {
         ).compactMap { row in
             guard let time = row["timestamp"] as? Date, let latitude = row["latitude"] as? Double,
                   let longitude = row["longitude"] as? Double, let altitude = row["altitude"] as? Double else { return nil }
-            return EmakiFix(latitude: latitude, longitude: longitude, altitude: altitude, time: time)
+            let fix = EmakiFix(latitude: latitude, longitude: longitude, altitude: altitude, time: time)
+            return fix.isReal ? fix : nil
         }
     }
 }

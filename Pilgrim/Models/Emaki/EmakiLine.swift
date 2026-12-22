@@ -4,6 +4,8 @@ import Foundation
 struct EmakiFix: Equatable, Sendable {
     var latitude, longitude, altitude: Double
     var time: Date
+
+    var isReal: Bool { abs(latitude) <= 90 && abs(longitude) <= 180 && altitude.isFinite }
 }
 
 /// A route turned into a shape that no longer says where it was, and a trail that does.
@@ -21,7 +23,7 @@ struct EmakiLine: Equatable, Sendable {
 
     /// Nil under 20 points or 100 meters.
     init?(_ recorded: [EmakiFix]) {
-        let fixes = recorded.filter { abs($0.latitude) <= 90 && abs($0.longitude) <= 180 }
+        let fixes = recorded.filter(\.isReal)
         guard fixes.count >= 20, let first = fixes.first else { return nil }
         let meters = EmakiTrail.metersPerDegree, narrowing = max(0.01, cos(first.latitude * .pi / 180))
         let places = fixes.map { fix in

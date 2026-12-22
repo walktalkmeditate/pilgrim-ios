@@ -125,7 +125,9 @@ supermoons are astronomy and always appear.
 
 ### From archived walks
 
-Only date, distance, duration, talking and meditation time survive. Each
+Only date, distance, duration, talking and meditation time survive. The date
+still counts: an eclipse, a solstice or equinox, or a night of falling stars
+stays in the painting. Each
 archived walk raises the far mountains by one ridge. Its hour is still
 known, so a night walk still leaves a lantern there. Sun height for an
 archived walk uses the nearest walk in time that still has a location, up to
@@ -190,7 +192,9 @@ real export it used fewer scenes, repeated them back to back, and called a
 ten-walk month nearly empty.
 
 **Remembering it.** When a moon settles, its scene goes into a small ledger
-file with the brush version. Later archiving then removes shapes from a
+file with the brush version. So does everything else that was decided for it:
+the visitor, the number of walks, the height of the sun in whole degrees, the
+hemisphere, the kind of great tree, and accents there was no room for. Later archiving then removes shapes from a
 finished painting but does not turn it into a different scene, and a great
 tree stays the same kind of tree. The ledger
 holds no route, date or text. If it is lost, scenes are worked out again.
@@ -198,8 +202,8 @@ holds no route, date or text. If it is lost, scenes are worked out again.
 **Walks from before the Emaki.** Every moon since the first walk is decided the
 first time the Emaki runs, oldest first, even though each is painted only when
 someone scrolls to it. Otherwise a walk archived in between could change an old
-moon's scene. The ledger also keeps the visitor and the number of walks. A later
-archive can send a visitor away but never brings another. If a moon has more
+moon's scene. Archiving its own walk sends a visitor away, and no other comes.
+Archiving other walks never does. If a moon has more
 walks than the ledger says, some were imported since, and that moon is decided
 again.
 

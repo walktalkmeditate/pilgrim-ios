@@ -44,23 +44,26 @@ enum EmakiVisitorChoice {
         Measure(visitor: .deer, least: 5) { walk, _ in walk.temperature.map { 10 - $0 } }
     ]
 
-    /// `walks` and `suns` run from the walker's first walk to the last one of the moon; the moon's own begin at `first`.
-    static func visitor(_ walks: [EmakiWalk], suns: [Double], from first: Int) -> (visitor: EmakiVisitor, walk: Int)? {
-        var records = [Double?](repeating: nil, count: measures.count), best: (visitor: EmakiVisitor, walk: Int)?, strongest = 1.0
-        func offer(_ visitor: EmakiVisitor, _ walk: Int, _ strength: Double) {
-            if strength > strongest { (best, strongest) = ((visitor, walk), strength) }
+    /// Every animal with a reason to come, the strongest first. `walks` and `suns` run from the walker's first walk to
+    /// the last one of the moon; the moon's own begin at `first`.
+    static func visitors(_ walks: [EmakiWalk], suns: [Double], from first: Int) -> [EmakiVisitor] {
+        var records = [Double?](repeating: nil, count: measures.count), reasons: [(visitor: EmakiVisitor, strength: Double)] = []
+        func offer(_ visitor: EmakiVisitor, _ strength: Double) {
+            guard strength > 1 else { return }
+            // Of two equal reasons the earlier walk's wins.
+            reasons.insert((visitor, strength), at: reasons.firstIndex { $0.strength < strength } ?? reasons.count)
         }
         for (index, walk) in walks.enumerated() {
             let mayBring = index >= first && index >= fewestWalks && !walk.isReleased
             for (number, measure) in measures.enumerated() {
                 guard let amount = measure.amount(walk, suns[index]), amount >= measure.least else { continue }
                 // The first of its kind counts as half again as much as nothing.
-                if mayBring { offer(measure.visitor, index, records[number].map { amount / $0 } ?? 1.5) }
+                if mayBring { offer(measure.visitor, records[number].map { amount / $0 } ?? 1.5) }
                 records[number] = max(records[number] ?? amount, amount)
             }
-            if mayBring, let far = distanceToNearest(walk, among: walks[..<index]), far > 50 { offer(.turtle, index, far / 50) }
+            if mayBring, let far = distanceToNearest(walk, among: walks[..<index]), far > 50 { offer(.turtle, far / 50) }
         }
-        return best
+        return reasons.map(\.visitor)
     }
 
     private static func distanceToNearest(_ walk: EmakiWalk, among earlier: ArraySlice<EmakiWalk>) -> Double? {

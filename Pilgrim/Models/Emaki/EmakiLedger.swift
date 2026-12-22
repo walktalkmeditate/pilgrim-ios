@@ -9,6 +9,13 @@ struct EmakiLedger: Codable, Equatable, Sendable {
         /// More walks than this means some were imported since, and the moon is decided again.
         var walks: Int
         var brush: Int
+        /// Height of the month's sun in whole degrees. With the date of a walk, an exact one would tell where it was.
+        var sun = 0.0
+        var isSouthern = false
+        /// Accents there was no room for. What a walk earns later, such as a mark, may still come in.
+        var leftOut: Set<EmakiAccent> = []
+        /// Only for the scene of the great tree.
+        var tree: EmakiTree?
     }
 
     /// By lunation index.

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The things a painting may hold only three of.
-enum EmakiAccent: CaseIterable {
+enum EmakiAccent: String, CaseIterable, Codable, Sendable {
     case visitor, gold, redTree, blossom, gate, flock, meteors
 
     static let most = 3

@@ -18,27 +18,32 @@ enum EmakiAlmanac {
         return left < 0 ? left + 24 : left
     }
 
-    /// Height of the sun halfway through each walk, for walks in order of time. A walk without a location borrows the
-    /// nearest one in time. Later moons are left out, so that a new walk never moves the sun in a finished moon.
-    static func sunHeights(_ walks: [EmakiWalk]) -> [Double] {
-        let placed = walks.filter { $0.latitude != nil && $0.longitude != nil }
+    /// The walks with a place for each, for reading the sky only. Give them in order of time. A walk without a location
+    /// borrows the nearest one in time, from its own moon or earlier, else the first one after it.
+    static func placed(_ walks: [EmakiWalk]) -> [EmakiWalk] {
+        let known = walks.filter { $0.latitude != nil && $0.longitude != nil }
         return walks.map { walk in
-            let place = walk.latitude != nil && walk.longitude != nil ? walk : lender(to: walk, from: placed)
-            guard let latitude = place?.latitude, let longitude = place?.longitude else {
+            if walk.latitude != nil, walk.longitude != nil { return walk }
+            let end = LunationCalendar.lunation(containing: walk.start).end
+            let nearest = known.prefix { $0.start < end }.min {
+                abs($0.start.timeIntervalSince(walk.start)) < abs($1.start.timeIntervalSince(walk.start))
+            } ?? known.first
+            var placed = walk
+            (placed.latitude, placed.longitude) = (nearest?.latitude, nearest?.longitude)
+            return placed
+        }
+    }
+
+    /// Height of the sun halfway through each walk.
+    static func sunHeights(_ walks: [EmakiWalk]) -> [Double] {
+        placed(walks).map { walk in
+            guard let latitude = walk.latitude, let longitude = walk.longitude else {
                 let parts = Calendar.current.dateComponents([.hour, .minute], from: walk.middle)
                 let hour = Double(parts.hour ?? 12) + Double(parts.minute ?? 0) / 60
                 return 45 * sin((hour - 6) / 12 * .pi)
             }
             return SolarHorizon.solarAltitude(date: walk.middle, latitude: latitude, longitude: longitude)
         }
-    }
-
-    private static func lender(to walk: EmakiWalk, from placed: [EmakiWalk]) -> EmakiWalk? {
-        let end = LunationCalendar.lunation(containing: walk.start).end
-        let nearest = placed.prefix { $0.start < end }.min {
-            abs($0.start.timeIntervalSince(walk.start)) < abs($1.start.timeIntervalSince(walk.start))
-        }
-        return nearest ?? placed.first
     }
 
     /// Day of the year at full moon. In the south it is moved by half a year, to give the season there.

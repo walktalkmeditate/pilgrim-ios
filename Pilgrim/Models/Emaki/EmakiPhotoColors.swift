@@ -13,6 +13,8 @@ enum EmakiPhotoColors {
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         sheet.interpolationQuality = .medium
         sheet.draw(photo, in: CGRect(x: 0, y: 0, width: side, height: side))
+        // The pixels live only as long as the sheet.
+        defer { withExtendedLifetime(sheet) {} }
         guard let data = sheet.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
         var piles = [Pile](repeating: Pile(), count: 18)
         for pixel in 0..<side * side {

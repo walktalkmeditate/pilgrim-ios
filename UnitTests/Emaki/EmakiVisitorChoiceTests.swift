@@ -12,7 +12,7 @@ final class EmakiVisitorChoiceTests: XCTestCase {
             walk.temperature = 15
         }
         let walks = earlier + [EmakiWalks.walk(EmakiWalks.hour(12, day: 2, of: 330), change)]
-        return EmakiVisitorChoice.visitor(walks, suns: EmakiAlmanac.sunHeights(walks), from: history)?.visitor
+        return EmakiVisitorChoice.visitors(walks, suns: EmakiAlmanac.sunHeights(walks), from: history).first
     }
 
     private func at(_ hour: Double) -> (inout EmakiWalk) -> Void {
