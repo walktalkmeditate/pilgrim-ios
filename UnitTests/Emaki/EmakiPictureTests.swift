@@ -59,4 +59,16 @@ final class EmakiPictureTests: XCTestCase {
     func testReturningLake() throws {
         try assertPictures("lake-3", "lake-7", "lake-12", "lake-42", "lake-77", "lake-108")
     }
+
+    func testStillWater() throws {
+        try assertPictures("still", "still-red-gold", "still-bloom-gate", "still-night")
+    }
+
+    func testNightOfLanterns() throws {
+        try assertPictures("lanterns", "lanterns-red-gold", "lanterns-bloom-gate", "lanterns-night", "meteors")
+    }
+
+    func testGreatFlock() throws {
+        try assertPictures("flock", "flock-red-gold", "flock-bloom-gate", "flock-night")
+    }
 }

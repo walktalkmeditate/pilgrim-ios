@@ -12,6 +12,9 @@ enum EmakiPainter {
         case .lakes: stage = lakes(month)
         case .river: stage = river(month)
         case .tree: stage = tree(month)
+        case .still: stage = still(month)
+        case .lanterns: stage = lanterns(month)
+        case .flock: stage = flock(month)
         default: stage = nil
         }
         return stage?.canvas.image()
