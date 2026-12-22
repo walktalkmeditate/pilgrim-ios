@@ -61,7 +61,7 @@ your moss ink lays down over it as you walk. At the summary you see both.
 - **Companion**: the faint second dot that walks the Way at the original
   walker's real pace from the moment you begin.
 - **walk it there**: the button on a shared page.
-- **walk this again**: the button on your own walk summary.
+- **walk this again**: the signpost on the map of an older walk's summary.
 - **reply here**: record your own voice at the spot where theirs played.
 - **returned to the trail**: the app's existing phrase for an expired share,
   reused for a Way whose voices have expired.
@@ -241,8 +241,10 @@ Built on demand from the walk record; nothing is copied.
 - Sittings: meditation `activityIntervals`, exact minutes, `isEstimate: false`.
 - Weather: the walk's stored condition and temperature.
 
-Entry point: a **"walk this again"** button on `WalkSummaryView` for any walk
-with two or more route samples. It calls
+Entry point: a signpost in the corner of the map on `WalkSummaryView`, read
+aloud as **"Walk this again"**. It shows when an older walk is opened, never on
+one just finished, and only if its route is at least 20 m long. (Until
+2026-12-22 it was a text button at the bottom of every summary.) It calls
 `MainCoordinatorView.startHonor(way:)`, which opens the Honor overview.
 
 ### A shared walk
@@ -569,7 +571,7 @@ rendered like `SeekGlanceState`.
 - **Summary**: the ghost line under the walked line on the summary map;
   `HonorSummarySection` with the Way title, "they arrived N minutes
   after/before you," voices heard, replies made, and the moment pins with
-  place cards. **"walk this again"** appears on every summary with a route.
+  place cards. An older walk's map carries the **"walk this again"** signpost.
 - **Journal**: `WalkModeFootprints` gains the staff; `SceneryType.staffs`, two
   staffs leaning together, stone-tinted, placed for any walk with a
   `.honorArrival`, at the same priority as Seek's cairn.

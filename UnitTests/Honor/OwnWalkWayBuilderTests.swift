@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 @testable import Pilgrim
 
@@ -127,5 +128,20 @@ extension OwnWalkWayBuilderTests {
         let way = try XCTUnwrap(OwnWalkWayBuilder.make(from: walk()))
         let voice = try XCTUnwrap(way.moments.first { $0.isVoice })
         XCTAssertEqual(voice.transcript, "a thought that runs on for more than eight words in total")
+    }
+
+    /// The summary offers a walk again only when a Way can be made of it.
+    func testCanMake_agreesWithMake() {
+        func made(_ uuid: UUID?, _ route: [TempRouteDataSample]) -> TempWalk {
+            WalkDataFactory.makeWalk(uuid: uuid, startDate: start, routeData: route)
+        }
+        let far = [sample(0, lon: -8.54), sample(1, lon: -8.541)]
+        let near = [sample(0, lon: -8.54), sample(1, lon: -8.5401)]
+        for (candidate, expected) in [(made(UUID(), far), true), (made(UUID(), near), false),
+                                      (made(UUID(), [far[0]]), false), (made(nil, far), false)] {
+            let line = candidate.routeData.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+            XCTAssertEqual(OwnWalkWayBuilder.canMake(from: candidate.uuid, along: line), expected)
+            XCTAssertEqual(OwnWalkWayBuilder.make(from: candidate) != nil, expected)
+        }
     }
 }

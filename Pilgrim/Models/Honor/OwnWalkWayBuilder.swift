@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 
 /// A Way from one of the walker's own walks. Nothing is copied: voices
@@ -10,6 +11,14 @@ enum OwnWalkWayBuilder {
     /// collapses onto the same place, the companion cannot move, and arrival
     /// is either instant or unreachable. Shared with `WayImporter`.
     static let minLengthMeters = 20.0
+
+    /// What `make` asks of a walk, for a screen that already holds the route
+    /// and must not read it from the database again.
+    static func canMake(from uuid: UUID?, along route: [CLLocationCoordinate2D]) -> Bool {
+        guard uuid != nil, route.count >= 2 else { return false }
+        let points = route.map { WayPoint(lat: $0.latitude, lon: $0.longitude, alt: nil, t: 0) }
+        return WayGeometry(route: points).totalMeters >= minLengthMeters
+    }
 
     static func make(from walk: WalkInterface) -> Way? {
         let samples = walk.routeData.sorted { $0.timestamp < $1.timestamp }
