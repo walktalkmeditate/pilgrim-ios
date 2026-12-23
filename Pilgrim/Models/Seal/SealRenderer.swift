@@ -66,7 +66,7 @@ enum SealRenderer {
         var rng = SeededRNG(seed: input.weatherSeed)
 
         switch condition {
-        case "rain":
+        case "rain", "lightrain", "heavyrain", "thunderstorm":
             for _ in 0..<60 {
                 let angle = CGFloat.random(in: 0...(2 * .pi), using: &rng)
                 let dist = outerR * CGFloat.random(in: 0.9...1.05, using: &rng)
@@ -311,26 +311,26 @@ enum SealRenderer {
         drawTextAlongArc(
             ctx: ctx, text: topText, font: font, color: color,
             center: CGPoint(x: cx, y: cy), radius: textRadius,
-            startAngle: .pi, clockwise: false
+            edge: .top
         )
 
         drawTextAlongArc(
             ctx: ctx, text: bottomText, font: font, color: color,
             center: CGPoint(x: cx, y: cy), radius: textRadius,
-            startAngle: 0, clockwise: true
+            edge: .bottom
         )
     }
 
-    private static func drawTextAlongArc(
+    enum Edge { case top, bottom }
+
+    static func drawTextAlongArc(
         ctx: CGContext, text: String, font: CTFont, color: UIColor,
         center: CGPoint, radius: CGFloat,
-        startAngle: CGFloat, clockwise: Bool
+        edge: Edge
     ) {
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: color
-        ]
-        let attrString = NSAttributedString(string: text, attributes: attributes)
+        let startAngle: CGFloat = edge == .top ? -.pi / 2 : .pi / 2
+        let clockwise = edge == .top
+        let attrString = NSAttributedString(string: text, attributes: [.font: font])
         let line = CTLineCreateWithAttributedString(attrString)
         guard let runs = CTLineGetGlyphRuns(line) as? [CTRun] else { return }
 
@@ -369,13 +369,14 @@ enum SealRenderer {
                 ctx.rotate(by: midAngle - .pi / 2)
             }
 
-            ctx.translateBy(x: 0, y: -radius)
-
-            if clockwise {
-                ctx.scaleBy(x: 1, y: -1)
-            }
+            // Glyphs grow up from their baseline; half a capital centers them on the arc.
+            let halfCapital = CTFontGetCapHeight(entry.font) / 2
+            ctx.translateBy(x: 0, y: (clockwise ? -radius : radius) + halfCapital)
+            ctx.scaleBy(x: 1, y: -1)
 
             ctx.textMatrix = .identity
+            // CTFontDrawGlyphs ignores the string's color and takes the context's fill.
+            ctx.setFillColor(color.cgColor)
 
             var glyph = entry.glyph
             var position = CGPoint(x: -entry.width / 2, y: 0)
