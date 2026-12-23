@@ -32,13 +32,15 @@ struct HomeView: View {
                         .foregroundColor(.ink)
                 }
                 #if DEBUG
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Menu {
-                        Button("Seed 32 walks") { seedDebugData() }
-                        Button("Clear all walks", role: .destructive) { clearDebugData() }
-                    } label: {
-                        Image(systemName: "ladybug")
-                            .foregroundColor(.ink)
+                if !CommandLine.arguments.contains("--store-screenshots") {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Menu {
+                            Button("Seed 32 walks") { seedDebugData() }
+                            Button("Clear all walks", role: .destructive) { clearDebugData() }
+                        } label: {
+                            Image(systemName: "ladybug")
+                                .foregroundColor(.ink)
+                        }
                     }
                 }
                 #endif

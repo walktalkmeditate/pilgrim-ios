@@ -3,6 +3,7 @@ import XCTest
 class ScreenshotTestCase: XCTestCase {
 
     var app: XCUIApplication!
+    var extraLaunchArguments: [String] = []
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -12,8 +13,12 @@ class ScreenshotTestCase: XCTestCase {
             // Force default Dynamic Type so screenshots render consistently
             // regardless of whatever accessibility text size the simulator
             // happens to be configured with.
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"
-        ]
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
+            // A new simulator takes its date and clock format from the Mac.
+            "-AppleLocale", "en_US",
+            "-AppleLanguages", "(en-US)",
+            "-AppleICUForce24HourTime", "0"
+        ] + extraLaunchArguments
         app.launch()
         waitForDemoData()
     }
@@ -30,6 +35,14 @@ class ScreenshotTestCase: XCTestCase {
         let allowButton = springboard.buttons["Allow While Using App"]
         if allowButton.waitForExistence(timeout: 3) {
             allowButton.tap()
+        }
+    }
+
+    /// No simulator has a step counter, and the app says so as each walk begins.
+    private func dismissMissingStepCounterAlert() {
+        let cancel = app.alerts.buttons["Cancel"]
+        if cancel.waitForExistence(timeout: 5) {
+            cancel.tap()
         }
     }
 
@@ -57,6 +70,7 @@ class ScreenshotTestCase: XCTestCase {
         let startButton = app.buttons["Start"]
         if startButton.waitForExistence(timeout: 5) {
             startButton.tap()
+            dismissMissingStepCounterAlert()
             Thread.sleep(forTimeInterval: 8)
         }
 

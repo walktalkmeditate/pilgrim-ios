@@ -2,6 +2,12 @@ import XCTest
 
 final class AppStoreScreenshots: ScreenshotTestCase {
 
+    /// The App Store must not show the debug menu.
+    override func setUpWithError() throws {
+        extraLaunchArguments = ["--store-screenshots"]
+        try super.setUpWithError()
+    }
+
     func test01_WalkStart() {
         Thread.sleep(forTimeInterval: 2)
         capture("01_walk_start")
@@ -16,13 +22,11 @@ final class AppStoreScreenshots: ScreenshotTestCase {
         tapTab("Journal")
         Thread.sleep(forTimeInterval: 2)
 
-        let dots = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'walk_dot_'"))
-        guard dots.count > 0 else {
-            capture("04_walk_summary_fallback")
-            return
-        }
-
-        dots.element(boundBy: 0).tap()
+        let dots = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'walk_dot_'"))
+        // The nine-mile walk is the one with talk, stillness and a transcription.
+        let fullestWalk = dots.matching(NSPredicate(format: "label CONTAINS ', 9 mi,'")).firstMatch
+        XCTAssertTrue(fullestWalk.waitForExistence(timeout: 5), "the journal has the nine-mile walk")
+        fullestWalk.tap()
         Thread.sleep(forTimeInterval: 1)
 
         let detailsButton = app.buttons["walk_details_button"].firstMatch
@@ -40,7 +44,10 @@ final class AppStoreScreenshots: ScreenshotTestCase {
         capture("05_walk_stats")
 
         app.swipeUp()
-        Thread.sleep(forTimeInterval: 1)
+        // The moon's painting inks itself in once half of it shows.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        Thread.sleep(forTimeInterval: 6)
         capture("06_walk_activity")
     }
 

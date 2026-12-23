@@ -18,7 +18,7 @@ A pilgrimage app for iOS. Walk three ways: wander, seek the unknown, or honor a 
 <tr>
 <td><img src="docs/screenshots/04_walk_summary.png" alt="Walk summary with route and intention" /></td>
 <td><img src="docs/screenshots/05_walk_stats.png" alt="Stats breakdown" /></td>
-<td><img src="docs/screenshots/06_walk_activity.png" alt="Voice transcription, AI prompts, share" /></td>
+<td><img src="docs/screenshots/06_walk_activity.png" alt="AI prompts, and the walk in its moon's ink painting" /></td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/07_journal.png" alt="Journal ink scroll path" /></td>
