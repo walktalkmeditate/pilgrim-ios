@@ -73,7 +73,7 @@ actor EmakiStudio {
 
     /// Reads the walks as they are now and decides every moon.
     func open(now: Date = Date()) async throws -> EmakiRoll {
-        try await EmakiWork.$isWanted.withValue(isWanted) {
+        try await EmakiWork.$asking.withValue(.init(isWanted: isWanted)) {
             while true {
                 try EmakiWork.check()
                 let edition = shelf.edition
@@ -97,7 +97,7 @@ actor EmakiStudio {
 
     /// Nil when it cannot be painted, or is no longer wanted.
     func painting(of leaf: EmakiBook.Leaf, in roll: EmakiRoll) -> EmakiPainting? {
-        EmakiWork.$isWanted.withValue(isWanted) {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) {
             guard EmakiWork.isWanted(), roll.edition == shelf.edition else { return nil }
             let composition = roll.book.composition(of: leaf, colors: colors(of: leaf, in: roll))
             guard let key = EmakiShelf.key(composition, brush: leaf.decided.brush) else { return nil }
