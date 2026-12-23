@@ -22,11 +22,7 @@ final class AppStoreScreenshots: ScreenshotTestCase {
         tapTab("Journal")
         Thread.sleep(forTimeInterval: 2)
 
-        let dots = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'walk_dot_'"))
-        // The nine-mile walk is the one with talk, stillness and a transcription.
-        let fullestWalk = dots.matching(NSPredicate(format: "label CONTAINS ', 9 mi,'")).firstMatch
-        XCTAssertTrue(fullestWalk.waitForExistence(timeout: 5), "the journal has the nine-mile walk")
-        fullestWalk.tap()
+        openFullestWalk()
         Thread.sleep(forTimeInterval: 1)
 
         let detailsButton = app.buttons["walk_details_button"].firstMatch
@@ -74,6 +70,34 @@ final class AppStoreScreenshots: ScreenshotTestCase {
         tapTab("Settings")
         Thread.sleep(forTimeInterval: 2)
         capture("09_settings")
+    }
+
+    /// See docs/app-store/storyboard.
+    func test06_StoryboardWalk() {
+        capture("story_01_path")
+        startWalkAndCapture(prefix: "story_")
+    }
+
+    func test07_StoryboardVoice() {
+        tapTab("Journal")
+        Thread.sleep(forTimeInterval: 2)
+        openFullestWalk()
+        app.buttons["walk_details_button"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 3)
+        for step in 0..<9 {
+            capture("story_04_summary_\(step)")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)))
+            Thread.sleep(forTimeInterval: 1)
+        }
+    }
+
+    /// The nine-mile walk is the one with talk, stillness and a transcription.
+    private func openFullestWalk() {
+        let dots = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'walk_dot_'"))
+        let walk = dots.matching(NSPredicate(format: "label CONTAINS ', 9 mi,'")).firstMatch
+        XCTAssertTrue(walk.waitForExistence(timeout: 5), "the journal has the nine-mile walk")
+        walk.tap()
     }
 
     private func switchToDarkMode() {

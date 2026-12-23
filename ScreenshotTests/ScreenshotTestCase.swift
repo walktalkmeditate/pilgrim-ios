@@ -71,7 +71,7 @@ class ScreenshotTestCase: XCTestCase {
         if startButton.waitForExistence(timeout: 5) {
             startButton.tap()
             dismissMissingStepCounterAlert()
-            Thread.sleep(forTimeInterval: 8)
+            Thread.sleep(forTimeInterval: Double(ProcessInfo.processInfo.environment["WALK_SECONDS"] ?? "") ?? 8)
         }
 
         // The stats panel auto-minimizes when the walk enters .recording
@@ -93,23 +93,20 @@ class ScreenshotTestCase: XCTestCase {
             Thread.sleep(forTimeInterval: 3)
             capture("\(prefix)03_meditation")
 
-            let closeButton = app.buttons["Close"]
-            if closeButton.waitForExistence(timeout: 2) {
-                closeButton.tap()
-            } else {
-                app.swipeDown()
-            }
-            Thread.sleep(forTimeInterval: 1)
+            app.buttons["Done"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 3)
         }
 
-        let endButton = app.buttons["End"]
-        if endButton.waitForExistence(timeout: 2) {
-            endButton.tap()
-            let confirmEnd = app.buttons["End Walk"]
-            if confirmEnd.waitForExistence(timeout: 2) {
-                confirmEnd.tap()
-            }
+        let endButton = app.buttons["End"].firstMatch
+        if endButton.waitForExistence(timeout: 5) {
+            // The buttons slide back in after a meditation, and a tap on a moving one is lost.
             Thread.sleep(forTimeInterval: 3)
+            endButton.tap()
+            let confirmEnd = app.alerts.buttons["End Walk"]
+            XCTAssertTrue(confirmEnd.waitForExistence(timeout: 5), "ending a walk asks first")
+            confirmEnd.tap()
+            // The seal stays for two and a half seconds.
+            Thread.sleep(forTimeInterval: 1)
             capture("\(prefix)08_goshuin_seal")
         }
     }
