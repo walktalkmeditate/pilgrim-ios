@@ -3,6 +3,7 @@ import XCTest
 class ScreenshotTestCase: XCTestCase {
 
     var app: XCUIApplication!
+    var extraLaunchArguments: [String] = []
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -12,8 +13,12 @@ class ScreenshotTestCase: XCTestCase {
             // Force default Dynamic Type so screenshots render consistently
             // regardless of whatever accessibility text size the simulator
             // happens to be configured with.
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"
-        ]
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
+            // A new simulator takes its date and clock format from the Mac.
+            "-AppleLocale", "en_US",
+            "-AppleLanguages", "(en-US)",
+            "-AppleICUForce24HourTime", "0"
+        ] + extraLaunchArguments
         app.launch()
         waitForDemoData()
     }
@@ -30,6 +35,14 @@ class ScreenshotTestCase: XCTestCase {
         let allowButton = springboard.buttons["Allow While Using App"]
         if allowButton.waitForExistence(timeout: 3) {
             allowButton.tap()
+        }
+    }
+
+    /// No simulator has a step counter, and the app says so as each walk begins.
+    private func dismissMissingStepCounterAlert() {
+        let cancel = app.alerts.buttons["Cancel"]
+        if cancel.waitForExistence(timeout: 5) {
+            cancel.tap()
         }
     }
 
@@ -57,7 +70,8 @@ class ScreenshotTestCase: XCTestCase {
         let startButton = app.buttons["Start"]
         if startButton.waitForExistence(timeout: 5) {
             startButton.tap()
-            Thread.sleep(forTimeInterval: 8)
+            dismissMissingStepCounterAlert()
+            Thread.sleep(forTimeInterval: Double(ProcessInfo.processInfo.environment["WALK_SECONDS"] ?? "") ?? 8)
         }
 
         // The stats panel auto-minimizes when the walk enters .recording
@@ -79,23 +93,20 @@ class ScreenshotTestCase: XCTestCase {
             Thread.sleep(forTimeInterval: 3)
             capture("\(prefix)03_meditation")
 
-            let closeButton = app.buttons["Close"]
-            if closeButton.waitForExistence(timeout: 2) {
-                closeButton.tap()
-            } else {
-                app.swipeDown()
-            }
-            Thread.sleep(forTimeInterval: 1)
+            app.buttons["Done"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 3)
         }
 
-        let endButton = app.buttons["End"]
-        if endButton.waitForExistence(timeout: 2) {
-            endButton.tap()
-            let confirmEnd = app.buttons["End Walk"]
-            if confirmEnd.waitForExistence(timeout: 2) {
-                confirmEnd.tap()
-            }
+        let endButton = app.buttons["End"].firstMatch
+        if endButton.waitForExistence(timeout: 5) {
+            // The buttons slide back in after a meditation, and a tap on a moving one is lost.
             Thread.sleep(forTimeInterval: 3)
+            endButton.tap()
+            let confirmEnd = app.alerts.buttons["End Walk"]
+            XCTAssertTrue(confirmEnd.waitForExistence(timeout: 5), "ending a walk asks first")
+            confirmEnd.tap()
+            // The seal stays for two and a half seconds.
+            Thread.sleep(forTimeInterval: 1)
             capture("\(prefix)08_goshuin_seal")
         }
     }
