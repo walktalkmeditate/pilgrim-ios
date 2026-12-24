@@ -2,6 +2,10 @@
 
 Privacy-first pilgrimage walking app. SwiftUI + Combine + CoreStore + CocoaPods.
 
+## iOS and Android
+
+- Build each feature on iOS and Android together. Before calling it done, compare screenshots of both and list anything one has that the other doesn't.
+
 ## Build
 
 ```bash
