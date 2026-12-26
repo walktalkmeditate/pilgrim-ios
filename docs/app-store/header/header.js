@@ -1,5 +1,5 @@
-// The whole month is one moon, and the walker stands in front of it. Three shapes of the same place: the App Store's header,
-// Google Play's film, which leaves room for a phone on the right, and Google Play's banner, which leaves the moon free for the play button.
+// The whole month is one moon, and the walker stands in front of it. Four shapes of the same place: the App Store's header,
+// Google Play's film, which leaves room for a phone on the right, the tall film with the phone below, and Google Play's banner, which leaves the moon free for the play button.
 const PLACES = {
   header: { cx: 1280, hz: 742, my: 462, r: 345, tall: 118, tree: [842, 225], birds: 1790,
     far: [[140, 420, 230, 2.1], [690, 330, 130, 5.4], [2420, 420, 210, 8.7], [1870, 330, 120, 11.2]],
@@ -9,6 +9,10 @@ const PLACES = {
     far: [[60, 420, 260, 2.1], [420, 330, 130, 5.4], [2420, 420, 240, 8.7], [1420, 330, 120, 11.2]],
     near: [[40, 320, 560, 14, 8.4, 0.78, 1.7], [230, 240, 230, 14, 33.7, 0.84], [2440, 340, 620, 14, 91.2, 0.78, 1.7], [2110, 280, 300, 14, 103.1, 0.84, 1.5], [2610, 230, 330, 16, 47.3, 0.88], [1640, 260, 210, 14, 21.3, 0.84]],
     spits: [200, 1480], pines: [[1330, 120], [1390, 190], [1450, 160], [1530, 130]] },
+  tall: { cx: 720, hz: 900, my: 610, r: 335, tall: 140, tree: [228, 235], birds: 1130,
+    far: [[90, 360, 260, 2.1], [420, 300, 110, 5.4], [1180, 300, 120, 11.2]],
+    near: [[40, 260, 520, 14, 8.4, 0.78, 1.7], [215, 220, 200, 14, 33.7, 0.84], [1410, 270, 470, 14, 91.2, 0.78, 1.7], [1240, 210, 200, 14, 103.1, 0.84, 1.5]],
+    spits: [130, 1290], pines: [[1130, 105], [1185, 165], [1240, 140], [1300, 115]] },
   banner: { cx: 1280, hz: 905, my: 612, r: 330, tall: 128, tree: [842, 190], birds: 1870,
     far: [[140, 420, 150, 2.1], [690, 330, 90, 5.4], [2420, 420, 250, 8.7], [1870, 330, 120, 11.2]],
     near: [[300, 340, 190, 14, 8.4, 0.78], [40, 300, 230, 16, 21.3, 0.84], [2330, 340, 560, 14, 91.2, 0.78, 1.7], [2110, 280, 270, 14, 103.1, 0.84, 1.5], [2560, 230, 330, 16, 47.3, 0.88]],

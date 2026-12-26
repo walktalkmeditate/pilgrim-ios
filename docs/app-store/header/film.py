@@ -1,14 +1,15 @@
 # One walk, told in ink. Lays the parts from film.js over each other for every frame. Run by make.sh, which finds numpy and OpenCV.
 #   film.py header            the whole film for the App Store's header
 #   film.py play              the one for Google Play, with the app in it
+#   film.py tall              the same, for a phone held upright
 #   film.py header 7.5 12     only these moments, as pictures
 import subprocess, sys, os
 from multiprocessing import Pool
 import numpy as np, cv2
 cv2.setNumThreads(1)
-ART = sys.argv[1]; PLAY = ART == "play"; FPS = 30
-W, H, HZ, CX, MY, MR, TALL = (2560, 1440, 1010, 830, 700, 360, 150) if PLAY else (2560, 1098, 742, 1280, 462, 345, 118)   # as in header.js
-MX, Y0, LAND, SIZE, OUTW, OUTH = CX, HZ + 8, HZ + 48, TALL / 118, *((2560, 1440) if PLAY else (3840, 1646))
+ART = sys.argv[1]; PLAY = ART != "header"; FPS = 30   # PLAY: the app is in it
+W, H, HZ, CX, MY, MR, TALL = dict(header=(2560, 1098, 742, 1280, 462, 345, 118), play=(2560, 1440, 1010, 830, 700, 360, 150), tall=(1440, 2560, 900, 720, 610, 335, 140))[ART]   # as in header.js
+MX, Y0, LAND, SIZE, OUTW, OUTH = CX, HZ + 8, HZ + 48, TALL / 118, *((W, H) if PLAY else (3840, 1646))
 PAPER = np.array([0.95, 0.941, 0.913], np.float32); INDIGO = np.array([1.35, 0.88, 0.5], np.float32); SUMI = np.array([1.0, 0.97, 0.9], np.float32); INK = np.array([34, 30, 24], np.float32)
 
 # ---- when things happen, in seconds
@@ -19,7 +20,7 @@ if PLAY:
     SIT, STAND, RING = (14.4, 15.3), (24.4, 25.3), 15.3
     DARK, STARS, RISE = 20.0, 22.0, (20.6, 24.2)
     WORDS = [(24.0, 40.0), (0.7, 7.2), (8.0, 13.2), (14.6, 19.6)]
-    FLOCK = (1380, 420, 1000)  # where the birds settle, and how high the strays go
+    FLOCK = (1380, 420) if ART == "play" else (1020, 215)   # where the birds settle
 else:
     LONG, OUT = 20.0, 2.0      # the finished painting starts to wash away
     WALK, TALK = (4.7, 10.1), 7.7              # the walker comes in, and arrives; the first word leaves as a bird
@@ -27,16 +28,16 @@ else:
     SIT, STAND, RING = (10.4, 11.3), (15.4, 16.3), 11.3   # the water is found
     DARK, STARS, RISE = 12.0, 14.2, (12.9, 16.2)
     WORDS = [(16.0, 2.0 + LONG), (5.4, 7.3), (7.8, 9.9), (10.7, 12.7)]   # last line, Walk, Talk, Sit still
-    FLOCK = (1800, 372, 700)
+    FLOCK = (1800, 372)
 
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 def load(name, w, h, c=1): a = np.fromfile(f"out/plates-{ART}/{name}.f32", np.float32); return a.reshape(h, w, c) if c > 1 else a.reshape(h, w)
-G = {}; RX = max(0, CX - 880); WX, WU, WD = round(150 * SIZE), round(173 * SIZE), round(47 * SIZE)
+G = {}; RX, RY = max(0, CX - 880), min(W, CX + 920); WX, WU, WD = round(150 * SIZE), round(173 * SIZE), round(47 * SIZE)
 def setup():
     for k in ("dark", "glow", "top"): G[k] = load(k, W, Y0, 3)
     for k in ("stars", "hills", "night", "shore"): G[k] = load(k, W, Y0, 6)
     R = 2 * (MR + 12); G["disc"], G["mare"] = load("disc", R, R), load("mare", R, R)
-    G["mist"] = load("mist", W, H, 6); G["islet"] = load("islet", 600, 140, 6); G["road"] = load("road", CX + 920 - RX, 160, 6)
+    G["mist"] = load("mist", W, H, 6); G["islet"] = load("islet", 600, 140, 6); G["road"] = load("road", RY - RX, 160, 6)
     for i in range(20): G["walk", i] = load(f"walk{i}", 2 * WX, WU + WD, 6)
     for i in range(25): G["sit", i] = load(f"sit{i}", 2 * WX, WU + WD, 6)
     for k in ("sway", "chop", "streak"): G[k] = [load(f"{k}-{s}", W, H - Y0) for s in "ab"]
@@ -64,7 +65,7 @@ def stamp(bg, part, x, y, k):
     s = np.s_[y0:y1, x0:x1]; q = np.s_[y0 - yi:y1 - yi, x0 - xi:x1 - xi]; bg[s] = bg[s] * (1 - k) + (T[q] * bg[s] + C[q]) * k
 
 # ---- the walker
-FROM = 40 if PLAY else CX - 720; SPEED = (CX - FROM) / (WALK[1] - WALK[0]); STEP = 92 * SIZE
+FROM = dict(header=CX - 720, play=40, tall=130)[ART]; SPEED = (CX - FROM) / (WALK[1] - WALK[0]); STEP = 92 * SIZE
 def ease_in(t, a):  return 0 if t <= 0 else (t * t / (2 * a) if t < a else t - a / 2)
 def walker(t):
     """x, how far through a step (None standing), how far seated, how much of them there is"""
@@ -142,7 +143,7 @@ def frame(t):
     L = (PAPER * (1 - a) + held * a) * np.exp(-ink[..., None] * G["water"]); k = wet[Y0:][..., None]; L = PAPER * (1 - k) + L * k
     F = np.concatenate([U, L]).astype(np.float32); m = np.s_[HZ - 42:HZ + 70]; F[m] = lay(F[m], G["mist"][m], np.minimum(hills, wet)[m])
     # the walker's own line, until there is land to stand on
-    wx0, step, sit, here = walker(t); land = np.s_[HZ - 42:HZ + 118, RX:CX + 920]; rx = x[land]
+    wx0, step, sit, here = walker(t); land = np.s_[HZ - 42:HZ + 118, RX:RY]; rx = x[land]
     road = (ss(0, 30, wx0 - rx) * ss(-20, 60, rx - CX + 5) * ss(2.4, 3.2, t) * (1 - ss(3.7, 4.5, t))) if first else ss(0, 30, wx0 - rx) * (1 if PLAY else ss(560, 700, rx)) * (1 - ss(RING - 0.1, RING + 1.1, t))
     if np.max(road) > 0: F[land] = lay(F[land], G["road"], road)
     m = np.s_[HZ - 22:HZ + 118, CX - 300:CX + 300]; F[m] = lay(F[m], G["islet"], islet[m])
@@ -159,8 +160,8 @@ def frame(t):
     return np.clip(F + 0.5, 0, 255).astype(np.uint8)
 
 # ---- the phone, for Google Play. play-phone.mp4 holds what is on its screen, second for second.
-PW, PH, EDGE, PX, AIR, UP = 660, 1472, 10, 1950, 90, (0.1, 1.5)
-PY, GLIDE = (-88, 36), (10.6, 12.0)   # taller than the picture: first its foot shows, with the time and the buttons, then its head
+PW, PH, PX = (660, 1472, 1950) if ART == "play" else (638, 1424, 720); EDGE, AIR, UP = 10, 90, (0.1, 1.5)
+PY, GLIDE = (-88, 36) if ART == "play" else (1082, 1082), (10.6, 12.0)   # taller than the picture: first its foot shows, with the time and the buttons, then its head
 def phone_setup():
     w, h = PW + 2 * EDGE, PH + 2 * EDGE; s = 4
     def slab(w, h, r):
@@ -171,7 +172,7 @@ def phone_setup():
     pad = lambda m, by: cv2.copyMakeBorder(m, by, by, by, by, cv2.BORDER_CONSTANT, value=0)
     G["rim"], G["body"], G["glass"] = pad(slab(w + 4, h + 4, 72), AIR - 2), pad(slab(w, h, 70), AIR), slab(PW, PH, 60)[..., None]
     drop = cv2.GaussianBlur(pad(slab(w - 16, h - 16, 62), AIR + 8), (0, 0), 20); G["drop"] = np.roll(drop, 18, 0) * 0.42
-    G["screen"] = np.memmap("out/play-phone.rgb", np.uint8, "r").reshape(-1, PH, PW, 3)
+    G["screen"] = np.memmap(f"out/{ART}-phone.rgb", np.uint8, "r").reshape(-1, PH, PW, 3)
 def phone(F, t):
     if t <= UP[0]: return F
     u = min(1.0, (t - UP[0]) / (UP[1] - UP[0])); top = PY[0] + (PY[1] - PY[0]) * ss(*GLIDE, t); down = (1 - u) ** 3 * (H - top + 40); night = ss(DARK, DARK + 3, t)
@@ -189,13 +190,13 @@ def phone(F, t):
 
 def job(i): return frame(i / FPS).tobytes()
 if __name__ == "__main__":
-    if PLAY: subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", "play-phone.mp4", "-f", "rawvideo", "-pix_fmt", "rgb24", "out/play-phone.rgb"], stdin=subprocess.DEVNULL, check=True)
+    if PLAY: subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", "play-phone.mp4", "-vf", f"scale={PW}:{PH}:flags=lanczos", "-f", "rawvideo", "-pix_fmt", "rgb24", f"out/{ART}-phone.rgb"], stdin=subprocess.DEVNULL, check=True)
     if len(sys.argv) > 2:
         from functools import partial
         with Pool(5, setup) as pool:
             for s, f in zip(sys.argv[2:], pool.map(frame, map(float, sys.argv[2:]))): cv2.imwrite(f"out/{ART}-{float(s):05.2f}.png", f[..., ::-1])
         sys.exit()
-    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{OUTW}x{OUTH}", "-r", str(FPS), "-i", "-", *(["-i", "out/play-sound.wav"] if PLAY else ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]), "-shortest",
+    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{OUTW}x{OUTH}", "-r", str(FPS), "-i", "-", *(["-i", f"out/{ART}-sound.wav"] if PLAY else ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]), "-shortest",
         "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "medium", "-profile:v", "high", "-level", "5.1", "-crf", "15", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", f"out/Pilgrim-{ART}-{OUTW}x{OUTH}.mp4"], stdin=subprocess.PIPE)
     with Pool(5, setup) as pool:
         for b in pool.imap(job, range(int(LONG * FPS)), chunksize=1): enc.stdin.write(b)
