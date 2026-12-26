@@ -34,6 +34,9 @@ const Lake = {
       for (let c = 0; c < 3; c++) b[i + c] = mix(pc[c], src[k + c], a);
       p.ink(i / 3, 0.07 + 0.1 * q + ss(0.64, 0.8, fbm(x * 0.004, y * 0.2, 3)) * 0.15 * ss(0.02, 0.3, q), p.spec.water);
     }
+    Lake.mist(p, y0, moon);
+  },
+  mist(p, y0, moon) {
     X.mist(p, y0 + 1, 9, 0.55, 2);
     // the mist on the waterline is lit by the moon as well, so it goes blue away from it
     for (let y = y0 - 26; y < y0 + 28; y++) for (let x = 0; x < W; x++) { const n = ss(420, 1100, Math.abs(x - moon.x)); if (n > 0) p.ink(y * W + x, 0.4 * n * Math.exp(-Math.pow((y - y0 - 1) / 9, 2)), P.indigo); }
