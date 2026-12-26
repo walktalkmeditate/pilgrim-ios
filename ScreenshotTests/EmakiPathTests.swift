@@ -35,6 +35,8 @@ final class EmakiPathTests: ScreenshotTestCase {
 
         moons.element(boundBy: 1).tap()
         XCTAssertTrue(app.images["emaki_painting"].firstMatch.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2)
+        capture("emaki_2_whole")
         app.buttons["Walks"].firstMatch.tap()
         app.collectionViews.buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons["Open this walk"].waitForExistence(timeout: 5))
