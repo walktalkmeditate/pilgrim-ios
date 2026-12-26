@@ -10,7 +10,9 @@ engine() {
 }
 film() {
   engine $1; shoot "film-words.html#$1" $words[$1] words-$1; python3 plates.py $1
-  uv run -q --no-project --python 3.13 --with numpy --with opencv-python-headless python film.py $1
+  run() { uv run -q --no-project --python 3.13 --with numpy --with opencv-python-headless python $@ }
+  [[ $1 == play ]] && run sound.py
+  run film.py $1
 }
 for n in ${@:-header search film play banner}; do
   case $n in

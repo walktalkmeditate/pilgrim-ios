@@ -192,11 +192,11 @@ if __name__ == "__main__":
     if PLAY: subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", "play-phone.mp4", "-f", "rawvideo", "-pix_fmt", "rgb24", "out/play-phone.rgb"], stdin=subprocess.DEVNULL, check=True)
     if len(sys.argv) > 2:
         from functools import partial
-        with Pool(10, setup) as pool:
+        with Pool(5, setup) as pool:
             for s, f in zip(sys.argv[2:], pool.map(frame, map(float, sys.argv[2:]))): cv2.imwrite(f"out/{ART}-{float(s):05.2f}.png", f[..., ::-1])
         sys.exit()
-    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{OUTW}x{OUTH}", "-r", str(FPS), "-i", "-", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest",
-        "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "medium", "-profile:v", "high", "-level", "5.1", "-crf", "15", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-movflags", "+faststart", f"out/Pilgrim-{ART}-{OUTW}x{OUTH}.mp4"], stdin=subprocess.PIPE)
-    with Pool(12, setup) as pool:
+    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{OUTW}x{OUTH}", "-r", str(FPS), "-i", "-", *(["-i", "out/play-sound.wav"] if PLAY else ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]), "-shortest",
+        "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "medium", "-profile:v", "high", "-level", "5.1", "-crf", "15", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", f"out/Pilgrim-{ART}-{OUTW}x{OUTH}.mp4"], stdin=subprocess.PIPE)
+    with Pool(5, setup) as pool:
         for b in pool.imap(job, range(int(LONG * FPS)), chunksize=1): enc.stdin.write(b)
     enc.stdin.close(); sys.exit(enc.wait())
