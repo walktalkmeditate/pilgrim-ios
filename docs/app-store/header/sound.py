@@ -1,7 +1,7 @@
 # The sound of the Google Play film. Every sound is made here, so no one else can lay claim to it on YouTube, which would take the
 # film off Google Play. It follows film.py's own clock: a step sounds when a foot lands, a bird when it leaves.
 import sys, wave
-sys.argv = ["film.py", "play"]
+sys.argv = ["film.py", *(sys.argv[1:] or ["play"])]   # play or tall
 import numpy as np, film
 SR, LONG = 48000, film.LONG; N = int(SR * LONG); T = np.arange(N) / SR; rng = np.random.default_rng(8)
 dry, wet = np.zeros((N, 2)), np.zeros((N, 2)); ss = film.ss
@@ -22,7 +22,7 @@ def bell(freq, sec, partials, strike=0.004):
 def pluck(freq, sec=3.2):
     t = np.arange(int(sec * SR)) / SR; y = sum(np.sin(2 * np.pi * freq * k * np.sqrt(1 + 0.0004 * k * k) * t + k) * np.sin(k * 0.45) / k ** 1.5 * np.exp(-t * (1.3 + 0.75 * k)) for k in range(1, 11))
     return y * np.clip(t / 0.003, 0, 1) * np.clip((sec - t) / 0.05, 0, 1)
-side = lambda x: np.clip((x - 1280) / 1280, -1, 1) * 0.6
+side = lambda x: np.clip(x / film.W * 2 - 1, -1, 1) * 0.6
 NOTE = dict(D3=146.83, A3=220.0, B3=246.94, D4=293.66, E4=329.63, Fs4=369.99, A4=440.0, B4=493.88, D5=587.33, E5=659.26, Fs5=739.99)
 
 # ---- air, all the way through
@@ -77,5 +77,5 @@ for c in range(2):
     room[:, c] = np.fft.irfft(np.fft.rfft(wet[:, c], size) * np.fft.rfft(ir, size), size)[:N]
 out = (dry + room) * (np.clip(T / 0.05, 0, 1) * (1 - ss(28.7, LONG, T)))[:, None]
 out = np.stack([out[:, c] - band(out[:, c], 0.01, 28) for c in range(2)], 1); out = np.tanh(out / np.abs(out).max() * 1.15) * 0.7
-with wave.open("out/play-sound.wav", "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((out * 32767).astype("<i2").tobytes())
+with wave.open(f"out/{film.ART}-sound.wav", "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((out * 32767).astype("<i2").tobytes())
 if __name__ == "__main__": print("steps land at", [round(float(t), 2) for t in land])

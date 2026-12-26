@@ -11,7 +11,7 @@ const full = Lake.begin(SKY), blank = () => { const p = Object.create(Painting.p
 
 // one stroke of the brush for the walker to follow, before there is any land
 const road = (p) => { const g = p.g; g.globalAlpha = 0.9; const pts = []; for (let i = 0; i <= 400; i++) { const x = cx - 780 + i * 4; pts.push([x, ROAD(x) + 1.5 + 2 * (noise(x * 0.012, 3) - 0.5)]); } for (let i = 0; i < 400; i++) { g.lineWidth = 2.2 + 4.2 * fbm(pts[i][0] * 0.011, 9, 3); g.beginPath(); g.moveTo(...pts[i]); g.lineTo(...pts[i + 1]); g.stroke(); } p.press(lerp(pig0, P.sumi, 0.3), 1.35, ROADBOX, 0.45); };
-const pig0 = full.spec.pig, ROAD = (x) => hz + 48 - 17 * Math.max(0, 1 - Math.pow((x - cx) / 250, 2)), ROADBOX = [Math.max(0, cx - 880), hz - 42, cx + 920, hz + 118];
+const pig0 = full.spec.pig, ROAD = (x) => hz + 48 - 17 * Math.max(0, 1 - Math.pow((x - cx) / 250, 2)), ROADBOX = [Math.max(0, cx - 880), hz - 42, Math.min(W, cx + 920), hz + 118];
 
 window.onunhandledrejection = (e) => send('failed', String(e.reason && e.reason.stack));
 (async () => {
