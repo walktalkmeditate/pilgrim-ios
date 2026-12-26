@@ -189,4 +189,38 @@ final class PilgrimageLedgerTests: XCTestCase {
         XCTAssertEqual(kept.completedCount, 1)
         XCTAssertEqual(kept.totalKmWalked, 40, accuracy: 0.01)
     }
+
+    // MARK: - A record that can't be read
+
+    private func damagedStore() throws -> (WayStore, URL) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let store = WayStore(baseDirectory: dir)
+        PilgrimageLedgerStore(store: store).record(
+            stage: stage(0, name: "first", km: 20), outcome: HonorStageOutcome(progressFrac: 1, arrived: true), at: day)
+        return (store, try XCTUnwrap(store.pilgrimageDirectory(for: "camino-frances")))
+    }
+
+    func testALedgerThatCannotBeReadIsNotReplacedByTheNextStage() throws {
+        let (store, folder) = try damagedStore()
+        let file = folder.appendingPathComponent("ledger.json").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file)
+        let ledgers = PilgrimageLedgerStore(store: store)
+        ledgers.record(stage: stage(1, name: "second", km: 20),
+                       outcome: HonorStageOutcome(progressFrac: 1, arrived: true), at: day)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file)
+        XCTAssertEqual(ledgers.load(routeId: "camino-frances")?.stages["0"]?.name, "first")
+    }
+
+    func testADamagedLedgerIsSetAsideNotErased() throws {
+        let (store, folder) = try damagedStore()
+        let damaged = Data("{\"half".utf8)
+        try damaged.write(to: folder.appendingPathComponent("ledger.json"))
+        let ledgers = PilgrimageLedgerStore(store: store)
+        ledgers.record(stage: stage(1, name: "second", km: 20),
+                       outcome: HonorStageOutcome(progressFrac: 1, arrived: true), at: day)
+        XCTAssertEqual(ledgers.load(routeId: "camino-frances")?.stages["1"]?.name, "second")
+        let aside = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix("ledger-unreadable-") }
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent(try XCTUnwrap(aside.first))), damaged)
+    }
 }

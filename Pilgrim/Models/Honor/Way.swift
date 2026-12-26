@@ -92,6 +92,19 @@ struct WayMoment: Codable, Equatable, Identifiable {
         return false
     }
 
+    /// The `n` of a `voice-n` id, which is what a reply is filed under. Nil
+    /// for every other kind of moment.
+    var voiceNumber: Int? {
+        id.hasPrefix("voice-") ? Int(id.dropFirst("voice-".count)) : nil
+    }
+
+    /// The walker's own recording behind a voice, which stays the same when the
+    /// voice's number doesn't. Nil for a shared walk's downloaded voice.
+    var recordingPath: String? {
+        guard case .voice(_, _, _, .recording(let path)) = kind else { return nil }
+        return path
+    }
+
     /// The fudasho's number when this place is one of the numbered stamp
     /// temples, nil otherwise — both the test for "is this a temple" and the
     /// source of the word the caption uses, so the notice can never name a

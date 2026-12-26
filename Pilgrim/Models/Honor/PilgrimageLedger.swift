@@ -158,9 +158,12 @@ final class PilgrimageLedgerStore {
     }
 
     func load(routeId: String) -> PilgrimageLedger? {
-        guard let url = store.pilgrimageDirectory(for: routeId)?.appendingPathComponent("ledger.json"),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return try? decoder.decode(PilgrimageLedger.self, from: data)
+        guard let url = url(for: routeId) else { return nil }
+        return try? decoder.decodeStored(PilgrimageLedger.self, at: url)
+    }
+
+    private func url(for routeId: String) -> URL? {
+        store.pilgrimageDirectory(for: routeId)?.appendingPathComponent("ledger.json")
     }
 
     func save(_ ledger: PilgrimageLedger) {
@@ -173,8 +176,16 @@ final class PilgrimageLedgerStore {
     /// walk's own save and from a crash recovery alike. Silent for a walk whose
     /// engine never anchored on the Way — an approach is not a stage walked.
     func record(stage: WayStage, outcome: HonorStageOutcome?, at date: Date) {
-        guard let written = PilgrimageLedgerWriter.entry(stage: stage, outcome: outcome) else { return }
-        var ledger = load(routeId: stage.routeId) ?? PilgrimageLedger(routeId: stage.routeId)
+        guard let written = PilgrimageLedgerWriter.entry(stage: stage, outcome: outcome),
+              let url = url(for: stage.routeId) else { return }
+        var ledger: PilgrimageLedger
+        do {
+            ledger = try decoder.decodeForRewrite(PilgrimageLedger.self, at: url) ?? PilgrimageLedger(routeId: stage.routeId)
+        } catch {
+            // One stage unrecorded rather than every stage before it erased.
+            print("[PilgrimageLedgerStore] ledger not read, stage not recorded: \(error)")
+            return
+        }
         ledger.record(stageIndex: written.index, name: written.name,
                       distanceKm: written.distanceKm, outcome: written.outcome, at: date)
         save(ledger)

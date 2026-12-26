@@ -52,16 +52,15 @@ extension PilgrimagePackageManagerTests {
         XCTAssertNil(manager.installed(), "what is kept never reads as installed")
     }
 
-    /// `delete(id:)` rewrites `index.json` on every call, so a Remove used to
-    /// pay one read-modify-write per stage — two hundred of them on a whole
+    /// `delete(id:)` can rewrite `index.json` on every call, so a Remove used
+    /// to pay one read-modify-write per stage — two hundred of them on a whole
     /// camino. The index below is written by hand with indentation the store's
     /// own encoder never produces, so a single rewrite shows as a changed byte.
     func testRemovingARouteReadsTheWalkIndexWithoutRewritingItPerStage() async throws {
         let manager = makeManager()
         try await manager.download(entry: entry, release: "v1.7.0")
         let walk = UUID()
-        try wayStore.link(walkUUID: walk, to: WayStore.stageWayId(routeId: "camino-frances", stageIndex: 0), arrival: nil)
-        let decoded = try XCTUnwrap(JSONSerialization.jsonObject(with: try Data(contentsOf: walkIndexURL)) as? [String: Any])
+        let decoded = [walk.uuidString: ["wayId": WayStore.stageWayId(routeId: "camino-frances", stageIndex: 0)]]
         let handWritten = try JSONSerialization.data(withJSONObject: decoded, options: [.prettyPrinted])
         try handWritten.write(to: walkIndexURL, options: .atomic)
 

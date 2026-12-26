@@ -31,13 +31,14 @@ extension ActiveWalkViewModel {
         }
     }
 
-    /// The reply is filed under the origin voice's own index — the `n` in
-    /// the `voice-n` ids `OwnWalkWayBuilder` writes — never its position in
-    /// `moments`, which mixes every kind of moment together.
+    /// The reply is filed under the origin voice's own recording, or without
+    /// one under its `n` — never its position in `moments`, which mixes every
+    /// kind of moment together.
     func recordReplyIfPending(latestRecording: TempVoiceRecording) {
         guard let way, let origin = pendingReplyOrigin, let n = Self.originIndex(of: origin) else { return }
         pendingReplyOrigin = nil
-        try? honorSenses.store().setReply(wayId: way.id, originN: n, relativePath: latestRecording.fileRelativePath)
+        try? honorSenses.store().setReply(wayId: way.id, originN: n, relativePath: latestRecording.fileRelativePath,
+                                          originPath: origin.recordingPath)
     }
 
     /// The walker's earlier reply to `voice`, from a previous honoring of the
@@ -45,7 +46,7 @@ extension ActiveWalkViewModel {
     /// `mediaURL(for:)` returns nil for a file that isn't there.
     func existingReplyURL(for voice: WayMoment) -> URL? {
         guard let way, let n = Self.originIndex(of: voice),
-              let relative = honorSenses.store().replies(for: way.id)[n] else { return nil }
+              let relative = honorSenses.store().replies(for: way)[n] else { return nil }
         return mediaURL(for: .recording(relativePath: relative))
     }
 
@@ -76,14 +77,11 @@ extension ActiveWalkViewModel {
 
     // MARK: - Origins
 
-    private static let voiceIDPrefix = "voice-"
-
     /// The `n` in the `voice-n` ids `OwnWalkWayBuilder` writes — the index a
     /// reply is filed under — or the reserved index the stage's arrival
     /// reflection uses. Nil for any other moment id.
     static func originIndex(of moment: WayMoment) -> Int? {
         if moment.id == HonorPersistence.stageReflectionMomentID { return HonorPersistence.stageReflectionOrigin }
-        guard moment.id.hasPrefix(voiceIDPrefix) else { return nil }
-        return Int(moment.id.dropFirst(voiceIDPrefix.count))
+        return moment.voiceNumber
     }
 }

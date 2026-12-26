@@ -79,6 +79,39 @@ extension PilgrimageStageWalkTests {
         XCTAssertNil(PilgrimageLedgerStore(store: store).load(routeId: "camino-frances"))
     }
 
+    /// On a first honoring the Way was only ever in memory, so recovery has to
+    /// build it again from the walk it came from.
+    func testACrashedFirstHonoringOfAnOwnWalkFindsItsWayAgain() throws {
+        try useInMemoryStack()
+        let source = try saveSourceWalk()
+        let wayId = "walk:\(source.uuidString)"
+        XCTAssertNil(store.load(id: wayId))
+
+        let walkUUID = UUID()
+        try writeCheckpoint(walkUUID: walkUUID, wayId: wayId, outcome: nil)
+        XCTAssertNotNil(recover())
+
+        XCTAssertEqual(store.wayId(forWalk: walkUUID), wayId)
+        XCTAssertEqual(store.way(forWalk: walkUUID)?.title, "the long way home")
+    }
+
+    private func saveSourceWalk() throws -> UUID {
+        let uuid = UUID()
+        let route = (0..<10).map { i in
+            WalkDataFactory.makeRouteDataSample(timestamp: start.addingTimeInterval(Double(i) * 60),
+                                                latitude: 48.85 + Double(i) * 0.001, longitude: 2.35)
+        }
+        let done = expectation(description: "source walk saved")
+        DataManager.saveWalk(object: WalkDataFactory.makeWalk(
+            uuid: uuid, startDate: start, endDate: start.addingTimeInterval(540),
+            comment: "the long way home", routeData: route)) { success, _, _ in
+                XCTAssertTrue(success)
+                done.fulfill()
+        }
+        wait(for: [done], timeout: 10)
+        return uuid
+    }
+
     // MARK: - Helpers
 
     private func fix(atLongitude longitude: Double) -> CLLocation {
