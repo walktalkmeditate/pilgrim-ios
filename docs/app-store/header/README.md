@@ -26,6 +26,8 @@ It all lands in `out/`, at the sizes the stores take.
 - `steps/`, the walk as 177 screenshots, one after each `geo fix` of 3 meters and a second for the map to settle. A recording of it jerks as soon as the computer has anything else to do.
 - `summary.png`, `words.png` and `painting.png`, screenshots. `words.png` is `3.png` of the storyboard in pilgrim-android.
 
+Its sound comes from `sound.py`, which makes every footstep, bird, drop and bell itself and times them from `film.py`. No recordings: if YouTube matches one to somebody's claim, Google may stop showing the film. Google plays the film muted, so it has to work without sound too.
+
 **The banner** is what covers the film until it plays. Its moon is empty and its words stand aside, because the play button sits in the middle.
 
 **The search picture** is the same walk at one glance, with the same traveler three times, as real picture scrolls do it.
