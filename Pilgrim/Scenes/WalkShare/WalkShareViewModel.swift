@@ -414,7 +414,7 @@ final class WalkShareViewModel: ObservableObject {
                 SharePayload.Waypoint(
                     lat: wp.latitude,
                     lon: wp.longitude,
-                    label: wp.label,
+                    label: SharePayload.Waypoint.fitted(wp.label),
                     icon: wp.icon,
                     ts: Int(wp.timestamp.timeIntervalSince1970)
                 )

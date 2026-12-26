@@ -615,4 +615,20 @@ final class WalkShareInteractiveTests: XCTestCase {
         await vm.shareTask?.value
         XCTAssertEqual(vm.shareState, .idle, "declining while a resume is in flight must cancel it — completeShare's pre-POST checkpoint returns idle before geocoding or POSTing ever run")
     }
+
+    /// The worker refuses the whole share over one label past 100 UTF-16
+    /// units, and an honored walk's arrival label is built, not typed.
+    func testALongWaypointLabelIsCutToWhatTheWorkerAccepts() throws {
+        let long = "Walked their way: " + String(repeating: "あ", count: 80) + "👣👣👣"
+        let when = DateFactory.makeDate(2024, 6, 15, 9, 1, 0)
+        let walk = WalkDataFactory.makeWalk(waypoints: [
+            TempWaypoint(uuid: nil, latitude: 48.8566, longitude: 2.3522, label: long, icon: "leaf", timestamp: when),
+            TempWaypoint(uuid: nil, latitude: 48.8566, longitude: 2.3522, label: "Oak", icon: "leaf", timestamp: when)
+        ])
+        let vm = WalkShareViewModel(walk: walk)
+        vm.includeWaypoints = true
+        let labels = try XCTUnwrap(vm.testBuildPayload().waypoints?.map(\.label))
+        XCTAssertEqual(labels, ["Walked their way: " + String(repeating: "あ", count: 80) + "👣", "Oak"],
+                       "cut at 100, and never through the middle of an emoji")
+    }
 }

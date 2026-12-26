@@ -67,6 +67,20 @@ struct SharePayload: Encodable {
         let label: String
         let icon: String
         let ts: Int
+
+        /// The worker counts UTF-16 units and refuses the whole share over one
+        /// longer label. An arrival label holds a Way's title, so it can be
+        /// longer without the walker having typed any of it.
+        private static let maxLabelUnits = 100
+
+        static func fitted(_ label: String) -> String {
+            guard label.utf16.count > maxLabelUnits else { return label }
+            var units = 0
+            return String(label.prefix { character in
+                units += character.utf16.count
+                return units <= maxLabelUnits
+            })
+        }
     }
 
     struct Photo: Encodable {
