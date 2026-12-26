@@ -10,12 +10,12 @@ const field = (f, y0 = 0, y1 = H, x0 = 0, x1 = W) => { const a = new Float32Arra
 const full = Lake.begin(SKY), blank = () => { const p = Object.create(Painting.prototype); return Object.assign(p, full, { buf: new Float32Array(W * H * 3), m: { ...full.m } }); };
 
 // one stroke of the brush for the walker to follow, before there is any land
-const road = (p) => { const g = p.g; g.globalAlpha = 0.9; const pts = []; for (let i = 0; i <= 400; i++) { const x = 500 + i * 4; pts.push([x, ROAD(x) + 1.5 + 2 * (noise(x * 0.012, 3) - 0.5)]); } for (let i = 0; i < 400; i++) { g.lineWidth = 2.2 + 4.2 * fbm(pts[i][0] * 0.011, 9, 3); g.beginPath(); g.moveTo(...pts[i]); g.lineTo(...pts[i + 1]); g.stroke(); } p.press(lerp(pig0, P.sumi, 0.3), 1.35, [400, 700, 2200, 860], 0.45); };
-const pig0 = full.spec.pig, ROAD = (x) => 790 - 17 * Math.max(0, 1 - Math.pow((x - 1280) / 250, 2));
+const road = (p) => { const g = p.g; g.globalAlpha = 0.9; const pts = []; for (let i = 0; i <= 400; i++) { const x = cx - 780 + i * 4; pts.push([x, ROAD(x) + 1.5 + 2 * (noise(x * 0.012, 3) - 0.5)]); } for (let i = 0; i < 400; i++) { g.lineWidth = 2.2 + 4.2 * fbm(pts[i][0] * 0.011, 9, 3); g.beginPath(); g.moveTo(...pts[i]); g.lineTo(...pts[i + 1]); g.stroke(); } p.press(lerp(pig0, P.sumi, 0.3), 1.35, ROADBOX, 0.45); };
+const pig0 = full.spec.pig, ROAD = (x) => hz + 48 - 17 * Math.max(0, 1 - Math.pow((x - cx) / 250, 2)), ROADBOX = [Math.max(0, cx - 880), hz - 42, cx + 920, hz + 118];
 
 window.onunhandledrejection = (e) => send('failed', String(e.reason && e.reason.stack));
 (async () => {
-  const y0 = hz + 8, WALK = [1130, 600, 1430, 820], HS = Array.from({ length: 600 }, (_, j) => { const S = K.along(K.SKY, j / 20 - 28), day = ss(-12, -2, j / 20 - 28); return { S, top: lerp(S.top, LAND.high, 0.45 * day), low: K.clean(lerp(S.low, LAND.air, 0.5 * day + 0.1)) }; });
+  const y0 = hz + 8, size = PLACE.tall / 118, WALK = [cx - Math.round(150 * size), hz + 31 - Math.round(173 * size), cx + Math.round(150 * size), hz + 31 + Math.round(47 * size)], HS = Array.from({ length: 600 }, (_, j) => { const S = K.along(K.SKY, j / 20 - 28), day = ss(-12, -2, j / 20 - 28); return { S, top: lerp(S.top, LAND.high, 0.45 * day), low: K.clean(lerp(S.low, LAND.air, 0.5 * day + 0.1)) }; });
   // the sky without its moon, as two washes: the dark from above, the glow over the water
   const dark = new Float32Array(W * y0 * 3), glow = new Float32Array(W * y0 * 3), top = new Float32Array(W * y0 * 3);
   for (let y = 0; y < y0; y++) for (let x = 0; x < W; x++) {
@@ -29,8 +29,8 @@ window.onunhandledrejection = (e) => send('failed', String(e.reason && e.reason.
   await send('mare', field((x, y) => 0.015 + ss(0.46, 0.72, fbm(x * 0.017 * q + 3, y * 0.017 * q + 9, 4)) * moon.shade, ...M));
   for (const k of ['stars', 'hills', 'night', 'shore']) await send(k, plate(PARTS[k], [0, 0, W, y0]));
   await send('mist', plate((p) => Lake.mist(p, y0, moon)));
-  await send('islet', plate(PARTS.islet, [980, 720, 1580, 860])); await send('road', plate(road, [400, 700, 2200, 860]));
-  for (let i = 0; i < 20; i++) await send('walk' + i, plate((p) => figure(p, 1280, 773, 118, { q: i / 20 }), WALK)); for (let i = 0; i <= 24; i++) await send('sit' + i, plate((p) => figure(p, 1280, 773, 118, { sit: i / 24 }), WALK));
+  await send('islet', plate(PARTS.islet, [cx - 300, hz - 22, cx + 300, hz + 118])); await send('road', plate(road, ROADBOX));
+  for (let i = 0; i < 20; i++) await send('walk' + i, plate((p) => figure(p, cx, hz + 31, PLACE.tall, { q: i / 20 }), WALK)); for (let i = 0; i <= 24; i++) await send('sit' + i, plate((p) => figure(p, cx, hz + 31, PLACE.tall, { sit: i / 24 }), WALK));
   // what the water does, twice each, so the film can turn from one to the other and back
   for (const [k, s] of [['a', 0], ['b', 91.7]]) {
     await send('sway-' + k, field((x, y) => fbm(x * 0.01 + s, y * 0.22 + s, 2) - 0.5, y0)); await send('chop-' + k, field((x, y) => noise(x * 0.015 + s, y * 0.6 + s) - 0.5, y0)); await send('streak-' + k, field((x, y) => fbm(x * 0.004 + s, y * 0.2 + s, 3), y0));
