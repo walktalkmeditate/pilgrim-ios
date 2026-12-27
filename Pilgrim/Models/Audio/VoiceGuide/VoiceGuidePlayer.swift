@@ -48,8 +48,7 @@ final class VoiceGuidePlayer: NSObject, AVAudioPlayerDelegate {
         let inherited = WayVoicePlayer.shared.pauseForGuide()
         let currentVolume = inherited ?? soundscapePlayer.currentTargetVolume
         preDuckVolume = currentVolume
-        let duckLevel = Float(UserPreferences.voiceGuideDuckLevel.value)
-        soundscapePlayer.setVolume(duckLevel, animated: true)
+        soundscapePlayer.duckUnderVoice(from: currentVolume)
 
         coordinator.activate(for: .playbackOnly, consumer: "voiceguide")
 

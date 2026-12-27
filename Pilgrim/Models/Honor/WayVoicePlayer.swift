@@ -161,10 +161,7 @@ final class WayVoicePlayer: NSObject, ObservableObject, WayVoicePlaying, AVAudio
         player?.stop()
         finish(notify: false, releaseSession: false)
         AudioPriorityQueue.shared.interruptForWayVoice()
-        if preDuckVolume == nil {
-            preDuckVolume = soundscape.currentTargetVolume
-            soundscape.setVolume(Float(UserPreferences.voiceGuideDuckLevel.value), animated: true)
-        }
+        duckIfNeeded()
         coordinator.activate(for: .playbackOnly, consumer: "honor-voice")
         do {
             let p = try AVAudioPlayer(contentsOf: url)
@@ -205,15 +202,19 @@ final class WayVoicePlayer: NSObject, ObservableObject, WayVoicePlaying, AVAudio
         guard let player else { return }
         // A prompt that took the duck over has since given the soundscape its
         // level back.
-        if preDuckVolume == nil {
-            preDuckVolume = soundscape.currentTargetVolume
-            soundscape.setVolume(Float(UserPreferences.voiceGuideDuckLevel.value), animated: true)
-        }
+        duckIfNeeded()
         guard player.play() else {
             finish(notify: true)
             return
         }
         startElapsedTimer()
+    }
+
+    private func duckIfNeeded() {
+        guard preDuckVolume == nil else { return }
+        let level = soundscape.currentTargetVolume
+        preDuckVolume = level
+        soundscape.duckUnderVoice(from: level)
     }
 
     private func silence() {

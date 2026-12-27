@@ -127,6 +127,12 @@ final class SoundscapePlayer: NSObject, ObservableObject {
         }
     }
 
+    /// Lowers the soundscape under a voice or a prompt that found it at
+    /// `level`. One already quieter than the walker's setting stays there.
+    func duckUnderVoice(from level: Float) {
+        setVolume(min(level, Float(UserPreferences.voiceGuideDuckLevel.value)), animated: true)
+    }
+
     func toggleMute() {
         if isMuted {
             isMuted = false
