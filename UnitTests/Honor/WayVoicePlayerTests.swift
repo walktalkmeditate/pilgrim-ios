@@ -167,6 +167,27 @@ final class WayVoicePlayerTests: XCTestCase {
         XCTAssertEqual(SoundscapePlayer.shared.currentTargetVolume, original, accuracy: 0.001)
     }
 
+    /// The level under a voice is where the soundscape goes down to, never up.
+    func testAQuietSoundscapeNeverGetsLouderUnderAVoiceOrAPrompt() throws {
+        let quiet = Float(UserPreferences.voiceGuideDuckLevel.value) / 3
+        SoundscapePlayer.shared.setVolume(quiet, animated: false)
+        let voice = WayVoicePlayer.shared
+        var levels: [String: Float] = [:]
+
+        voice.play(url: try makeAudioFile(), volume: 0.8)
+        levels["voice"] = SoundscapePlayer.shared.currentTargetVolume
+        VoiceGuidePlayer.shared._test_play(url: try makeAudioFile())
+        levels["prompt over it"] = SoundscapePlayer.shared.currentTargetVolume
+        VoiceGuidePlayer.shared.stop()
+        settleCombineSchedulers()
+        XCTAssertTrue(voice._test_isSounding)
+        levels["voice again"] = SoundscapePlayer.shared.currentTargetVolume
+        voice.stop()
+        levels["after"] = SoundscapePlayer.shared.currentTargetVolume
+
+        XCTAssertEqual(levels, ["voice": quiet, "prompt over it": quiet, "voice again": quiet, "after": quiet])
+    }
+
     /// A guide prompt only pauses a voice; the walker's own pause must not be
     /// undone when the prompt ends.
     func testGuideFinishDoesNotResumeAWalkerPausedVoice() throws {

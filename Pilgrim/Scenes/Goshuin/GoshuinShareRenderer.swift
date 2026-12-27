@@ -55,15 +55,9 @@ enum GoshuinShareRenderer {
 
         let sortedByDate = candidates.sorted { $0.startDate < $1.startDate }
 
-        for (index, walk) in sortedByDate.enumerated() {
+        for walk in sortedByDate {
             guard result.count < maxSeals else { break }
-            let milestones = GoshuinMilestones.detect(
-                walkCount: allWalks.count,
-                walkIndex: allWalks.firstIndex(where: { $0.uuid == walk.uuid })
-                    .map { $0 } ?? index,
-                input: walk,
-                allInputs: allWalks
-            )
+            let milestones = GoshuinMilestones.detect(input: walk, allInputs: allWalks)
             guard !milestones.isEmpty, let uuid = walk.uuid else { continue }
             if includedUUIDs.insert(uuid).inserted {
                 result.append(walk)
@@ -89,13 +83,7 @@ enum GoshuinShareRenderer {
         var map: [String: String] = [:]
         for walk in selected {
             guard let uuid = walk.uuid else { continue }
-            let index = allWalks.firstIndex(where: { $0.uuid == uuid }) ?? 0
-            let milestones = GoshuinMilestones.detect(
-                walkCount: allWalks.count,
-                walkIndex: index,
-                input: walk,
-                allInputs: allWalks
-            )
+            let milestones = GoshuinMilestones.detect(input: walk, allInputs: allWalks)
             if let primary = GoshuinMilestones.primaryMilestone(of: milestones) {
                 map[uuid] = GoshuinMilestones.label(for: primary)
             }

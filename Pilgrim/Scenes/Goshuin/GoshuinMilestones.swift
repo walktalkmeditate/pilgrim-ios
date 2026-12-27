@@ -158,26 +158,23 @@ enum GoshuinMilestones {
         return milestones
     }
 
+    /// Counted from the walks before it, not from its place in a list: the
+    /// book lists walks newest first, and a filter drops some of them.
+    private static func countMilestones(earlierWalks: Int) -> Set<Milestone> {
+        let walkNumber = earlierWalks + 1
+        if walkNumber == 1 { return [.firstWalk] }
+        return walkNumber % 10 == 0 ? [.nthWalk(walkNumber)] : []
+    }
+
     static func detect(
-        walkCount: Int,
-        walkIndex: Int,
-        walk: WalkInterface?,
+        walk: WalkInterface,
         allWalks: [WalkInterface],
         arrivalCounts: [UUID: Int] = [:],
         honorArrivalCounts: [UUID: Int] = [:]
     ) -> Set<Milestone> {
-        var milestones: Set<Milestone> = []
-        let walkNumber = walkIndex + 1
-
-        if walkNumber == 1 {
-            milestones.insert(.firstWalk)
-        }
-
-        if walkNumber % 10 == 0 {
-            milestones.insert(.nthWalk(walkNumber))
-        }
-
-        guard let walk = walk, !allWalks.isEmpty else { return milestones }
+        var milestones = countMilestones(earlierWalks: allWalks.lazy.filter {
+            isOrderedBefore($0.startDate, $0.uuid?.uuidString, walk.startDate, walk.uuid?.uuidString)
+        }.count)
 
         if let longest = allWalks.max(by: { $0.distance < $1.distance }),
            let walkUUID = walk.uuid, let longestUUID = longest.uuid,
@@ -250,29 +247,15 @@ enum GoshuinMilestones {
         }
     }
 
-    static func detect(
-        walkCount: Int,
-        walkIndex: Int,
-        input: SealInput?,
-        allInputs: [SealInput]
-    ) -> Set<Milestone> {
-        if let uuid = input?.uuid,
+    static func detect(input: SealInput, allInputs: [SealInput]) -> Set<Milestone> {
+        if let uuid = input.uuid,
            UserPreferences.isArchivedWalk(uuidString: uuid) {
             return []
         }
 
-        var milestones: Set<Milestone> = []
-        let walkNumber = walkIndex + 1
-
-        if walkNumber == 1 {
-            milestones.insert(.firstWalk)
-        }
-
-        if walkNumber % 10 == 0 {
-            milestones.insert(.nthWalk(walkNumber))
-        }
-
-        guard let input = input, !allInputs.isEmpty else { return milestones }
+        var milestones = countMilestones(earlierWalks: allInputs.lazy.filter {
+            isOrderedBefore($0.startDate, $0.uuid, input.startDate, input.uuid)
+        }.count)
 
         if let longest = allInputs.max(by: { $0.distance < $1.distance }),
            let walkUUID = input.uuid, let longestUUID = longest.uuid,

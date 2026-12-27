@@ -28,8 +28,6 @@ final class GoshuinMilestonesPerfTests: XCTestCase {
         let start = CFAbsoluteTimeGetCurrent()
         for cell in 0..<6 {
             _ = GoshuinMilestones.detect(
-                walkCount: walks.count,
-                walkIndex: cell,
                 walk: walks[cell % walks.count],
                 allWalks: walks
             )

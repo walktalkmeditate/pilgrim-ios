@@ -3,27 +3,37 @@ import XCTest
 
 final class GoshuinMilestonesTests: XCTestCase {
 
-    func testFirstWalk_isMilestone() {
-        let milestones = GoshuinMilestones.detect(walkCount: 1, walkIndex: 0, walk: nil, allWalks: [])
-        XCTAssertTrue(milestones.contains(.firstWalk))
+    /// Newest first, as the book fetches them.
+    private func book(of count: Int) -> [TempWalk] {
+        (0..<count).map { daysAgo in
+            WalkDataFactory.makeWalk(
+                uuid: UUID(),
+                startDate: DateFactory.makeDate(2024, 6, 25, 9, 0, 0).addingTimeInterval(-Double(daysAgo) * 86_400))
+        }
     }
 
-    func testEveryTenth_isMilestone() {
-        let m10 = GoshuinMilestones.detect(walkCount: 10, walkIndex: 9, walk: nil, allWalks: [])
-        XCTAssertTrue(m10.contains(.nthWalk(10)))
-
-        let m20 = GoshuinMilestones.detect(walkCount: 20, walkIndex: 19, walk: nil, allWalks: [])
-        XCTAssertTrue(m20.contains(.nthWalk(20)))
+    func testFirstWalkIsTheOldestAndStaysOnItsSeal() {
+        let walks = book(of: 3)
+        let first = walks.map { GoshuinMilestones.detect(walk: $0, allWalks: walks).contains(.firstWalk) }
+        XCTAssertEqual(first, [false, false, true])
     }
 
-    func testNonMilestone_isEmpty() {
-        let m = GoshuinMilestones.detect(walkCount: 7, walkIndex: 6, walk: nil, allWalks: [])
-        XCTAssertTrue(m.isEmpty)
+    func testEveryTenthWalkIsCountedFromTheOldest() {
+        let walks = book(of: 21)
+        let tens = walks.enumerated().flatMap { index, walk in
+            GoshuinMilestones.detect(walk: walk, allWalks: walks).compactMap { milestone -> String? in
+                guard case .nthWalk(let number) = milestone else { return nil }
+                return "\(index): \(number)"
+            }
+        }
+        XCTAssertEqual(tens, ["1: 20", "11: 10"])
     }
 
-    func testSecondWalk_notFirstWalk() {
-        let m = GoshuinMilestones.detect(walkCount: 2, walkIndex: 1, walk: nil, allWalks: [])
-        XCTAssertFalse(m.contains(.firstWalk))
+    func testTheSharedPictureCountsFromTheOldestToo() {
+        let inputs = book(of: 10).map { SealInput(walk: $0) }
+        XCTAssertTrue(GoshuinMilestones.detect(input: inputs[0], allInputs: inputs).contains(.nthWalk(10)))
+        XCTAssertFalse(GoshuinMilestones.detect(input: inputs[0], allInputs: inputs).contains(.firstWalk))
+        XCTAssertTrue(GoshuinMilestones.detect(input: inputs[9], allInputs: inputs).contains(.firstWalk))
     }
 
     // MARK: - Seeking thresholds
@@ -96,8 +106,6 @@ final class GoshuinMilestonesTests: XCTestCase {
 
     private func seekMilestones(for walk: TempWalk, in all: [WalkInterface]) -> Set<GoshuinMilestones.Milestone> {
         GoshuinMilestones.detect(
-            walkCount: all.count,
-            walkIndex: 4,
             walk: walk,
             allWalks: all,
             arrivalCounts: GoshuinMilestones.arrivalCounts(for: all)
@@ -159,8 +167,6 @@ final class GoshuinMilestonesTests: XCTestCase {
 
     private func honorMilestones(for walk: TempWalk, in all: [WalkInterface]) -> Set<GoshuinMilestones.Milestone> {
         GoshuinMilestones.detect(
-            walkCount: all.count,
-            walkIndex: 4,
             walk: walk,
             allWalks: all,
             honorArrivalCounts: GoshuinMilestones.honorArrivalCounts(for: all)

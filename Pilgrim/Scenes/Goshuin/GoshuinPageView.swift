@@ -5,7 +5,6 @@ struct GoshuinPageView: View {
     let walks: [WalkInterface]
     let allWalks: [WalkInterface]
     let totalWalkCount: Int
-    let globalStartIndex: Int
     let arrivalCounts: [UUID: Int]
     let honorArrivalCounts: [UUID: Int]
     let onSelectWalk: (UUID) -> Void
@@ -17,8 +16,8 @@ struct GoshuinPageView: View {
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 20) {
-            ForEach(Array(walks.enumerated()), id: \.offset) { offset, walk in
-                sealCell(walk: walk, walkIndex: globalStartIndex + offset)
+            ForEach(Array(walks.enumerated()), id: \.offset) { _, walk in
+                sealCell(walk: walk)
             }
         }
         .padding(Constants.UI.Padding.normal)
@@ -29,10 +28,8 @@ struct GoshuinPageView: View {
         .padding(.bottom, Constants.UI.Padding.big)
     }
 
-    private func sealCell(walk: WalkInterface, walkIndex: Int) -> some View {
+    private func sealCell(walk: WalkInterface) -> some View {
         let milestones = GoshuinMilestones.detect(
-            walkCount: totalWalkCount,
-            walkIndex: walkIndex,
             walk: walk,
             allWalks: allWalks,
             arrivalCounts: arrivalCounts,

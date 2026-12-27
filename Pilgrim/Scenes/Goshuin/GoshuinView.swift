@@ -135,12 +135,11 @@ struct GoshuinView: View {
                 emptyState
             } else {
                 TabView {
-                    ForEach(Array(pages.enumerated()), id: \.offset) { pageIndex, pageWalks in
+                    ForEach(Array(pages.enumerated()), id: \.offset) { _, pageWalks in
                         GoshuinPageView(
                             walks: pageWalks,
                             allWalks: walks,
                             totalWalkCount: walks.count,
-                            globalStartIndex: pageIndex * 6,
                             arrivalCounts: arrivalCounts,
                             honorArrivalCounts: honorArrivalCounts,
                             onSelectWalk: open
