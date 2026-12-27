@@ -49,7 +49,16 @@ struct HonorMomentTracker {
         var meditating = false
         var recording = false
         var externalAudio = false
-        var isClosed: Bool { paused || meditating || recording || externalAudio }
+        /// A call, or an alarm: the audio is away, for as long as it takes.
+        var onCall = false
+        var isClosed: Bool { isClosedByWalk || onCall }
+        var isClosedByWalk: Bool { paused || meditating || recording || externalAudio }
+
+        func closesOne(openIn before: Gates) -> Bool {
+            paused && !before.paused || meditating && !before.meditating
+                || recording && !before.recording || externalAudio && !before.externalAudio
+                || onCall && !before.onCall
+        }
     }
 
     private let moments: [WayMoment]
@@ -58,7 +67,16 @@ struct HonorMomentTracker {
     private var reached: Set<String> = []
     private var queue: [WayMoment] = []
     private(set) var playing: WayMoment?
+    /// Paused by a gate. The walker's own pause is `isWalkerPause`.
     private(set) var isVoicePaused = false
+    private var lastGates = Gates()
+    /// Where the walker was when the call now on began.
+    private var callPlace: CLLocation?
+    /// The player holds a voice the walker started, which never came from
+    /// the queue: a replay, or their own reply.
+    private var isWalkerPlay = false
+    /// The walker paused the voice. A gate that reopens leaves it paused.
+    private var isWalkerPause = false
     private let marks: [WayMark]
     private var firedMarks: Set<String> = []
     /// Active seconds at the last water caption; nil means the first is
@@ -122,15 +140,24 @@ struct HonorMomentTracker {
 
         // Abandon voices the walker has left far behind, but never while a
         // voice is playing: listening to a long musing carries the walker
-        // hundreds of metres, and the next voice must still be waiting.
-        if !isStationary, playing == nil || isVoicePaused {
+        // hundreds of metres, and the next voice must still be waiting. For
+        // the same reason a call counts only once it has carried them as far
+        // again: a ring declined costs nobody the rest of a voice.
+        callPlace = gates.onCall ? callPlace ?? here : nil
+        let isFarIntoCall = callPlace.map { here.distance(from: $0) > HonorTuning.voiceDropMeters } ?? false
+        if !isStationary, playing == nil || isVoicePaused && (gates.isClosedByWalk || isFarIntoCall) {
             let dropped = queue.filter { here.distance(from: place(of: $0)) > HonorTuning.voiceDropMeters }
             queue.removeAll { dropped.contains($0) }
             actions += dropped.map { .voiceDropped($0) }
             if let current = playing, isVoicePaused,
                here.distance(from: place(of: current)) > HonorTuning.voiceDropMeters {
                 playing = nil
-                isVoicePaused = false
+                // A replay on the player is not the voice left behind, and
+                // still has its gate to wait for.
+                if !isWalkerPlay {
+                    isVoicePaused = false
+                    isWalkerPause = false
+                }
                 actions.append(.voiceDropped(current))
             }
         }
@@ -145,30 +172,57 @@ struct HonorMomentTracker {
     }
 
     mutating func gatesDidChange(_ gates: Gates) -> [Action] {
-        if playing != nil {
-            if gates.isClosed, !isVoicePaused {
+        // Over a gate already closed the voice plays by the walker's own tap,
+        // and only another one closing pauses it.
+        let closing = gates.closesOne(openIn: lastGates)
+        lastGates = gates
+        if playing != nil || isWalkerPlay {
+            if closing, !isVoicePaused {
                 isVoicePaused = true
-                return [.voicePause]
+                return isWalkerPause ? [] : [.voicePause]
             }
             if !gates.isClosed, isVoicePaused {
                 isVoicePaused = false
-                return [.voiceResume]
+                // A voice reached behind the gate replaces a replay, as one
+                // reached in the open does.
+                let next = startNextIfPossible(gates: gates)
+                return next.isEmpty && !isWalkerPause ? [.voiceResume] : next
             }
-            return []
         }
         return startNextIfPossible(gates: gates)
     }
 
     mutating func voiceDidFinish(gates: Gates) -> [Action] {
         playing = nil
-        isVoicePaused = false
+        clearPlayer()
         return startNextIfPossible(gates: gates)
+    }
+
+    mutating func walkerDidPlay() {
+        clearPlayer()
+        isWalkerPlay = true
+    }
+
+    mutating func walkerDidPause() { isWalkerPause = true }
+
+    /// Also the walker's word over a closed gate: the voice is playing again,
+    /// so the gate has nothing left to give back.
+    mutating func walkerDidResume() {
+        isWalkerPause = false
+        isVoicePaused = false
+    }
+
+    private mutating func clearPlayer() {
+        isVoicePaused = false
+        isWalkerPlay = false
+        isWalkerPause = false
     }
 
     private mutating func startNextIfPossible(gates: Gates) -> [Action] {
         guard playing == nil, !gates.isClosed, !queue.isEmpty else { return [] }
         let next = queue.removeFirst()
         playing = next
+        clearPlayer()
         return [.voiceStart(next)]
     }
 

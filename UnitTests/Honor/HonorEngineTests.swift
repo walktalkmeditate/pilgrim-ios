@@ -83,6 +83,120 @@ final class HonorEngineTests: XCTestCase {
         XCTAssertEqual(yours, 540)
     }
 
+    private func smallLoopWay() -> Way { loopWay(side: 60) }
+
+    /// A square with sides of `side` metres and four points on each: A(0,0) → B east → C north → D → A.
+    private func loopWay(side meters: Double) -> Way {
+        let side = meters / 111_320.0
+        let corners = [(0.0, 0.0), (0.0, side), (side, side), (side, 0.0), (0.0, 0.0)]
+        var route: [WayPoint] = []
+        for (from, to) in zip(corners, corners.dropFirst()) {
+            for step in 0..<4 {
+                let along = Double(step) / 4
+                route.append(WayPoint(lat: from.0 + (to.0 - from.0) * along, lon: from.1 + (to.1 - from.1) * along,
+                                      alt: nil, t: Double(route.count) * 15))
+            }
+        }
+        route.append(WayPoint(lat: 0, lon: 0, alt: nil, t: Double(route.count) * 15))
+        return Way(id: "walk:block", source: .ownWalk(UUID()), title: "block", departedAt: clock,
+                   tzIdentifier: nil, expires: nil, route: route,
+                   totalDistanceMeters: meters * 4, theirActiveSeconds: 240, moments: [], weather: nil)
+    }
+
+    /// The closing side passes 3 m from Begin, nearer than the opening one.
+    func testALoopAroundABlockArrivesOnlyOnceItIsWalked() {
+        let way = smallLoopWay()
+        let engine = makeEngine(way: way)
+        for i in 0..<5 { engine.processLocation(fix(lon: 0, lat: 3 / 111_320, at: Double(i))) }
+        XCTAssertEqual(engine.phase, .walking)
+        XCTAssertLessThan(engine.progressFrac, 0.1)
+
+        for point in way.route.dropFirst() { engine.processLocation(fix(lon: point.lon, lat: point.lat, at: point.t)) }
+        for i in 0..<3 { engine.processLocation(fix(lon: 0, at: 300 + Double(i))) }
+        XCTAssertEqual(engine.phase, .arrived)
+    }
+
+    /// Every side of a 100 m loop is within reach of Begin at once.
+    func testATinyLoopDoesNotArriveAtBegin() {
+        let engine = makeEngine(way: loopWay(side: 25))
+        for i in 0..<6 { engine.processLocation(fix(lon: 0, lat: 3 / 111_320, at: Double(i))) }
+        XCTAssertLessThan(engine.progressFrac, 0.1)
+        XCTAssertEqual(engine.phase, .walking)
+    }
+
+    /// Begun down the street, then joined where the loop starts and ends.
+    func testAShortLoopJoinedFromAfarStartsAtItsStart() {
+        let engine = makeEngine(way: smallLoopWay())
+        for (i, meters) in [200.0, 150, 100, 50, 30, 10, 3, 3, 3, 3].enumerated() {
+            engine.processLocation(fix(lon: -meters / 111_320, lat: 3 / 111_320, at: Double(i) * 20))
+        }
+        XCTAssertTrue(engine.isAnchoredOnWay)
+        XCTAssertLessThan(engine.progressFrac, 0.1)
+        XCTAssertEqual(engine.phase, .walking)
+    }
+
+    /// A 5 km loop's closing side comes within reach before its opening one.
+    /// Walking down it to the start is not having walked the loop.
+    func testALongLoopReachedByItsClosingSideDoesNotArriveAtItsStart() {
+        for begin in [(east: -70.0, north: 150.0), (east: 0.0, north: 100.0)] {
+            let engine = makeEngine(way: loopWay(side: 1250))
+            for step in 0...30 {
+                let left = 1 - Double(step) / 30
+                let seconds = Double(step) * 4
+                clock = Date(timeIntervalSince1970: 1_000_000 + seconds)
+                engine.updateActiveDuration(seconds)
+                engine.processLocation(fix(lon: begin.east * left / 111_320, lat: begin.north * left / 111_320, at: seconds))
+            }
+            for i in 0..<5 { engine.processLocation(fix(lon: 0, at: 130 + Double(i))) }
+            XCTAssertEqual(engine.phase, .walking, "begun \(begin)")
+            XCTAssertLessThan(engine.progressFrac, 0.1, "begun \(begin)")
+            XCTAssertTrue(engine.isAnchoredOnWay, "begun \(begin)")
+        }
+    }
+
+    /// The last fifth of a loop, walked another day, still ends in an arrival.
+    func testALoopTakenUpAgainNearItsEndArrives() {
+        let way = loopWay(side: 1250)
+        let engine = makeEngine(way: way)
+        for meters in stride(from: 1000.0, through: 0, by: -20) {
+            engine.processLocation(fix(lon: 0, lat: meters / 111_320, at: 1000 - meters))
+        }
+        for i in 0..<3 { engine.processLocation(fix(lon: 0, at: 1100 + Double(i))) }
+        XCTAssertEqual(engine.phase, .arrived)
+    }
+
+    /// Begun beside a 400 m Way and joined past its middle: at once, not
+    /// after two minutes of being called off the way.
+    func testAShortWayIsJoinedWhereverTheWalkerReachesIt() {
+        let route = (0...10).map { i in WayPoint(lat: 0, lon: Double(i) * 40 / 111_320, alt: nil, t: Double(i) * 30) }
+        let engine = makeEngine(way: Way(
+            id: "walk:lane", source: .ownWalk(UUID()), title: "lane", departedAt: clock, tzIdentifier: nil, expires: nil,
+            route: route, totalDistanceMeters: 400, theirActiveSeconds: 300, moments: [], weather: nil))
+        engine.processLocation(fix(lon: 240 / 111_320, lat: 100 / 111_320, at: 0))
+        XCTAssertFalse(engine.isAnchoredOnWay)
+
+        engine.processLocation(fix(lon: 240 / 111_320, lat: 5 / 111_320, at: 75))
+
+        XCTAssertTrue(engine.isOnWay)
+        XCTAssertEqual(engine.progressFrac, 0.6, accuracy: 0.02)
+    }
+
+    /// 200 m out and 200 m back on the same pavement: turning round after
+    /// 60 m is not having walked it.
+    func testAShortOutAndBackDoesNotArriveWhenTurnedRoundEarly() {
+        let step = 20 / 111_320.0
+        let route = (0...20).map { i in
+            WayPoint(lat: 0, lon: Double(i <= 10 ? i : 20 - i) * step, alt: nil, t: Double(i) * 20)
+        }
+        let engine = makeEngine(way: Way(
+            id: "walk:bench", source: .ownWalk(UUID()), title: "bench", departedAt: clock, tzIdentifier: nil, expires: nil,
+            route: route, totalDistanceMeters: 400, theirActiveSeconds: 400, moments: [], weather: nil))
+        for (i, meters) in [0.0, 20, 40, 60, 40, 20, 0, 0, 0].enumerated() {
+            engine.processLocation(fix(lon: meters / 111_320, at: Double(i) * 20))
+        }
+        XCTAssertEqual(engine.phase, .walking)
+    }
+
     func testSoftTapFiresOnceAfterSustainedDriftAndRearms() {
         let engine = makeEngine()
         var taps = 0

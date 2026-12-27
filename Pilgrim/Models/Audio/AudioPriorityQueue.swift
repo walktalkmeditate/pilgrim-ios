@@ -12,12 +12,14 @@ final class AudioPriorityQueue: NSObject, ObservableObject, AVAudioPlayerDelegat
 
     private var preDuckVolume: Float?
     private var pendingWhisperURL: URL?
+    private var isInterrupted = false
     private var cancellables: [AnyCancellable] = []
 
     @Published private(set) var isPlayingWhisper = false
 
     override private init() {
         super.init()
+        coordinator.addInterruptionObserver(id: "whisper") { [weak self] in self?.handleInterruption($0) }
 
         // Subscribing here forces WayVoicePlayer.shared to exist, which
         // registers its own sink on voiceGuidePlayer.playbackDidFinish
@@ -43,7 +45,7 @@ final class AudioPriorityQueue: NSObject, ObservableObject, AVAudioPlayerDelegat
     }
 
     func playWhisper(url: URL, volume: Float = 0.8) {
-        if voiceGuidePlayer.isPlaying || WayVoicePlayer.shared.isPlayingWayVoice {
+        if isInterrupted || voiceGuidePlayer.isPlaying || WayVoicePlayer.shared.isPlayingWayVoice {
             pendingWhisperURL = url
             return
         }
@@ -91,6 +93,22 @@ final class AudioPriorityQueue: NSObject, ObservableObject, AVAudioPlayerDelegat
         }
     }
 
+    /// AVAudioPlayer stays silent after a call unless it is played again, and
+    /// a whisper that still claims to be playing holds back every Way voice.
+    /// `shouldResume` is not asked: a whisper mixes with whatever plays now.
+    func handleInterruption(_ event: AudioSessionCoordinator.InterruptionEvent) {
+        switch event {
+        case .began:
+            isInterrupted = true
+            player?.pause()
+        case .ended, .presumedOver:
+            isInterrupted = false
+            if let player, !player.play() { interruptForWayVoice() }
+            // A turn later: a Way voice that waited out the same call goes first.
+            DispatchQueue.main.async { [weak self] in self?.playPendingWhisperIfNeeded() }
+        }
+    }
+
     // MARK: - Private
 
     private func startWhisperPlayback(url: URL, volume: Float = 0.8) {
@@ -118,7 +136,8 @@ final class AudioPriorityQueue: NSObject, ObservableObject, AVAudioPlayerDelegat
     }
 
     private func playPendingWhisperIfNeeded() {
-        guard let url = pendingWhisperURL, !voiceGuidePlayer.isPlaying, !WayVoicePlayer.shared.isPlayingWayVoice else { return }
+        guard let url = pendingWhisperURL, !isInterrupted,
+              !voiceGuidePlayer.isPlaying, !WayVoicePlayer.shared.isPlayingWayVoice else { return }
         pendingWhisperURL = nil
         startWhisperPlayback(url: url)
     }
@@ -135,5 +154,6 @@ final class AudioPriorityQueue: NSObject, ObservableObject, AVAudioPlayerDelegat
 #if DEBUG
 extension AudioPriorityQueue {
     var _test_pendingWhisperURL: URL? { pendingWhisperURL }
+    var _test_isSounding: Bool { player?.isPlaying ?? false }
 }
 #endif

@@ -182,11 +182,14 @@ struct WayGeometry {
         }
         // Walk the first contiguous run of segments within `meters` and take
         // its closest point. Strict `<` keeps the lower frac on a tie, which
-        // is what protects the outbound leg of an out-and-back.
+        // is what protects the outbound leg of an out-and-back. On a loop so
+        // small that the run never breaks, it ends short of the closing leg.
         var best: (frac: Double, meters: Double)?
+        var runStart = 0.0
         for i in 0..<(points.count - 1) {
             let fa = cumulative[i] / totalMeters, fb = cumulative[i + 1] / totalMeters
             if fb < minFrac { continue }
+            if best != nil, fa - runStart >= HonorTuning.windowMaxFrac { break }
             let uLo = fb > fa ? min(1, max(0, (minFrac - fa) / (fb - fa))) : 0
             let hit = nearest(onSegment: i, to: coordinate, uRange: uLo...1)
             if hit.meters <= meters {
@@ -194,6 +197,7 @@ struct WayGeometry {
                     if hit.meters < current.meters { best = hit }
                 } else {
                     best = hit
+                    runStart = fa
                 }
             } else if best != nil {
                 break

@@ -45,15 +45,24 @@ private final class SpyAudioSession: AudioSessionApplying {
     }
 }
 
+private final class FakeCalls: CallWatching {
+    var onChange: ((Bool) -> Void)?
+    var isOnCall = false {
+        didSet { onChange?(isOnCall) }
+    }
+}
+
 final class AudioSessionCoordinatorTests: XCTestCase {
 
     private var spy: SpyAudioSession!
+    private var calls: FakeCalls!
     private var coordinator: AudioSessionCoordinator!
 
     override func setUp() {
         super.setUp()
         spy = SpyAudioSession()
-        coordinator = AudioSessionCoordinator(session: spy)
+        calls = FakeCalls()
+        coordinator = AudioSessionCoordinator(session: spy, calls: calls)
     }
 
     override func tearDown() {
@@ -271,6 +280,74 @@ final class AudioSessionCoordinatorTests: XCTestCase {
 
         XCTAssertEqual(received, [.began, .ended(shouldResume: true)],
                        "the real .ended(shouldResume: true) must win; the deferred fallback must not append a suppressing .ended(false)")
+    }
+
+    private func recordEvents() -> () -> [AudioSessionCoordinator.InterruptionEvent] {
+        var events: [AudioSessionCoordinator.InterruptionEvent] = []
+        coordinator.addInterruptionObserver(id: "recorder") { events.append($0) }
+        return { events }
+    }
+
+    /// The walker opens Pilgrim to look at the map while still on the phone.
+    /// iOS would let us play, so only the call itself tells.
+    func testDidBecomeActiveDuringTheCall_waitsForItsRealEnd() {
+        let events = recordEvents()
+        coordinator._test_simulateInterruptionBegan()
+        calls.isOnCall = true
+
+        coordinator._test_simulateDidBecomeActive()
+        coordinator._test_callEndGraceElapsed()
+        settleCombineSchedulers()
+        XCTAssertEqual(events(), [.began])
+
+        coordinator._test_simulateInterruptionEnded(shouldResume: true)
+        settleCombineSchedulers()
+        XCTAssertEqual(events(), [.began, .ended(shouldResume: true)])
+    }
+
+    /// iOS sometimes never says an interruption ended, and the phone is in a pocket.
+    func testACallWhoseEndIsNeverToldIsPresumedOver() {
+        let events = recordEvents()
+        coordinator.activate(for: .recordingOnly, consumer: "talk")
+        coordinator._test_simulateInterruptionBegan()
+        calls.isOnCall = true
+        let before = spy.calls.count
+
+        calls.isOnCall = false
+        coordinator._test_callEndGraceElapsed()
+        settleCombineSchedulers()
+
+        XCTAssertEqual(events(), [.began, .presumedOver])
+        XCTAssertEqual(spy.lastCategory, .playAndRecord)
+        XCTAssertFalse(spy.calls.dropFirst(before).contains(.setCategory(.playback, [.mixWithOthers])),
+                       "a talk that outlived the interruption keeps its microphone")
+    }
+
+    /// With nothing playing, iOS has nothing to interrupt and says neither
+    /// began nor ended. The session is ours all along: a talk begun right
+    /// after such a call must get its microphone.
+    func testACallIOSNeverAnnouncedLeavesTheSessionAlone() {
+        let events = recordEvents()
+
+        calls.isOnCall = true
+        XCTAssertTrue(coordinator.onCall.value)
+        calls.isOnCall = false
+        XCTAssertFalse(coordinator.onCall.value)
+        coordinator.activate(for: .recordingOnly, consumer: "talk")
+        settleCombineSchedulers()
+
+        XCTAssertEqual(events(), [])
+        XCTAssertEqual(spy.lastCategory, .playAndRecord)
+        XCTAssertTrue(spy.isActive)
+    }
+
+    func testInterruptedFollowsTheCall() {
+        coordinator._test_simulateInterruptionBegan()
+        settleCombineSchedulers()
+        XCTAssertTrue(coordinator.interrupted.value)
+        coordinator._test_simulateInterruptionEnded(shouldResume: false)
+        settleCombineSchedulers()
+        XCTAssertFalse(coordinator.interrupted.value)
     }
 
     func testDidBecomeActiveWithoutInterruption_doesNothing() {

@@ -10,6 +10,7 @@ final class WhisperPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private let cacheDir: URL
     private var previewTask: Task<Void, Never>?
     private var previewGeneration = 0
+    private var playGeneration = 0
     private var prefetchTasks: [WhisperCategory: Task<Void, Never>] = [:]
 
     @Published private(set) var isPlaying: Bool = false
@@ -143,6 +144,7 @@ final class WhisperPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
         if isAvailable(whisper) {
             AudioPriorityQueue.shared.playWhisper(url: localURL(for: whisper), volume: volume)
         } else {
+            let generation = playGeneration
             Task { [weak self] in
                 guard let self else { return }
                 let remote = remoteURL(for: whisper)
@@ -152,6 +154,7 @@ final class WhisperPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
                     guard Self.isResponseComplete(data: data, response: response) else { return }
                     try data.write(to: local)
                     await MainActor.run {
+                        guard self.playGeneration == generation else { return }
                         AudioPriorityQueue.shared.playWhisper(url: local, volume: volume)
                     }
                 } catch {
@@ -159,6 +162,13 @@ final class WhisperPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 }
             }
         }
+    }
+
+    /// The walk is over: the whisper sounding, the one waiting its turn, and
+    /// any still downloading. A preview is not the walk's, and plays on.
+    func stopPlaying() {
+        playGeneration += 1
+        AudioPriorityQueue.shared.stopWhisper()
     }
 
     func preview(_ whisper: WhisperDefinition, volume: Float = 0.6) {

@@ -6,6 +6,9 @@ enum HonorTuning {
     static let fixAccuracyMeters = 50.0
     static let onWayMeters = 60.0
     static let windowMeters = 300.0
+    /// The most of a Way one fix may look ahead over. On a short one,
+    /// 300 m reaches round to the closing leg, which passes Begin.
+    static let windowMaxFrac = 0.3
     static let backwardTolerance = 0.02
     static let momentFracTolerance = 0.05
     static let reacquireSeconds: TimeInterval = 120

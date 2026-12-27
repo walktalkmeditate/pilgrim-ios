@@ -69,6 +69,8 @@ extension ActiveWalkViewModel {
             self.honorEngine?.voiceDidFinish()
             if let finished { self.retireCardLater(finished) }
         }
+        // The player outlives a walk and keeps its rate; the button starts at 1×.
+        player.setRate(voiceRate)
         wayVoicePlayer = player
 
         engine.bind(
@@ -77,7 +79,10 @@ extension ActiveWalkViewModel {
             isPaused: $status.map { $0 != .recording }.eraseToAnyPublisher(),
             isMeditating: $isMeditating.eraseToAnyPublisher(),
             isRecordingVoice: $isRecordingVoice.eraseToAnyPublisher(),
-            externalAudio: AudioPriorityQueue.shared.$isPlayingWhisper.eraseToAnyPublisher()
+            externalAudio: AudioPriorityQueue.shared.$isPlayingWhisper.eraseToAnyPublisher(),
+            onCall: AudioSessionCoordinator.shared.interrupted
+                .combineLatest(AudioSessionCoordinator.shared.onCall) { $0 || $1 }
+                .eraseToAnyPublisher()
         )
         // The engine's own streams already hop to main, so its events reach
         // this sink on main without another hop.
@@ -403,12 +408,19 @@ extension ActiveWalkViewModel {
     func togglePlayback(of moment: WayMoment) {
         guard let player = wayVoicePlayer else { return }
         if moment == activeVoice {
-            if isVoicePaused { player.resume() } else { player.pause() }
+            if isVoicePaused {
+                honorEngine?.walkerDidResume()
+                player.resume()
+            } else {
+                honorEngine?.walkerDidPause()
+                player.pause()
+            }
             isVoicePaused.toggle()
             return
         }
         guard case .voice(_, _, let kind, let media) = moment.kind, let url = mediaURL(for: media) else { return }
         player.stop()
+        honorEngine?.walkerDidPlay()
         activeVoice = moment
         isVoicePaused = false
         heardVoiceIDs.insert(moment.id)

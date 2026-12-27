@@ -1,4 +1,6 @@
 import AVFoundation
+import CallKit
+import Combine
 import UIKit
 
 protocol AudioSessionApplying {
@@ -7,6 +9,30 @@ protocol AudioSessionApplying {
 }
 
 extension AVAudioSession: AudioSessionApplying {}
+
+/// Whether the walker is on the phone. The audio session can't say: iOS lets
+/// an app play during a call, and interrupts only one that was playing.
+protocol CallWatching: AnyObject {
+    var isOnCall: Bool { get }
+    /// Called on the main queue.
+    var onChange: ((_ isOnCall: Bool) -> Void)? { get set }
+}
+
+final class CallWatcher: NSObject, CallWatching, CXCallObserverDelegate {
+
+    var onChange: ((Bool) -> Void)?
+    var isOnCall: Bool { observer.calls.contains { !$0.hasEnded } }
+    private let observer = CXCallObserver()
+
+    override init() {
+        super.init()
+        observer.setDelegate(self, queue: .main)
+    }
+
+    func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) {
+        onChange?(isOnCall)
+    }
+}
 
 final class AudioSessionCoordinator {
 
@@ -22,6 +48,9 @@ final class AudioSessionCoordinator {
     enum InterruptionEvent: Equatable {
         case began
         case ended(shouldResume: Bool)
+        /// The call is over, but iOS hasn't said the interruption is. It still
+        /// may, with its word on resuming.
+        case presumedOver
     }
 
     private(set) var currentMode: Mode = .idle
@@ -29,7 +58,14 @@ final class AudioSessionCoordinator {
     private var interruptionObservers: [String: (InterruptionEvent) -> Void] = [:]
     private var isInterrupted = false
     private var interruptionGeneration = 0
+    private var isOnCall: Bool
+    /// Whether a call or the like has the audio now, on the main queue.
+    let interrupted = CurrentValueSubject<Bool, Never>(false)
+    /// Whether a call is on, on the main queue, though iOS need not have
+    /// interrupted anything for it.
+    let onCall = CurrentValueSubject<Bool, Never>(false)
     private let session: AudioSessionApplying
+    private let calls: CallWatching
     private let queue = DispatchQueue(label: "AudioSessionCoordinator")
 
     /// How long `didBecomeActive` waits for a real `.ended` before falling back
@@ -38,8 +74,16 @@ final class AudioSessionCoordinator {
     /// (which may carry `shouldResume: true`) must win.
     private let didBecomeActiveFallbackDelay: DispatchTimeInterval = .milliseconds(400)
 
-    init(session: AudioSessionApplying = AVAudioSession.sharedInstance()) {
+    /// How long a call's `.ended` is awaited once the call is over. Past that
+    /// it is presumed: with the phone in a pocket, nothing else would end it.
+    private let callEndGrace: DispatchTimeInterval = .seconds(2)
+
+    init(session: AudioSessionApplying = AVAudioSession.sharedInstance(), calls: CallWatching = CallWatcher()) {
         self.session = session
+        self.calls = calls
+        isOnCall = calls.isOnCall
+        onCall.value = isOnCall
+        calls.onChange = { [weak self] in self?.callDidChange(isOnCall: $0) }
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleInterruption),
@@ -108,6 +152,28 @@ final class AudioSessionCoordinator {
         }
     }
 
+    private func presumeOverUnlessOnCall() {
+        guard isInterrupted, !isOnCall else { return }
+        isInterrupted = false
+        apply(resolvedMode(), force: true)
+        deliver(.presumedOver, to: Array(interruptionObservers.values))
+    }
+
+    /// Only iOS begins an interruption, so a call it never announced leaves
+    /// the session alone.
+    private func callDidChange(isOnCall: Bool) {
+        onCall.value = isOnCall
+        queue.sync {
+            self.isOnCall = isOnCall
+            guard !isOnCall, isInterrupted else { return }
+            let generation = interruptionGeneration
+            queue.asyncAfter(deadline: .now() + callEndGrace) { [weak self] in
+                guard let self, self.interruptionGeneration == generation else { return }
+                self.presumeOverUnlessOnCall()
+            }
+        }
+    }
+
     private func interruptionDidEnd(shouldResume: Bool) {
         broadcast(.ended(shouldResume: shouldResume)) {
             self.isInterrupted = false
@@ -137,16 +203,13 @@ final class AudioSessionCoordinator {
     /// `.ended` that arrived in the meantime cleared `isInterrupted` (and a new
     /// interruption bumped the generation), making this a no-op.
     private func applyInterruptionFallback(generation: Int) {
-        var didRecover = false
-        let observers: [(InterruptionEvent) -> Void] = queue.sync {
-            guard isInterrupted, interruptionGeneration == generation else { return [] }
+        queue.sync {
+            // The walker may have opened the app to read the map while talking.
+            guard isInterrupted, interruptionGeneration == generation, !isOnCall else { return }
             isInterrupted = false
-            didRecover = true
             apply(resolvedMode(), force: true)
-            return Array(interruptionObservers.values)
+            deliver(.ended(shouldResume: false), to: Array(interruptionObservers.values))
         }
-        guard didRecover else { return }
-        deliver(.ended(shouldResume: false), to: observers)
     }
 
     /// Runs `stateChange` and snapshots observers under the lock, then
@@ -162,6 +225,7 @@ final class AudioSessionCoordinator {
 
     private func deliver(_ event: InterruptionEvent, to observers: [(InterruptionEvent) -> Void]) {
         DispatchQueue.main.async {
+            self.interrupted.value = event == .began
             for observer in observers { observer(event) }
         }
     }
@@ -231,6 +295,11 @@ extension AudioSessionCoordinator {
 
     func _test_isConsumerActive(_ id: String) -> Bool {
         queue.sync { consumerModes[id] != nil }
+    }
+
+    /// The moment after a call has ended, with no `.ended` by then.
+    func _test_callEndGraceElapsed() {
+        queue.sync { presumeOverUnlessOnCall() }
     }
 
     func _test_simulateInterruptionBegan() {

@@ -565,7 +565,7 @@ extension ActiveWalkHonorTests {
         vm.cycleVoiceRate()
         vm.cycleVoiceRate()
         XCTAssertEqual(vm.voiceRate, 1.5)
-        XCTAssertEqual(player.rates, [1.25, 1.5])
+        XCTAssertEqual(player.rates, [1, 1.25, 1.5])
         vm.cycleVoiceRate()
         vm.cycleVoiceRate()
         XCTAssertEqual(vm.voiceRate, 1)

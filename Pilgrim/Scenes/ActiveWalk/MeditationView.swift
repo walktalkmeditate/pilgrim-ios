@@ -333,7 +333,7 @@ struct MeditationView: View {
     }
 
     /// Always-visible soundscape affordance. When a soundscape is
-    /// selected, tap toggles mute (with guide pause/resume) and long-
+    /// selected, tap toggles mute (which the guide follows) and long-
     /// press opens the picker. When "None" is selected, there's nothing
     /// to mute, so a plain tap opens the picker instead — otherwise the
     /// user would have no way to change the selection after clearing it.
@@ -341,13 +341,7 @@ struct MeditationView: View {
         let name = selectedSoundscapeName
         return Button {
             if name != nil {
-                let wasMuted = soundscapePlayer.isMuted
                 soundscapePlayer.toggleMute()
-                if !wasMuted {
-                    meditationGuide?.pauseGuide()
-                } else {
-                    meditationGuide?.resumeGuide()
-                }
             } else {
                 showSoundscapePicker = true
             }
@@ -599,6 +593,7 @@ struct MeditationView: View {
         UserPreferences.meditationGuideEnabled.value = true
         let mgmt = MeditationGuideManagement()
         mgmt.startGuiding(pack: pack)
+        mgmt.follow(muted: soundscapePlayer.$isMuted.eraseToAnyPublisher())
         meditationGuide = mgmt
         voicePlayingCancellable = mgmt.$isVoicePlaying
             .dropFirst()

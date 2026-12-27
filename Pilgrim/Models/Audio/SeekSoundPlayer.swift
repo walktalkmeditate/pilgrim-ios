@@ -211,7 +211,7 @@ final class SeekSoundPlayer {
             bowlPlayer?.stop()
             pingPlayer = nil
             bowlPlayer = nil
-        case .ended:
+        case .ended, .presumedOver:
             isInterrupted = false
         }
     }

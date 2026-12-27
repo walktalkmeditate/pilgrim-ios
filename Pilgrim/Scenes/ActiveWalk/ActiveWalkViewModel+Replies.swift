@@ -71,6 +71,7 @@ extension ActiveWalkViewModel {
         wayVoicePlayer?.stop()
         activeVoice = nil
         isVoicePaused = false
+        honorEngine?.walkerDidPlay()
         wayVoicePlayer?.play(url: url, volume: Float(UserPreferences.voiceGuideVolume.value))
     }
 

@@ -41,6 +41,9 @@ final class SoundscapePlayer: NSObject, ObservableObject {
             fadingOutPlayer = nil
             stopLoopMonitor()
             isPlaying = false
+        case .presumedOver:
+            // Whether to play over what comes now is for the real end to say.
+            break
         case .ended(let shouldResume):
             guard resumeOnInterruptionEnd else { return }
             resumeOnInterruptionEnd = false

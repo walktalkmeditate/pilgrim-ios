@@ -207,4 +207,53 @@ final class WayVoicePlayerTests: XCTestCase {
         wait(for: [notified], timeout: 0.6)
         XCTAssertTrue(voice.isPlayingWayVoice, "a paused voice is still in flight for the queue")
     }
+
+    /// The walker's pause holds a voice that hasn't started yet, too.
+    func testAVoicePausedWhileItWaitsForAPromptWaitsForItsResume() throws {
+        let voice = WayVoicePlayer.shared
+        VoiceGuidePlayer.shared._test_play(url: try makeAudioFile())
+        voice.play(url: try makeAudioFile(), volume: 0.8)
+        voice.pause()
+
+        VoiceGuidePlayer.shared.stop()
+        settleCombineSchedulers()
+        XCTAssertFalse(voice._test_isSounding)
+
+        voice.resume()
+        XCTAssertTrue(voice._test_isSounding)
+    }
+
+    /// Resuming under a prompt waits it out, then takes the duck again.
+    func testAVoiceResumedDuringAPromptWaitsForItsEnd() throws {
+        SoundscapePlayer.shared.setVolume(0.9, animated: false)
+        let voice = WayVoicePlayer.shared
+        voice.play(url: try makeAudioFile(), volume: 0.8)
+        let ducked = SoundscapePlayer.shared.currentTargetVolume
+        VoiceGuidePlayer.shared._test_play(url: try makeAudioFile())
+        voice.pause()
+        voice.resume()
+        XCTAssertFalse(voice._test_isSounding)
+
+        VoiceGuidePlayer.shared.stop()
+        settleCombineSchedulers()
+        XCTAssertTrue(voice._test_isSounding)
+        XCTAssertEqual(SoundscapePlayer.shared.currentTargetVolume, ducked, accuracy: 0.001)
+
+        voice.stop()
+        XCTAssertEqual(SoundscapePlayer.shared.currentTargetVolume, 0.9, accuracy: 0.001)
+    }
+
+    func testANewVoiceForgetsThePauseOfTheOneBefore() throws {
+        let voice = WayVoicePlayer.shared
+        voice.play(url: try makeAudioFile(), volume: 0.8)
+        voice.pause()
+        voice.stop()
+
+        voice.play(url: try makeAudioFile(), volume: 0.8)
+        VoiceGuidePlayer.shared._test_play(url: try makeAudioFile())
+        VoiceGuidePlayer.shared.stop()
+        settleCombineSchedulers()
+
+        XCTAssertTrue(voice._test_isSounding)
+    }
 }
