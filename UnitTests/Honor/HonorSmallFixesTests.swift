@@ -56,7 +56,32 @@ final class HonorSmallFixesTests: XCTestCase {
         XCTAssertEqual(PilgrimageCatalogModel.groups(catalog: catalog, installed: nil), catalog.groups)
     }
 
+    /// An index whose every row was refused, and that names no pilgrimages:
+    /// the sheet then says the routes are out of reach, with a way to retry.
+    func testACatalogWithNoRoutesHasNothingToList() {
+        XCTAssertTrue(PilgrimageCatalogModel.groups(catalog: PilgrimageCatalog(release: "v2.0.0", routes: []), installed: nil).isEmpty)
+    }
+
+    /// The page may open from the phone's own copy before the catalog lands.
+    /// An Update then needs the catalog's stage count along with its release.
+    func testAPageOpenedFromThePhoneTakesTheCatalogsEntryOnceThereIsOne() {
+        let kumano = PilgrimageCatalogEntry(
+            id: "kumano", name: "Kumano Kodo", names: [:], country: "JP", region: nil,
+            distanceKm: 40, tradition: nil, stageCount: 5, bytes: 1)
+        let catalog = PilgrimageCatalog(release: "v2.0.0", routes: [frances, kumano])
+        let opened = PilgrimageCatalogModel.groups(catalog: nil, installed: installed("kumano"))[0].entries[0]
+
+        XCTAssertEqual(PilgrimageCatalogModel.current(opened, in: nil).stageCount, 4)
+        XCTAssertEqual(PilgrimageCatalogModel.current(opened, in: catalog).stageCount, 5)
+    }
+
     // MARK: - Words (#109, #122)
+
+    func testATemperatureJustUnderZeroReadsZero() {
+        XCTAssertEqual(WeatherSnapshot.formatTemperature(-0.3, imperial: false), "0°C")
+        XCTAssertEqual(WeatherSnapshot.formatTemperature(-17.9, imperial: true), "0°F")
+        XCTAssertEqual(WeatherSnapshot.formatTemperature(8.5, imperial: false), "8°C")
+    }
 
     private func way(source: WaySource, expires: Date? = nil, moments: [WayMoment] = []) -> Way {
         Way(id: "w", source: source, title: "t", departedAt: Date(), tzIdentifier: nil, expires: expires, route: [],
@@ -117,6 +142,8 @@ final class HonorSmallFixesTests: XCTestCase {
         let rest = WayMoment(id: "rest-1", frac: 0, at: nil, kind: .rest(minutes: 12))
         XCTAssertEqual(WayMomentHeader.spokenLabel(for: rest, subline: "120 m away · Rúa do Franco"),
                        "they rested here 12 minutes, 120 m away · Rúa do Franco")
+        let unnamed = WayMoment(id: "waypoint-1", frac: 0, at: nil, kind: .waypoint(label: "", icon: "leaf"))
+        XCTAssertNil(WayMomentHeader.spokenLabel(for: unnamed, subline: nil), "the card then says what a tap does")
     }
 
     // MARK: - The map's fit (#94)

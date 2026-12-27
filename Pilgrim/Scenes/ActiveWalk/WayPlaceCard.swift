@@ -63,7 +63,8 @@ struct WayPlaceCard: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(WayMomentHeader.spokenLabel(for: moment, subline: subline))
+                .accessibilityLabel(WayMomentHeader.spokenLabel(for: moment, subline: subline)
+                                    ?? (isFocused ? "Back to where you are" : "Show this place on the map"))
                 .accessibilityHint(isFocused ? "Brings the map back to where you are" : "Shows this place on the map")
                 Spacer(minLength: Constants.UI.Padding.small)
                 if pendingCount > 0 { queuePips }

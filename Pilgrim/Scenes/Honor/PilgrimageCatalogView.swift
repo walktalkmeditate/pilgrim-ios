@@ -43,7 +43,7 @@ enum PilgrimageCatalogModel {
     /// doesn't list it or can't be read: its page is the only way to walk the
     /// next stage, and to remove it.
     static func groups(catalog: PilgrimageCatalog?, installed: PilgrimagePackageManager.Installed?) -> [PilgrimageGroup] {
-        let listed = catalog?.groups ?? []
+        let listed = (catalog?.groups ?? []).filter { !$0.entries.isEmpty }
         guard let installed, !lists(installed.routeId, in: catalog) else { return listed }
         let route = installed.route
         let entry = PilgrimageCatalogEntry(
@@ -58,6 +58,13 @@ enum PilgrimageCatalogModel {
                         installed: PilgrimagePackageManager.Installed?) -> String {
         if let installed, installed.routeId == entry.id, !lists(entry.id, in: catalog) { return installed.release }
         return catalog?.release ?? ""
+    }
+
+    /// A page may open from the phone's own copy before the catalog lands.
+    /// An Update checks the files against the entry, so once there is a newer
+    /// release the entry has to be that release's too.
+    static func current(_ entry: PilgrimageCatalogEntry, in catalog: PilgrimageCatalog?) -> PilgrimageCatalogEntry {
+        catalog?.routes.first { $0.id == entry.id } ?? entry
     }
 
     private static func lists(_ routeId: String, in catalog: PilgrimageCatalog?) -> Bool {
@@ -113,7 +120,7 @@ struct PilgrimageCatalogView: View {
                     }
                 }
                 .navigationDestination(item: $opened) { entry in
-                    PilgrimageRouteView(entry: entry,
+                    PilgrimageRouteView(entry: PilgrimageCatalogModel.current(entry, in: catalogService.catalog),
                                         release: release(for: entry),
                                         onChoose: onChoose)
                 }

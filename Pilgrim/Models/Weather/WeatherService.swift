@@ -59,10 +59,9 @@ struct WeatherSnapshot: Codable {
     }
 
     static func formatTemperature(_ celsius: Double, imperial: Bool) -> String {
-        if imperial {
-            return String(format: "%.0f°F", celsius * 9 / 5 + 32)
-        }
-        return String(format: "%.0f°C", celsius)
+        // Adding zero drops the sign of a negative zero, which would print "-0".
+        let degrees = (imperial ? celsius * 9 / 5 + 32 : celsius).rounded(.toNearestOrEven) + 0
+        return String(format: imperial ? "%.0f°F" : "%.0f°C", degrees)
     }
 
     static func describeWind(_ metersPerSecond: Double) -> String {
