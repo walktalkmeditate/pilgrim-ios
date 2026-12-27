@@ -745,7 +745,7 @@ extension WalkSummaryView {
               let uuid = walk.uuid else { return nil }
         let link = WayStore.shared.wayLink(forWalk: uuid)
         let way = link.flatMap { WayStore.shared.load(id: $0.wayId) }
-        let replies = link.map { WayStore.shared.replies(for: $0.wayId) } ?? [:]
+        let replies = way.map { WayStore.shared.replies(for: $0) } ?? link.map { WayStore.shared.replies(for: $0.wayId) } ?? [:]
         let ledger = way?.stage.flatMap { PilgrimageLedgerStore().load(routeId: $0.routeId) }
         guard let data = HonorSummaryModel.summaryData(
             for: walk, way: way, link: link, replies: replies, ledger: ledger
