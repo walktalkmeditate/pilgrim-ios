@@ -400,7 +400,7 @@ final class PilgrimageCatalogModelTests: XCTestCase {
     func testStageLineReadsDistanceClimbHoursAndDifficulty() {
         let line = PilgrimageRouteModel.stageLine(stage(0))
         XCTAssertTrue(line.hasPrefix(StatsHelper.string(for: 24_200, unit: UnitLength.meters, type: .distance)), line)
-        XCTAssertTrue(line.contains(StatsHelper.string(for: 1419, unit: UnitLength.meters, type: .altitude)), line)
+        XCTAssertTrue(line.contains(StatsHelper.string(for: 1419, unit: UnitLength.meters, type: .altitude, rounding: .wholeNumbers)), line)
         XCTAssertTrue(line.contains("7 to 9 hours"), line)
         XCTAssertTrue(line.hasSuffix("hard"), line)
     }

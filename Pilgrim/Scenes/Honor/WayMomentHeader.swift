@@ -68,7 +68,7 @@ struct WayMomentHeader: View {
 
     /// What VoiceOver reads for the header, whose text its button would hide.
     static func spokenLabel(for moment: WayMoment, subline: String?) -> String {
-        [kicker(for: moment), localName(for: moment), subline].compactMap { $0 }.joined(separator: ", ")
+        [kicker(for: moment), localName(for: moment), subline].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// The languages a place's own name is worth showing in, in the order
