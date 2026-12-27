@@ -291,7 +291,7 @@ final class ActiveWalkHonorTests: XCTestCase {
         let recording = TempVoiceRecording(uuid: UUID(), startDate: start, endDate: start.addingTimeInterval(5),
                                            duration: 5, fileRelativePath: "Recordings/reply.m4a", isEnhanced: false)
         vm.recordReplyIfPending(latestRecording: recording)
-        XCTAssertEqual(store.replies(for: testWay.id), [1: "Recordings/reply.m4a"])
+        XCTAssertEqual(store.replies(for: testWay), [1: "Recordings/reply.m4a"])
         XCTAssertNil(vm.pendingReplyOrigin)
     }
 
@@ -328,7 +328,36 @@ final class ActiveWalkHonorTests: XCTestCase {
         ])
         settleCombineSchedulers()
 
-        XCTAssertEqual(store.replies(for: testWay.id), [1: relativePath])
+        XCTAssertEqual(store.replies(for: testWay), [1: relativePath])
+    }
+
+
+    /// The walk's first recording was deleted since the last honoring, so the
+    /// voice that was `voice-2` begins this walk as `voice-1`.
+    func testAWalkFindsEachReplyUnderItsVoicesNewNumber() throws {
+        let storeDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = WayStore(baseDirectory: storeDir)
+        defer { try? FileManager.default.removeItem(at: storeDir) }
+        let now = way(id: "walk:\(UUID().uuidString)")
+        let voice = try XCTUnwrap(now.moments.first { $0.id == "voice-1" })
+        let deleted = WayMoment(id: "voice-1", frac: 0.1, at: nil, kind: .voice(
+            endFrac: 0.2, duration: 5, kind: .spoken, media: .recording(relativePath: "Recordings/deleted.m4a")))
+        let before = WayMoment(id: "voice-2", frac: voice.frac, at: voice.at, kind: voice.kind)
+        try store.save(Way(id: now.id, source: now.source, title: now.title, departedAt: now.departedAt, tzIdentifier: nil,
+                           expires: nil, route: now.route, totalDistanceMeters: 1000, theirActiveSeconds: 600,
+                           moments: [deleted, before], weather: nil))
+        try store.setReply(wayId: now.id, originN: 2, relativePath: "Recordings/honor-test.m4a")
+
+        var senses = HonorSenses()
+        senses.makeVoicePlayer = { [player] in player! }
+        senses.isAppActive = { false }
+        senses.store = { store }
+        vm.cancel()
+        vm = ActiveWalkViewModel(mode: .honor, way: now, honorSenses: senses)
+        settleCombineSchedulers()
+        begin()
+
+        XCTAssertEqual(vm.existingReplyURL(for: voice)?.lastPathComponent, "honor-test.m4a")
     }
 
     func testShowCardJumpsTheQueue() {

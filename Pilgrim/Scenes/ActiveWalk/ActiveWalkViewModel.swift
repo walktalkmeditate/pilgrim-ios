@@ -598,6 +598,11 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
     /// its origin mapping. This one lives as long as the view model, which
     /// outlives the walk, and ends when the view model is released.
     private func bindCompletedRecordings() {
+        // Not hopped to main: it already arrives there, and a hop could clear
+        // the origin of a reply begun right after the failed one.
+        voiceRecordingManagement.recordingFailed
+            .sink { [weak self] in self?.pendingReplyOrigin = nil }
+            .store(in: &cancellables)
         completedRecordingsCancellable = builder.voiceRecordingsPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] recordings in

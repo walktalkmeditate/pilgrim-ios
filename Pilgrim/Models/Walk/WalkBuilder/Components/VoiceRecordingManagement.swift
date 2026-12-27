@@ -21,6 +21,10 @@ public class VoiceRecordingManagement: NSObject, WalkBuilderComponent {
     @Published public private(set) var recordingStartDate: Date?
     @Published public private(set) var audioLevel: Float = 0
 
+    /// An open recording ended with nothing to keep, so no completed recording
+    /// will follow it.
+    let recordingFailed = PassthroughSubject<Void, Never>()
+
     private var meteringTimer: Timer?
     private let callObserver: CXCallObserver = CXCallObserver()
 
@@ -197,6 +201,7 @@ public class VoiceRecordingManagement: NSObject, WalkBuilderComponent {
             let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
             let fileURL = docs.appendingPathComponent(relativePath)
             try? FileManager.default.removeItem(at: fileURL)
+            recordingFailed.send()
             return
         }
 
@@ -319,6 +324,10 @@ public class VoiceRecordingManagement: NSObject, WalkBuilderComponent {
 extension VoiceRecordingManagement: AVAudioRecorderDelegate {
 
     public func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
+        recorderDidFinish(successfully: flag)
+    }
+
+    private func recorderDidFinish(successfully flag: Bool) {
         // An OS-driven finish (encoder failure, hardware/route loss) can fire
         // while our flags still say "recording". Reset them so the UI doesn't
         // show a live talk backed by a dead recorder, and the walk-end flush
@@ -385,6 +394,12 @@ extension VoiceRecordingManagement: CXCallObserverDelegate {
     }
 
     #if DEBUG
+    /// Test-only hook. What the recorder's own finish callback does, for a
+    /// recording opened by `_test_setActiveRecording`.
+    func _test_simulateFinish(successfully flag: Bool) {
+        recorderDidFinish(successfully: flag)
+    }
+
     func _test_simulateCallChanged(hasEnded: Bool) {
         handleCallStateChange(hasEnded: hasEnded)
     }

@@ -80,6 +80,24 @@ extension PilgrimageStageWalkTests {
         XCTAssertEqual(vm.stageReflectionReplyURL(), recording)
     }
 
+    /// A take the phone fails to finish answers nothing, so the walk's next
+    /// plain voice note must not be filed as the answer.
+    func testAFailedReplyTakeDoesNotClaimTheNextRecording() {
+        let vm = honorWalk(way: stageWay())
+        vm.builder.setStatus(.ready)
+        vm.startRecording()
+        settleCombineSchedulers()
+        vm.voiceRecordingManagement._test_setActiveRecording(start: start, relativePath: "Recordings/failed-take.m4a")
+        settleCombineSchedulers()
+        vm.replyToStageReflection()
+        XCTAssertNotNil(vm.pendingReplyOrigin)
+
+        vm.voiceRecordingManagement._test_simulateFinish(successfully: false)
+
+        XCTAssertNil(vm.pendingReplyOrigin)
+        vm.stop()
+    }
+
     func testTheArrivalCardAppendsTheStagesClosingLine() {
         let card = HonorArrivalCard(wayTitle: "t", voicesHeard: 0, placesPassed: 2,
                                     theirSeconds: 0, yourSeconds: 0,

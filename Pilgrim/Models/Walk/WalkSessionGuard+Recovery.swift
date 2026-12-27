@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import CoreStore
 
 /// Crash recovery: decodes the checkpoint a SIGKILL'd walk left behind,
 /// reconnects orphaned audio, and saves the walk back into the store.
@@ -118,8 +119,10 @@ extension WalkSessionGuard {
 
         DataManager.saveWalk(object: recovered) { success, error, saved in
             if success {
-                try? FileManager.default.removeItem(at: url)
+                // Linked first: until the link is written the checkpoint is
+                // all that keeps an expired Way from the launch sweep.
                 rebindWay(checkpoint: checkpoint, walkUUID: saved?.uuid, store: wayStore)
+                try? FileManager.default.removeItem(at: url)
                 print("\(tag) RECOVERY SUCCESS — walk from \(walk.startDate) saved, checkpoint deleted")
                 sweepGate.noteWalkRecoveryResolved()
                 completion(walk.startDate)
@@ -137,11 +140,36 @@ extension WalkSessionGuard {
     /// engine's arrival numbers died with the process.
     private static func rebindWay(checkpoint: WalkCheckpoint, walkUUID: UUID?, store: WayStore) {
         guard let wayId = checkpoint.wayId, let walkUUID,
-              let way = store.load(id: wayId) else { return }
+              let way = rebuiltOwnWay(id: wayId, store: store) ?? store.load(id: wayId) else { return }
         try? store.link(walkUUID: walkUUID, to: wayId, arrival: nil)
         guard let stage = way.stage else { return }
         PilgrimageLedgerStore(store: store).record(
             stage: stage, outcome: checkpoint.honorOutcome, at: checkpoint.checkpointDate)
+    }
+
+    /// An own walk's Way is saved when the walk ends, so a crash on a first
+    /// honoring leaves none, and on a later one leaves the Way of the time
+    /// before. Both are built again from the walk they came from.
+    private static func rebuiltOwnWay(id: String, store: WayStore) -> Way? {
+        let prefix = "walk:"
+        guard id.hasPrefix(prefix), let uuid = UUID(uuidString: String(id.dropFirst(prefix.count))),
+              let source = try? DataManager.dataStack.fetchOne(From<Walk>().where(\._uuid == uuid)),
+              let way = OwnWalkWayBuilder.make(from: source) else { return nil }
+        do {
+            try store.save(way)
+            return way
+        } catch {
+            print("\(tag) RECOVERY — own Way not saved: \(error)")
+            return nil
+        }
+    }
+
+    /// The Way a crashed walk was honoring, for whoever must not treat it as
+    /// unwalked before recovery has linked it. Nil with no checkpoint.
+    static func checkpointWayId() -> String? {
+        struct Honored: Decodable { let wayId: String? }
+        guard let data = try? Data(contentsOf: checkpointFileURL()) else { return nil }
+        return (try? JSONDecoder().decode(Honored.self, from: data))?.wayId
     }
 
     /// Decodes and validates the checkpoint at `url`. Returns nil — after
