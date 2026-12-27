@@ -24,12 +24,14 @@ struct HonorStoryContext {
     let arrived: Bool
     var routeName: String?
     var stageLabel: String?
+    var isOwnWalk: Bool
 
-    init(wayTitle: String?, arrived: Bool, routeName: String? = nil, stageLabel: String? = nil) {
+    init(wayTitle: String?, arrived: Bool, routeName: String? = nil, stageLabel: String? = nil, isOwnWalk: Bool = false) {
         self.wayTitle = wayTitle
         self.arrived = arrived
         self.routeName = routeName
         self.stageLabel = stageLabel
+        self.isOwnWalk = isOwnWalk
     }
 }
 

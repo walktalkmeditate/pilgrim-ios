@@ -23,7 +23,7 @@ final class OwnWalkWayBuilderTests: XCTestCase {
     }
 
     /// Ten samples 100 m apart, one per minute.
-    private func walk(uuid: UUID = UUID()) -> TempWalk {
+    private func walk(uuid: UUID = UUID(), sittingSeconds: TimeInterval = 12 * 60) -> TempWalk {
         let route = (0..<10).map { sample($0, lon: -8.54 + Double($0) * 0.00122) }
         let recording = TempVoiceRecording(
             uuid: nil, startDate: start.addingTimeInterval(4 * 60 + 10),
@@ -32,7 +32,8 @@ final class OwnWalkWayBuilderTests: XCTestCase {
             transcription: "a thought that runs on for more than eight words in total")
         let sitting = TempActivityInterval(
             uuid: nil, activityType: .meditation,
-            startDate: start.addingTimeInterval(7 * 60), endDate: start.addingTimeInterval(19 * 60))
+            startDate: start.addingTimeInterval(7 * 60),
+            endDate: start.addingTimeInterval(7 * 60 + sittingSeconds))
         let pin = TempWaypoint(uuid: nil, latitude: 42.88, longitude: -8.54 + 2 * 0.00122,
                                label: "Oak", icon: "leaf", timestamp: start.addingTimeInterval(120))
         let arrival = TempWaypoint(uuid: nil, latitude: 42.88, longitude: -8.54,
@@ -44,6 +45,14 @@ final class OwnWalkWayBuilderTests: XCTestCase {
             activeDuration: 540 - 200, routeData: route, pauses: [pause],
             voiceRecordings: [recording], activityIntervals: [sitting],
             waypoints: [pin, arrival])
+    }
+
+    /// It would read "they sat here for 0 minutes".
+    func testASittingTooShortToCountIsNoPlace() throws {
+        let short = try XCTUnwrap(OwnWalkWayBuilder.make(from: walk(sittingSeconds: 20)))
+        XCTAssertFalse(short.moments.contains { $0.id.hasPrefix("sit-") })
+        let barely = try XCTUnwrap(OwnWalkWayBuilder.make(from: walk(sittingSeconds: 30)))
+        XCTAssertTrue(barely.moments.contains { $0.id == "sit-1" })
     }
 
     func testBuildsMomentsAtTheRightFracsWithCoordinates() throws {

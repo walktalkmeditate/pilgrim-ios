@@ -27,8 +27,12 @@ enum HonorPersistence {
         waypoint.icon == arrivalWaypointIcon
     }
 
-    static func arrivalWaypointLabel(wayTitle: String) -> String {
-        String(format: arrivalLabelFormat, wayTitle)
+    static func arrivalWaypointLabel(wayTitle: String, kind: HonorWayKind = .shared) -> String {
+        switch kind {
+        case .shared: return String(format: arrivalLabelFormat, wayTitle)
+        case .own: return String(format: ownArrivalLabelFormat, wayTitle)
+        case .stage: return String(format: stageArrivalLabelFormat, wayTitle)
+        }
     }
 
     static let honorModeEventName = NSLocalizedString(
@@ -42,4 +46,12 @@ enum HonorPersistence {
     private static let arrivalLabelFormat = NSLocalizedString(
         "honor.arrival.label", value: "Walked their way: %@",
         comment: "Waypoint label at the end of an honored Way; %@ is the Way's title.")
+
+    private static let ownArrivalLabelFormat = NSLocalizedString(
+        "honor.arrival.label.own", value: "Walked this way again: %@",
+        comment: "Waypoint label at the end of the walker's own earlier walk; %@ is its title.")
+
+    private static let stageArrivalLabelFormat = NSLocalizedString(
+        "honor.arrival.label.stage", value: "Walked the stage: %@",
+        comment: "Waypoint label at the end of a pilgrimage stage; %@ is the stage's title.")
 }

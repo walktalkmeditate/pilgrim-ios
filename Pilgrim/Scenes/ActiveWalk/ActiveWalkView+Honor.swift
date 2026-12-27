@@ -6,7 +6,7 @@ extension ActiveWalkView {
     /// states: it is the walker's turn to answer, not ambience to be covered.
     /// Nothing at all in the other two modes.
     @ViewBuilder
-    func honorCardLayer(bottomInset: CGFloat, onSit: @escaping (Int) -> Void) -> some View {
+    func honorCardLayer(bottomInset: CGFloat, onSit: @escaping (SuggestedSitting) -> Void) -> some View {
         // Gated on the walk being active, like the ambient overlay and the
         // turning watermark: a pin tap before Begin must not open a card
         // whose play button would mark a voice heard with no player behind it.
@@ -45,9 +45,9 @@ struct HonorCardHost: View {
     @ObservedObject private var voicePlayer = WayVoicePlayer.shared
     /// Owned by `ActiveWalkView`: starts the engine's meditation AND presents
     /// `MeditationView` via its own `@State showMeditation`, which lives on
-    /// the parent, not here — a card-only `startMeditation(minutes:)` call
+    /// the parent, not here — a card-only `startMeditation(_:)` call
     /// starts the session headless, with no view ever clearing `isMeditating`.
-    let onSit: (Int) -> Void
+    let onSit: (SuggestedSitting) -> Void
     @State private var mediaURL: URL?
     @State private var existingReply: URL?
     /// Resolved off the body, like `mediaURL`: the lookup is a disk read.
@@ -91,7 +91,7 @@ struct HonorCardHost: View {
                     existingReply: existingReply,
                     rate: viewModel.voiceRate,
                     tick: viewModel.relativeBearing(to: moment),
-                    isFocused: viewModel.honorFocus != nil,
+                    isFocused: viewModel.isFocused(on: moment),
                     onFly: { viewModel.toggleFocus(on: moment) },
                     onPlayPause: { viewModel.togglePlayback(of: moment) },
                     onSeek: { fraction in viewModel.seekVoice(moment, toFraction: fraction) },

@@ -6,7 +6,7 @@ struct MeditationView: View {
     let soundManagement: SoundManagement
     /// How long the walker being honored sat here. A caption under the
     /// elapsed time, never a countdown: this sitting has its own length.
-    let suggestedMinutes: Int?
+    let suggestedSitting: SuggestedSitting?
     let onDismiss: (Date) -> Void
 
     @State private var phase: BreathPhase = .inhale
@@ -84,8 +84,8 @@ struct MeditationView: View {
                     sessionTimer
                         .padding(.top, 8)
 
-                    if let suggestedMinutes {
-                        theirSittingCaption(minutes: suggestedMinutes)
+                    if let suggestedSitting {
+                        sittingCaption(suggestedSitting.caption)
                             .padding(.top, 6)
                     }
 
@@ -391,9 +391,8 @@ struct MeditationView: View {
         return nil
     }
 
-    private func theirSittingCaption(minutes: Int) -> some View {
-        let text = "they sat here \(minutes) \(minutes == 1 ? "minute" : "minutes")"
-        return Text(text)
+    private func sittingCaption(_ text: String) -> some View {
+        Text(text)
             .font(Constants.Typography.caption)
             .foregroundColor(Color.fog.opacity(0.4))
             .accessibilityLabel(text)

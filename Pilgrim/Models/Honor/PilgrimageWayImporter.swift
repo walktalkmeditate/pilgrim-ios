@@ -17,7 +17,7 @@ enum PilgrimageCopy {
         switch error {
         case .notWalkable: return "this route isn't walkable yet"
         case .incomplete: return "the download didn't finish"
-        case .diskFull: return HonorImportCopy.line(for: .failed(.diskFull)) ?? "not enough space on this phone"
+        case .diskFull: return "not enough space on this phone"
         case .walkInProgress: return "finish your walk first"
         case .catalogUnreachable: return "the routes are out of reach right now"
         case .mapTooLarge: return "more map than can be saved at once"

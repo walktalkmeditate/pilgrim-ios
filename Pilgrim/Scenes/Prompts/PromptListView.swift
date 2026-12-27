@@ -232,7 +232,8 @@ struct PromptListView: View {
         return (practice.mode, practice.seekStory,
                 HonorStoryContext(wayTitle: way?.title, arrived: story.arrived,
                                   routeName: routeName(for: way),
-                                  stageLabel: way?.stage.map { "stage \($0.index + 1) of \($0.count)" }))
+                                  stageLabel: way?.stage.map { "stage \($0.index + 1) of \($0.count)" },
+                                  isOwnWalk: way?.kind == .own))
     }
 
     /// The route's own name when its package is still on the phone, else the

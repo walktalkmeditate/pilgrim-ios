@@ -400,7 +400,7 @@ final class PilgrimageCatalogModelTests: XCTestCase {
     func testStageLineReadsDistanceClimbHoursAndDifficulty() {
         let line = PilgrimageRouteModel.stageLine(stage(0))
         XCTAssertTrue(line.hasPrefix(StatsHelper.string(for: 24_200, unit: UnitLength.meters, type: .distance)), line)
-        XCTAssertTrue(line.contains(StatsHelper.string(for: 1419, unit: UnitLength.meters, type: .altitude)), line)
+        XCTAssertTrue(line.contains(StatsHelper.string(for: 1419, unit: UnitLength.meters, type: .altitude, rounding: .wholeNumbers)), line)
         XCTAssertTrue(line.contains("7 to 9 hours"), line)
         XCTAssertTrue(line.hasSuffix("hard"), line)
     }
@@ -436,6 +436,8 @@ final class PilgrimageCatalogModelTests: XCTestCase {
         XCTAssertTrue(WayStageFacts.line(distanceKm: 10, gainMeters: 40,
                                          hours: WayStageHours(min: .nan, max: .infinity), difficulty: "easy")
             .contains("0 to 100 hours"), "clamped, never trapped")
+        XCTAssertTrue(WayStageFacts.climbAndHours(gainMeters: 1419, hours: WayStageHours(min: 1, max: 1)).hasSuffix("· 1 hour"))
+        XCTAssertTrue(WayStageFacts.climbAndHours(gainMeters: 1419, hours: WayStageHours(min: 0.2, max: 0.4)).hasSuffix("· under an hour"))
     }
 
     func testTheNextRowOffersResumesAndFinallyCongratulates() {

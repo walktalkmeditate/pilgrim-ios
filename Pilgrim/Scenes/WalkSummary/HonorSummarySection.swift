@@ -13,6 +13,8 @@ struct HonorSummaryData: Equatable {
     /// walk that earned no ledger entry (the walker never joined the line) is
     /// still a stage walk, and must not be told it walked in someone's steps.
     let isPilgrimageStage: Bool
+    /// The walker's own earlier walk: "they" would be themselves.
+    var isOwnWalk = false
     /// "14 of 24 km of the stage", from the ledger this walk just wrote.
     let stageProgressLine: String?
     /// The stage's closing line, present only when arrival actually fired.
@@ -38,6 +40,7 @@ enum HonorSummaryModel {
             voicesAlongTheWay: way?.voiceCount ?? 0,
             repliesMade: replies.count,
             isPilgrimageStage: stage != nil,
+            isOwnWalk: way?.kind == .own,
             stageProgressLine: stage.flatMap { stageProgressLine(stage: $0, ledger: ledger) },
             closing: arrived ? stage?.closing : nil,
             replyRelativePath: replies[HonorPersistence.stageReflectionOrigin])
@@ -65,7 +68,7 @@ struct HonorSummarySection: View {
                 Text(stageProgressLine).font(Constants.Typography.caption).foregroundColor(.fog)
             }
             if let delta = data.arrivedBeforeTheirsSeconds {
-                Text(deltaLine(delta)).font(Constants.Typography.caption).foregroundColor(.fog)
+                Text(Self.deltaLine(delta, isOwnWalk: data.isOwnWalk)).font(Constants.Typography.caption).foregroundColor(.fog)
             }
             if let countsLine {
                 Text(countsLine).font(Constants.Typography.caption).foregroundColor(.fog)
@@ -96,7 +99,8 @@ struct HonorSummarySection: View {
     /// downloaded stage has none, so it names what was actually walked —
     /// the same split `HonorArrivalCardView.title(for:)` makes.
     static func kicker(for data: HonorSummaryData) -> String {
-        data.isPilgrimageStage ? "the stage you walked" : "in their steps"
+        if data.isPilgrimageStage { return "the stage you walked" }
+        return data.isOwnWalk ? "in your own steps" : "in their steps"
     }
 
     private var countsLine: String? {
@@ -110,11 +114,15 @@ struct HonorSummarySection: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    private func deltaLine(_ delta: Double) -> String {
+    static func deltaLine(_ delta: Double, isOwnWalk: Bool) -> String {
         let minutes = Int(abs(delta) / 60)
+        let time = WayMinutes.text(minutes)
+        if isOwnWalk {
+            if minutes == 0 { return "it took you as long as before" }
+            return delta > 0 ? "\(time) shorter than before" : "\(time) longer than before"
+        }
         if minutes == 0 { return "you arrived together" }
-        let unit = minutes == 1 ? "minute" : "minutes"
-        return delta > 0 ? "they arrived \(minutes) \(unit) after you" : "they arrived \(minutes) \(unit) before you"
+        return delta > 0 ? "they arrived \(time) after you" : "they arrived \(time) before you"
     }
 
     /// A relative path from the Way's own replies file: contained under

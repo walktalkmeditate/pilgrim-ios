@@ -25,6 +25,22 @@ struct HonorGlanceState: Codable, Hashable {
     let distanceRemainingBucketMeters: Int
     let isOnWay: Bool
     let isArrived: Bool
+    /// Optional, so an activity started before this field was added still decodes.
+    var way: HonorWayKind?
+
+    var arrivedLine: String {
+        switch way {
+        case .stage: return "the stage, walked"
+        case .own: return "this way, walked again"
+        case .shared, nil: return "their way, walked"
+        }
+    }
+}
+
+/// Whose Way it is, which decides who the words speak of: another walker,
+/// the walker's own earlier self, or, on a stage, no one.
+enum HonorWayKind: String, Codable {
+    case shared, own, stage
 }
 
 /// Declared here rather than SeekEngine.swift so the widget-shared file is

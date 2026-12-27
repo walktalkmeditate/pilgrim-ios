@@ -157,8 +157,8 @@ struct ActiveWalkView: View {
             // "Sit?" must open the same MeditationView the bottom sheet's own
             // start-meditation path does — the card can start the engine's
             // meditation but only this view can present the UI that clears it.
-            honorCardLayer(bottomInset: mapBottomInset) { minutes in
-                viewModel.startMeditation(minutes: minutes)
+            honorCardLayer(bottomInset: mapBottomInset) { sitting in
+                viewModel.startMeditation(sitting)
                 showMeditation = true
             }
 
@@ -219,7 +219,7 @@ struct ActiveWalkView: View {
         }) {
             MeditationView(
                 soundManagement: viewModel.soundManagement,
-                suggestedMinutes: viewModel.suggestedMeditationMinutes
+                suggestedSitting: viewModel.suggestedSitting
             ) { endDate in
                 viewModel.endMeditationSilently(endDate: endDate)
                 showMeditation = false

@@ -374,7 +374,7 @@ struct AboutView: View {
         }
         .padding(.vertical, Constants.UI.Padding.big + Constants.UI.Padding.normal)
         .frame(maxWidth: .infinity)
-        .sectionAppear(index: 4, appeared: appeared, reduceMotion: reduceMotion)
+        .sectionAppear(index: 5, appeared: appeared, reduceMotion: reduceMotion)
     }
 
     // MARK: - Seasonal Vignette

@@ -80,7 +80,7 @@ struct WayMomentPreview: View {
                 Text(WayMomentHeader.placeCopy(for: moment, isStage: way.isPilgrimageStage))
                     .font(Constants.Typography.body).foregroundColor(.ink)
                 if let minutes = moment.sitMinutes, minutes > 0 {
-                    Text("When you walk it, the way will offer you \(minutes) minutes of sitting here.")
+                    Text("When you walk it, the way will offer you \(WayMinutes.text(minutes)) of sitting here.")
                         .font(Constants.Typography.caption).foregroundColor(.fog)
                 } else {
                     Text("When you walk it, it rises as a card as you reach it.")

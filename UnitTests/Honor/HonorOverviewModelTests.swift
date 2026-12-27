@@ -42,8 +42,9 @@ final class HonorOverviewModelTests: XCTestCase {
     func testWeatherLine() {
         let theirs = WayWeather(condition: "rain", temperatureC: 9)
         XCTAssertEqual(HonorOverviewModel.weatherLine(theirs: theirs, today: "clear"),
-                       "they walked this in rain at 9°. Today is clear.")
-        XCTAssertEqual(HonorOverviewModel.weatherLine(theirs: theirs, today: nil), "they walked this in rain at 9°.")
+                       "they walked this in rain at 9°C. Today is clear.")
+        XCTAssertEqual(HonorOverviewModel.weatherLine(theirs: theirs, today: nil), "they walked this in rain at 9°C.")
+        XCTAssertEqual(HonorOverviewModel.weatherLine(theirs: theirs, today: nil, imperial: true), "they walked this in rain at 48°F.")
         XCTAssertNil(HonorOverviewModel.weatherLine(theirs: nil, today: "clear"))
     }
 }

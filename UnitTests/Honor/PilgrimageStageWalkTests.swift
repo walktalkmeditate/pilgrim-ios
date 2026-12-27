@@ -300,6 +300,7 @@ extension PilgrimageStageWalkTests {
             for: walk, way: notAStage, link: nil, replies: [:], ledger: nil))
         XCTAssertFalse(shared.isPilgrimageStage)
         XCTAssertEqual(HonorSummarySection.kicker(for: shared), "in their steps")
+        XCTAssertEqual(HonorSummarySection.deltaLine(180, isOwnWalk: false), "they arrived 3 minutes after you")
 
         let removed = try XCTUnwrap(HonorSummaryModel.summaryData(
             for: walk, way: nil, link: nil, replies: [:], ledger: nil))
@@ -419,7 +420,7 @@ extension PilgrimageStageWalkTests {
         let line = StageMorningCardModel.factsLine(for: stage)
         XCTAssertEqual(line, [
             StatsHelper.string(for: 24_200, unit: UnitLength.meters, type: .distance),
-            "\(StatsHelper.string(for: 1419, unit: UnitLength.meters, type: .altitude)) up",
+            "\(StatsHelper.string(for: 1419, unit: UnitLength.meters, type: .altitude, rounding: .wholeNumbers)) up",
             "7 to 9 hours",
             "hard"
         ].joined(separator: " · "))

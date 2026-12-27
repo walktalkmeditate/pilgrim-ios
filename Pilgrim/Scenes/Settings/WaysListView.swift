@@ -31,8 +31,8 @@ enum WaysListModel {
 struct WaysListView: View {
     @State private var ways: [Way] = []
     /// Computed alongside `ways` in `reload()`, not read live from `WayStore`
-    /// in the row: `body` re-runs on every list mutation, and `diskUsage`/
-    /// `hasMedia` are filesystem stats per call.
+    /// in the row: `body` re-runs on every list mutation, and `diskUsage` is
+    /// filesystem stats per call.
     @State private var details: [String: String] = [:]
     @State private var packageFooter: String?
     @State private var confirmDeleteAll = false
@@ -105,7 +105,7 @@ struct WaysListView: View {
     private func detail(for way: Way) -> String {
         let lead = WayStageLine.line(for: way)
             ?? DateFormatter.localizedString(from: way.departedAt, dateStyle: .medium, timeStyle: .none)
-        if way.voiceCount + way.photoCount > 0, !WayStore.shared.hasMedia(id: way.id) {
+        if way.hasReturnedToTrail(at: Date()) {
             return "\(lead) · voices returned to the trail"
         }
         let mb = String(format: "%.1f MB", Double(WayStore.shared.diskUsage(id: way.id)) / 1_000_000)

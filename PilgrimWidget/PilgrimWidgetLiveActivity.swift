@@ -190,7 +190,7 @@ struct PilgrimWidgetLiveActivity: Widget {
             if let honor = context.state.honor {
                 HStack(spacing: 6) {
                     Image(systemName: "signpost.right").font(.caption).foregroundColor(Self.stone)
-                    Text(honor.isArrived ? "their way, walked"
+                    Text(honor.isArrived ? honor.arrivedLine
                          : honor.isOnWay ? honorDistanceText(bucket: honor.distanceRemainingBucketMeters, imperial: context.attributes.isImperial)
                          : "off the way")
                         .font(.system(.caption, design: .serif)).foregroundColor(Self.ink)

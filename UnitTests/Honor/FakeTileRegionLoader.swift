@@ -92,6 +92,16 @@ final class FakeTileRegionLoader: TileRegionLoading {
         onChange?(.regions)
     }
 
+    /// The regions still stored each time the space was given back.
+    private(set) var releases: [Set<String>] = []
+
+    func releaseRemoved() { releases.append(Set(stored.keys)) }
+
+    func removeStylePacks() {
+        stylePacks = []
+        onChange?(.packs)
+    }
+
     // MARK: - Driving the fake
 
     /// Driving a completion with nothing pending means the test is a step

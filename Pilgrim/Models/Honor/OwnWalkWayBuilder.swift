@@ -7,6 +7,8 @@ enum OwnWalkWayBuilder {
 
     static let maxRoutePoints = 4000
     static let minRestSeconds = 180.0
+    /// Below this a sitting rounds to no minutes, and nobody sat.
+    static let minSittingSeconds = 30.0
     /// Below this a "Way" is a cluster of jitter around one spot: every frac
     /// collapses onto the same place, the companion cannot move, and arrival
     /// is either instant or unreachable. Shared with `WayImporter`.
@@ -88,7 +90,7 @@ enum OwnWalkWayBuilder {
                 kind: .rest(minutes: Int((pause.endDate.timeIntervalSince(pause.startDate) / 60).rounded()))))
         }
         let sittings = walk.activityIntervals
-            .filter { $0.activityType == .meditation }
+            .filter { $0.activityType == .meditation && $0.endDate.timeIntervalSince($0.startDate) >= minSittingSeconds }
             .sorted { $0.startDate < $1.startDate }
         for (n, sit) in sittings.enumerated() {
             let p = place(sit.startDate)
