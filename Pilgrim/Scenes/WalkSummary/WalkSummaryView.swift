@@ -436,15 +436,22 @@ struct WalkSummaryView: View {
             return
         }
 
-        cameraCenter = coords.first
-        cameraZoom = 16
-        cameraDuration = 0.1
+        if reduceMotion {
+            cameraDuration = 0
+            cameraBounds = boundsForRoute(coords)
+        } else {
+            cameraCenter = coords.first
+            cameraZoom = 16
+            cameraDuration = 0.1
+        }
         revealPhase = .zoomed
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-            cameraDuration = 2.5
-            cameraCenter = nil
-            cameraBounds = boundsForRoute(coords)
+            if !reduceMotion {
+                cameraDuration = 2.5
+                cameraCenter = nil
+                cameraBounds = boundsForRoute(coords)
+            }
             withAnimation(.easeInOut(duration: 0.6)) {
                 revealPhase = .revealed
             }
@@ -621,6 +628,12 @@ struct WalkSummaryView: View {
         .animation(.easeIn(duration: 0.6).delay(0.4), value: revealPhase)
     }
 
+    /// The reveal's long ease belongs to the reveal alone.
+    private func showOnMap(_ bounds: MapCameraBounds?) {
+        cameraDuration = reduceMotion ? 0 : 0.4
+        cameraBounds = bounds
+    }
+
     private var walkDuration: Double {
         max(0, walk.activeDuration - walk.meditateDuration)
     }
@@ -635,12 +648,12 @@ struct WalkSummaryView: View {
             routeData: walk.routeData,
             onSegmentTapped: { start, end in
                 if let bounds = boundsForTimeRange(start: start, end: end) {
-                    withAnimation { cameraBounds = bounds }
+                    showOnMap(bounds)
                 }
             },
             onSegmentDeselected: {
                 if cachedRouteCoordinates.count > 1 {
-                    withAnimation { cameraBounds = boundsForRoute(cachedRouteCoordinates) }
+                    showOnMap(boundsForRoute(cachedRouteCoordinates))
                 }
             }
         )

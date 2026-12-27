@@ -59,11 +59,16 @@ struct WayMomentHeader: View {
         switch moment.kind {
         case .voice(_, _, let kind, _): return kind == .ambient ? "the sound of this place" : "spoken here"
         case .photo: return "what they saw here"
-        case .rest(let minutes): return "they rested here \(minutes) minutes"
+        case .rest(let minutes): return "they rested here \(WayMinutes.text(minutes))"
         case .meditation(let minutes, let isEstimate):
-            return isEstimate ? "they sat here about \(minutes) minutes" : "they sat here for \(minutes) minutes"
+            return "they sat here \(isEstimate ? "about" : "for") \(WayMinutes.text(minutes))"
         case .waypoint(let label, _): return label
         }
+    }
+
+    /// What VoiceOver reads for the header, whose text its button would hide.
+    static func spokenLabel(for moment: WayMoment, subline: String?) -> String {
+        [kicker(for: moment), localName(for: moment), subline].compactMap { $0 }.joined(separator: ", ")
     }
 
     /// The languages a place's own name is worth showing in, in the order
@@ -98,6 +103,26 @@ struct WayMomentHeader: View {
         }
         if let place, !place.isEmpty { parts.append(place) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+/// "1 minute", "12 minutes". A stay too short to round to one is still one.
+enum WayMinutes {
+    static func text(_ minutes: Int) -> String { minutes <= 1 ? "1 minute" : "\(minutes) minutes" }
+}
+
+/// The sitting a card offers, as the meditation screen repeats it.
+struct SuggestedSitting: Equatable {
+    let minutes: Int
+    /// Worked out from an old share's route rather than recorded.
+    var isEstimate = false
+    /// The dataset's own suggestion: nobody sat here to speak of.
+    var isStage = false
+
+    var caption: String {
+        let time = WayMinutes.text(minutes)
+        if isStage { return "a place to sit \(time)" }
+        return isEstimate ? "they sat here about \(time)" : "they sat here \(time)"
     }
 }
 

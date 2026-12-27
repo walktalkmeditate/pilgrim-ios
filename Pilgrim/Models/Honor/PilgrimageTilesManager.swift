@@ -329,25 +329,29 @@ final class PilgrimageTilesManager: ObservableObject {
 
     // MARK: - Lifecycle
 
-    /// Every region with the route's prefix. Packs no other region references
-    /// are freed by the store; the style packs are shared and stay.
+    /// Every region with the route's prefix, and the disk they held.
     func remove(routeId: String) {
         cancel()
         let prefix = Self.regionPrefix(routeId: routeId)
-        for region in loader.regions() where region.id.hasPrefix(prefix) {
-            loader.removeRegion(id: region.id)
-        }
+        removeRegions { $0.hasPrefix(prefix) }
+    }
+
+    /// The disk is given back only when something went: the same cache holds
+    /// maps the walker has looked at online. The style packs are shared by
+    /// every region, so they go with the last.
+    private func removeRegions(where isUnwanted: (String) -> Bool) {
+        let unwanted = loader.regions().map(\.id).filter(isUnwanted)
+        guard !unwanted.isEmpty else { return }
+        unwanted.forEach(loader.removeRegion(id:))
+        if !loader.regions().contains(where: { $0.id.hasPrefix("pilgrimage:") }) { loader.removeStylePacks() }
+        loader.releaseRemoved()
     }
 
     /// Update's retired indices: the same range `PilgrimagePackageManager`
     /// hands to `retireMany`. Nothing is downloaded on the walker's behalf.
     func removeRegions(routeId: String, atOrAbove index: Int) {
         let prefix = Self.regionPrefix(routeId: routeId)
-        for region in loader.regions() where region.id.hasPrefix(prefix) {
-            if let stageIndex = Self.stageIndex(of: region.id, prefix: prefix), stageIndex >= index {
-                loader.removeRegion(id: region.id)
-            }
-        }
+        removeRegions { id in Self.stageIndex(of: id, prefix: prefix).map { $0 >= index } ?? false }
     }
 
     /// Once at launch. The three lifecycle hooks are event-driven and one
@@ -370,15 +374,13 @@ final class PilgrimageTilesManager: ObservableObject {
     private var sweepGeneration = 0
 
     private func sweep(_ installed: (routeId: String, stageCount: Int)?) {
-        for region in loader.regions() where region.id.hasPrefix("pilgrimage:") {
-            if let installed {
-                let prefix = Self.regionPrefix(routeId: installed.routeId)
-                // `stageIndex` is nil for a region of another route, so one
-                // condition covers a foreign prefix and an unreadable index.
-                let index = Self.stageIndex(of: region.id, prefix: prefix)
-                if let index, index < installed.stageCount { continue }
-            }
-            loader.removeRegion(id: region.id)
+        removeRegions { id in
+            guard id.hasPrefix("pilgrimage:") else { return false }
+            guard let installed else { return true }
+            // `stageIndex` is nil for a region of another route, so one
+            // condition covers a foreign prefix and an unreadable index.
+            let index = Self.stageIndex(of: id, prefix: Self.regionPrefix(routeId: installed.routeId))
+            return index.map { $0 >= installed.stageCount } ?? true
         }
     }
 

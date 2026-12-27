@@ -16,7 +16,6 @@ struct HonorWaysSheet: View {
     /// Computed alongside `acceptedWays` in `onAppear`, not read live from
     /// `WayStore` in `wayRow`: the `TextField` above re-evaluates this body
     /// on every keystroke, and `hasMedia` is a filesystem stat per call.
-    @State private var withMedia: Set<String> = []
     @State private var unwalkableAlert = false
 
     var body: some View {
@@ -112,7 +111,6 @@ struct HonorWaysSheet: View {
             .onAppear {
                 for id in WayStore.shared.sweepExpired(now: Date()) { WayMediaDownloader.shared.cancel(wayId: id) }
                 acceptedWays = WayStore.shared.list().filter { if case .share = $0.source { return true } else { return false } }
-                withMedia = Set(acceptedWays.filter { WayStore.shared.hasMedia(id: $0.id) }.map(\.id))
             }
         }
     }
@@ -122,21 +120,22 @@ struct HonorWaysSheet: View {
         return false
     }
 
+    private func detail(for way: Way) -> String {
+        let lead = WayStageLine.line(for: way)
+            ?? DateFormatter.localizedString(from: way.departedAt, dateStyle: .medium, timeStyle: .none)
+        let rest = way.hasReturnedToTrail(at: Date()) ? "voices returned to the trail" : HonorOverviewModel.countsLine(way: way)
+        return "\(lead) · \(rest)"
+    }
+
     @ViewBuilder
     private func wayRow(_ way: Way) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(way.title)
                 .font(Constants.Typography.body)
                 .foregroundColor(.ink)
-            HStack {
-                Text(WayStageLine.line(for: way)
-                     ?? DateFormatter.localizedString(from: way.departedAt, dateStyle: .medium, timeStyle: .none))
-                Text("·")
-                Text(withMedia.contains(way.id) || way.voiceCount + way.photoCount == 0
-                     ? HonorOverviewModel.countsLine(way: way) : "voices returned to the trail")
-            }
-            .font(Constants.Typography.caption)
-            .foregroundColor(.fog)
+            Text(detail(for: way))
+                .font(Constants.Typography.caption)
+                .foregroundColor(.fog)
         }
     }
 }
@@ -153,8 +152,13 @@ struct OwnWalkPicker: View {
     private let eligible: [Walk]
 
     init(walks: [Walk], onPick: @escaping (Walk) -> Void) {
-        eligible = walks.filter { $0.distance > 0 }
+        eligible = walks.filter(Self.isWalkable)
         self.onPick = onPick
+    }
+
+    /// An archived walk keeps its distance but not its route.
+    static func isWalkable(_ walk: WalkInterface) -> Bool {
+        walk.distance > 0 && !(walk.uuid.map(UserPreferences.isArchivedWalk(uuid:)) ?? false)
     }
 
     var body: some View {

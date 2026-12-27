@@ -39,6 +39,31 @@ enum PilgrimageCatalogModel {
             : InstallBadge(symbol: "checkmark.circle.fill", label: "on your phone", tint: .moss)
     }
 
+    /// The catalog's groups, led by the route on this phone when the catalog
+    /// doesn't list it or can't be read: its page is the only way to walk the
+    /// next stage, and to remove it.
+    static func groups(catalog: PilgrimageCatalog?, installed: PilgrimagePackageManager.Installed?) -> [PilgrimageGroup] {
+        let listed = catalog?.groups ?? []
+        guard let installed, !lists(installed.routeId, in: catalog) else { return listed }
+        let route = installed.route
+        let entry = PilgrimageCatalogEntry(
+            id: installed.routeId, name: route.name, names: route.names, country: route.country, region: route.region,
+            distanceKm: route.distanceKm, tradition: route.tradition, stageCount: route.stageCount, bytes: 0)
+        return [PilgrimageGroup(id: "on-this-phone", name: "on your phone", entries: [entry])] + listed
+    }
+
+    /// A route the catalog doesn't list has no newer release to be measured
+    /// against, only its own.
+    static func release(for entry: PilgrimageCatalogEntry, catalog: PilgrimageCatalog?,
+                        installed: PilgrimagePackageManager.Installed?) -> String {
+        if let installed, installed.routeId == entry.id, !lists(entry.id, in: catalog) { return installed.release }
+        return catalog?.release ?? ""
+    }
+
+    private static func lists(_ routeId: String, in catalog: PilgrimageCatalog?) -> Bool {
+        catalog?.groups.contains { $0.entries.contains { $0.id == routeId } } ?? false
+    }
+
     /// The build marks a route sparse when fewer than half its stages carry
     /// a curated place beyond the start and end towns. The route is still
     /// walkable and still listed — this is the honest caption that keeps it
@@ -89,21 +114,29 @@ struct PilgrimageCatalogView: View {
                 }
                 .navigationDestination(item: $opened) { entry in
                     PilgrimageRouteView(entry: entry,
-                                        release: catalogService.catalog?.release ?? "",
+                                        release: release(for: entry),
                                         onChoose: onChoose)
                 }
         }
         .task { await load() }
     }
 
+    private var groups: [PilgrimageGroup] {
+        PilgrimageCatalogModel.groups(catalog: catalogService.catalog, installed: installed)
+    }
+
+    private func release(for entry: PilgrimageCatalogEntry) -> String {
+        PilgrimageCatalogModel.release(for: entry, catalog: catalogService.catalog, installed: installed)
+    }
+
     @ViewBuilder
     private var content: some View {
-        if isLoading, catalogService.catalog == nil {
+        if isLoading, groups.isEmpty {
             // SwiftUI's, not the project's own ProgressView.
             SwiftUI.ProgressView()
                 .tint(.stone)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if let routes = catalogService.catalog?.routes, !routes.isEmpty {
+        } else if !groups.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 // A retry can fail while the in-memory catalog still holds an
                 // earlier success — the list branch above wins, so this is
@@ -116,7 +149,7 @@ struct PilgrimageCatalogView: View {
                         .padding(.top, Constants.UI.Padding.small)
                 }
                 List {
-                    ForEach(catalogService.catalog?.groups ?? []) { group in
+                    ForEach(groups) { group in
                         Section {
                             ForEach(group.entries) { entry in
                                 Button { opened = entry } label: { row(entry) }
@@ -198,7 +231,7 @@ struct PilgrimageCatalogView: View {
     /// `packages.hasUpdate`, which reparses `route.json` off disk and would
     /// do so once per row on every body pass.
     private func hasUpdate(for entry: PilgrimageCatalogEntry) -> Bool {
-        installed.map { $0.routeId == entry.id && $0.release != (catalogService.catalog?.release ?? "") } ?? false
+        installed.map { $0.routeId == entry.id && $0.release != release(for: entry) } ?? false
     }
 
     /// The dataset ships no cover images yet (spec open question 1), so the
@@ -218,18 +251,25 @@ struct PilgrimageCatalogView: View {
     private func load(force: Bool = false) async {
         isLoading = true
         failure = nil
+        // Before the network is asked: a route on the phone waits for no signal.
+        installed = packages.installed()
+        loadLedgers()
         do {
-            let catalog = try await catalogService.load(force: force)
-            installed = packages.installed()
-            // `uniquingKeysWith`, not `uniqueKeysWithValues:` — `parse` already
-            // drops a repeated id, but this map must never be the thing that
-            // traps if that guarantee is ever loosened.
-            ledgers = Dictionary(catalog.routes.compactMap { entry in
-                ledgerStore.load(routeId: entry.id).map { (entry.id, $0) }
-            }, uniquingKeysWith: { first, _ in first })
+            try await catalogService.load(force: force)
         } catch {
             failure = (error as? PilgrimageError) ?? .catalogUnreachable
         }
+        installed = packages.installed()
+        loadLedgers()
         isLoading = false
+    }
+
+    private func loadLedgers() {
+        // `uniquingKeysWith`, not `uniqueKeysWithValues:` — `parse` already
+        // drops a repeated id, but this map must never be the thing that
+        // traps if that guarantee is ever loosened.
+        ledgers = Dictionary(groups.flatMap(\.entries).compactMap { entry in
+            ledgerStore.load(routeId: entry.id).map { (entry.id, $0) }
+        }, uniquingKeysWith: { first, _ in first })
     }
 }

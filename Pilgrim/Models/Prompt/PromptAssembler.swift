@@ -193,8 +193,12 @@ enum PromptAssembler {
         return text
     }
 
+    /// The walker's own earlier walk. The contract below forbids inventing a
+    /// companion, so the context must not hand the model one.
+    private static let ownWalkBaseText = "**About this practice:** This walk was an Honor of the walker's own earlier walk. They followed a way they had walked and recorded before, hearing their own voice where they had spoken. One walker, twice on the same ground; the line was traced, not raced."
+
     private static func sharedWalkLexicon(_ story: HonorStoryContext) -> String {
-        var text = sharedWalkBaseText
+        var text = story.isOwnWalk ? ownWalkBaseText : sharedWalkBaseText
         if let title = story.wayTitle { text += " The Way: \(title)." }
         text += story.arrived ? " The end of the Way was reached." : " The Way was left before its end, which the practice honors too."
         return text

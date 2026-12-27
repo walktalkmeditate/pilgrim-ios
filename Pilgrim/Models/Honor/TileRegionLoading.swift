@@ -85,4 +85,8 @@ protocol TileRegionLoading: AnyObject {
     /// signals nothing at all.
     func refreshRegions(completion: @escaping () -> Void)
     func removeRegion(id: String)
+    /// Gives the disk back what removed regions held. Without this the store
+    /// keeps their tiles in a cache that has no size limit.
+    func releaseRemoved()
+    func removeStylePacks()
 }

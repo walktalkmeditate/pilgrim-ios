@@ -27,6 +27,7 @@ struct HonorArrivalCard: Equatable {
     /// Set only for a pilgrimage stage; the card then speaks of the stage
     /// rather than of another walker.
     let stageName: String?
+    var isOwnWalk = false
     let distanceWalkedMeters: Double
     /// The stage's closing line, present only once arrival fired on a stage.
     /// Optional and last, like `WayMoment.place` and `.transcript`.
@@ -152,7 +153,7 @@ extension ActiveWalkViewModel {
         honorMarkPins.removeAll()
         markPinAnchor = nil
         reachedMomentIDs.removeAll()
-        suggestedMeditationMinutes = nil
+        suggestedSitting = nil
         touchedCardIDs.removeAll()
         voiceRate = 1
         honorFocus = nil
@@ -246,7 +247,7 @@ extension ActiveWalkViewModel {
     private func showSoftTapCaption(meters: Double) {
         // `Int(_:)` traps on an infinity; the engine already clamps, and this
         // is the last line of defence before the number reaches the screen.
-        showHonorCaption("off the way · \(Int(min(meters.isFinite ? meters : 0, 999_999))) m")
+        showHonorCaption("off the way · \(WayDistance.string(meters: min(meters.isFinite ? meters : 0, 999_999)))")
     }
 
     /// The walk screen's one caption line, shared by every notice that may
@@ -267,13 +268,13 @@ extension ActiveWalkViewModel {
     private func recordHonorArrival(theirSeconds: Double, yourSeconds: Double) {
         guard let way else { return }
         builder.addWorkoutEvent(TempWalkEvent(uuid: nil, eventType: .honorArrival, timestamp: Date()))
-        addWaypoint(label: HonorPersistence.arrivalWaypointLabel(wayTitle: way.title),
+        addWaypoint(label: HonorPersistence.arrivalWaypointLabel(wayTitle: way.title, kind: way.kind),
                     icon: HonorPersistence.arrivalWaypointIcon)
         honorArrival = HonorArrivalCard(
             wayTitle: way.title, voicesHeard: heardVoiceIDs.count,
             placesPassed: reachedMomentIDs.count,
             theirSeconds: theirSeconds, yourSeconds: yourSeconds,
-            stageName: way.stage?.name,
+            stageName: way.stage?.name, isOwnWalk: way.kind == .own,
             distanceWalkedMeters: honorEngine?.distanceWalkedMeters ?? 0,
             closing: way.stage?.closing)
     }
@@ -307,11 +308,13 @@ extension ActiveWalkViewModel {
     /// different moment's header jumps straight to that moment.
     func toggleFocus(on moment: WayMoment) {
         guard let there = coordinate(of: moment) else { return }
-        if let focus = honorFocus, focus.latitude == there.latitude, focus.longitude == there.longitude {
-            honorFocus = nil
-        } else {
-            honorFocus = there
-        }
+        honorFocus = isFocused(on: moment) ? nil : there
+    }
+
+    /// Whether the map shows this moment, so its header's tap brings it home.
+    func isFocused(on moment: WayMoment) -> Bool {
+        guard let focus = honorFocus, let there = coordinate(of: moment) else { return false }
+        return focus.latitude == there.latitude && focus.longitude == there.longitude
     }
 
     /// A moment recorded with its own coordinate uses it; one placed only
@@ -395,8 +398,8 @@ extension ActiveWalkViewModel {
         return FileManager.default.fileExists(atPath: resolved.path) ? resolved : nil
     }
 
-    func startMeditation(minutes: Int) {
-        suggestedMeditationMinutes = minutes
+    func startMeditation(_ sitting: SuggestedSitting) {
+        suggestedSitting = sitting
         startMeditation()
     }
 
@@ -459,7 +462,7 @@ extension ActiveWalkViewModel {
         guard let engine = honorEngine else { return nil }
         return HonorGlanceState(
             distanceRemainingBucketMeters: SeekGlanceModel.distanceBucket(forMeters: engine.distanceRemainingMeters),
-            isOnWay: engine.isOnWay, isArrived: engine.phase == .arrived)
+            isOnWay: engine.isOnWay, isArrived: engine.phase == .arrived, way: way?.kind)
     }
 
     /// The walker's fixes as `CLLocation`s. Not private: the mark pins in

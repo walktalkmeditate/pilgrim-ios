@@ -11,6 +11,14 @@ enum HonorOverviewModel {
         return parts.isEmpty ? "a quiet way" : parts.joined(separator: " · ")
     }
 
+    /// A stage has no walker to time or to have left voices, and the line
+    /// above already gives its distance: it says its climb and hours instead.
+    static func factsLine(way: Way, duration: String) -> String {
+        if let stage = way.stage { return WayStageFacts.climbAndHours(gainMeters: stage.gainMeters, hours: stage.hours) }
+        return [StatsHelper.string(for: way.totalDistanceMeters, unit: UnitLength.meters, type: .distance),
+                duration, countsLine(way: way)].joined(separator: " · ")
+    }
+
     static func statusLine(distanceToStartMeters: Double?) -> String? {
         guard let meters = distanceToStartMeters else { return nil }
         if meters <= HonorTuning.onWayMeters { return "you're on the way" }
@@ -23,12 +31,15 @@ enum HonorOverviewModel {
         return meters < 1000 ? "\(Int(meters)) m from the start" : String(format: "%.1f km from the start", meters / 1000)
     }
 
-    static func weatherLine(theirs: WayWeather?, today: String?) -> String? {
+    static func weatherLine(theirs: WayWeather?, today: String?,
+                            imperial: Bool = UserPreferences.distanceMeasurementType.safeValue == .miles) -> String? {
         guard let theirs else { return nil }
         var line = "they walked this in \(spoken(theirs.condition))"
         // Int(_:) traps on an out-of-range Double AND on a NaN or infinity,
         // which no clamp catches; a Way from any source stays safe.
-        if let t = theirs.temperatureC, t.isFinite { line += " at \(Int(min(max(t.rounded(), -1000), 1000)))°" }
+        if let t = theirs.temperatureC, t.isFinite {
+            line += " at \(WeatherSnapshot.formatTemperature(min(max(t, -1000), 1000), imperial: imperial))"
+        }
         line += "."
         if let today { line += " Today is \(spoken(today))." }
         return line
@@ -233,15 +244,9 @@ struct HonorOverviewView: View {
                  ?? DateFormatter.localizedString(from: way.departedAt, dateStyle: .long, timeStyle: .short))
                 .font(Constants.Typography.caption)
                 .foregroundColor(.fog)
-            HStack {
-                Text(StatsHelper.string(for: way.totalDistanceMeters, unit: UnitLength.meters, type: .distance))
-                Text("·")
-                Text(durationText(way.theirActiveSeconds))
-                Text("·")
-                Text(HonorOverviewModel.countsLine(way: way))
-            }
-            .font(Constants.Typography.body)
-            .foregroundColor(.ink)
+            Text(HonorOverviewModel.factsLine(way: way, duration: durationText(way.theirActiveSeconds)))
+                .font(Constants.Typography.body)
+                .foregroundColor(.ink)
             importLine
             if let line = HonorOverviewModel.weatherLine(theirs: way.weather, today: todayCondition) {
                 Text(line)

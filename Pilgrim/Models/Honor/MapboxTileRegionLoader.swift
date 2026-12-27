@@ -64,6 +64,7 @@ final class MapboxTileRegionLoader: TileRegionLoading {
     private var refreshGeneration = 0
     /// Callers waiting for the store's next regions answer, whatever it says.
     private var pendingRegionsCompletions: [() -> Void] = []
+    private let removals = DispatchGroup()
 
     init() {
         tileStore = TileStore.shared(for: Self.storeURL)
@@ -165,12 +166,35 @@ final class MapboxTileRegionLoader: TileRegionLoading {
     }
 
     func removeRegion(id: String) {
-        tileStore.removeTileRegion(forId: id)
+        removals.enter()
+        tileStore.removeRegion(forId: id) { [removals] _ in removals.leave() }
         // A refresh already in flight is older than this removal; its
         // snapshot would put the region back.
         refreshGeneration += 1
         cached.removeAll { $0.id == id }
         onChange?(.regions)
+    }
+
+    /// The store moves a removed region's tiles to its ambient cache, which
+    /// has no limit, so clearing that is what frees them. It waits for the
+    /// removals, or it would clear the cache before they reach it.
+    func releaseRemoved() {
+        removals.notify(queue: .main) { [tileStore] in
+            tileStore.clearAmbientCache { result in
+                if case .failure(let error) = result { print("[MapboxTileRegionLoader] cache not cleared: \(error)") }
+            }
+        }
+    }
+
+    func removeStylePacks() {
+        for pack in StylePackRequest.allCases {
+            removals.enter()
+            offlineManager.removeStylePack(for: Self.styleURI(pack)) { [removals] _ in removals.leave() }
+        }
+        // As for a region: a refresh in flight would bring them back.
+        refreshGeneration += 1
+        cachedPacks = []
+        onChange?(.packs)
     }
 
     // MARK: - Store → cache

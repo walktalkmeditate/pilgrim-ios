@@ -269,6 +269,18 @@ struct Way: Codable, Equatable {
     /// A Way that came from a downloaded route. Honor speaks differently
     /// about one: no other walker, so no companion, no soft tap, no date.
     var isPilgrimageStage: Bool { stage != nil }
+
+    var kind: HonorWayKind {
+        if isPilgrimageStage { return .stage }
+        if case .ownWalk = source { return .own }
+        return .shared
+    }
+
+    /// Only a share's voices leave: a walker's own stay in their recordings.
+    func hasReturnedToTrail(at now: Date) -> Bool {
+        guard voiceCount + photoCount > 0, let expires else { return false }
+        return expires <= now
+    }
 }
 
 /// `id` is already the store's folder name, so `.sheet(item:)` can key the

@@ -23,6 +23,10 @@ final class HonorPersistenceTests: XCTestCase {
     func testArrivalLabelCarriesTheWayTitle() {
         XCTAssertEqual(HonorPersistence.arrivalWaypointLabel(wayTitle: "Rúa do Franco → Obradoiro"),
                        "Walked their way: Rúa do Franco → Obradoiro")
+        XCTAssertEqual(HonorPersistence.arrivalWaypointLabel(wayTitle: "Rúa do Franco → Obradoiro", kind: .own),
+                       "Walked this way again: Rúa do Franco → Obradoiro")
+        XCTAssertEqual(HonorPersistence.arrivalWaypointLabel(wayTitle: "Saint-Jean to Roncesvalles", kind: .stage),
+                       "Walked the stage: Saint-Jean to Roncesvalles")
     }
 
     func testPilgrimPackageEventStringsRoundTrip() {

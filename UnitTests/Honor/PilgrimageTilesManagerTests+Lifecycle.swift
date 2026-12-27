@@ -14,6 +14,40 @@ extension PilgrimageTilesManagerTests {
         XCTAssertEqual(loader.stylePacks, Set(StylePackRequest.allCases))
     }
 
+    /// Removing a region only marks its tiles as unwanted (#124).
+    func testDeletingTheMapsGivesTheirSpaceBack() {
+        loader.seedStylePacks()
+        for way in stages(3) { loader.seed(id: way.id, corridorHash: "h") }
+
+        manager.remove(routeId: "camino-frances")
+
+        XCTAssertEqual(loader.releases, [[]], "once, after every region is gone")
+        XCTAssertTrue(loader.stylePacks.isEmpty, "no map is left to draw with them")
+    }
+
+    func testRetiredStagesGiveTheirSpaceBackAndKeepTheStyles() {
+        loader.seedStylePacks()
+        for way in stages(5) { loader.seed(id: way.id, corridorHash: "h") }
+
+        manager.removeRegions(routeId: "camino-frances", atOrAbove: 3)
+
+        XCTAssertEqual(loader.releases, [Set(stages(3).map(\.id))])
+        XCTAssertEqual(loader.stylePacks, Set(StylePackRequest.allCases))
+    }
+
+    /// The same cache serves maps seen online, so a launch with nothing to
+    /// sweep must not empty it.
+    func testALaunchThatSweepsNothingReleasesNothing() {
+        loader.seed(id: stages(1)[0].id, corridorHash: "h")
+        manager.reconcile(installed: (routeId: "camino-frances", stageCount: 1))
+        loader.releaseRegions()
+        XCTAssertTrue(loader.releases.isEmpty)
+
+        manager.reconcile(installed: nil)
+        loader.releaseRegions()
+        XCTAssertEqual(loader.releases.count, 1)
+    }
+
     func testRemoveCancelsAnInFlightSave() async {
         loader.seedStylePacks()
         let task = Task { try await manager.save(routeId: "camino-frances", stages: stages(2)) }

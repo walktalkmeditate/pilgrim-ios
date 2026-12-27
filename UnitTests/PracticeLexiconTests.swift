@@ -112,6 +112,15 @@ extension PracticeLexiconTests {
         XCTAssertFalse(text.contains("pilgrimage route"), text)
     }
 
+    func testTheLexiconForTheWalkersOwnEarlierWalkInventsNoCompanion() {
+        let text = PromptAssembler.practiceLexicon(context: honorContext(
+            HonorStoryContext(wayTitle: "Old walk", arrived: true, isOwnWalk: true)))
+        XCTAssertTrue(text.contains("the walker's own earlier walk"), text)
+        XCTAssertTrue(text.contains("The Way: Old walk. The end of the Way was reached."), text)
+        XCTAssertFalse(text.contains("another walker"), text)
+        XCTAssertFalse(text.contains("Two traveling together"), text)
+    }
+
     /// No resolvable story falls back to the same base sentence
     /// `sharedWalkLexicon` builds on, so the two cannot drift apart.
     func testTheLexiconForAnUnresolvedHonorStoryMatchesTheSharedWalkBase() {

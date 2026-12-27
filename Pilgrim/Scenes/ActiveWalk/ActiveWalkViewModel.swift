@@ -122,7 +122,7 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
     @Published var reachedMomentIDs: Set<String> = []
     /// "they sat here for 12 minutes. Sit?": a static caption for
     /// MeditationView, never a countdown.
-    @Published var suggestedMeditationMinutes: Int?
+    @Published var suggestedSitting: SuggestedSitting?
     var pendingReplyOrigin: WayMoment?
     /// Cards the walker has touched; an untouched voice card retires itself
     /// after its voice ends, a touched one waits to be dismissed.
@@ -507,7 +507,7 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
     }
 
     private func finalizeMeditation(endDate: Date = Date()) {
-        suggestedMeditationMinutes = nil
+        suggestedSitting = nil
         guard let start = meditationStartDate else { return }
         let interval = TempActivityInterval(
             uuid: nil,

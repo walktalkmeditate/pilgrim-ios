@@ -133,16 +133,16 @@ final class ActiveWalkHonorTests: XCTestCase {
         begin()
         drive(fix(lon: 0, seconds: 0))
         drive(fix(lon: 300 / 111_320, seconds: 200))
-        vm.startMeditation(minutes: 7)
+        vm.startMeditation(SuggestedSitting(minutes: 7))
         settleCombineSchedulers()
         XCTAssertEqual(player.pauses, 1)
         XCTAssertTrue(vm.isVoicePaused)
-        XCTAssertEqual(vm.suggestedMeditationMinutes, 7)
+        XCTAssertEqual(vm.suggestedSitting?.minutes, 7)
         vm.endMeditationSilently()
         settleCombineSchedulers()
         XCTAssertEqual(player.resumes, 1)
         XCTAssertFalse(vm.isVoicePaused)
-        XCTAssertNil(vm.suggestedMeditationMinutes)
+        XCTAssertNil(vm.suggestedSitting)
     }
 
     func testTogglePlaybackAndSkip() {
@@ -192,7 +192,7 @@ final class ActiveWalkHonorTests: XCTestCase {
         for i in 0..<3 { drive(fix(lon: 10 * 0.000898, seconds: 700 + Double(i))) }
         XCTAssertTrue(try recordedEvents().contains { $0.eventType == .honorArrival })
         XCTAssertEqual(vm.waypoints.filter(HonorPersistence.isArrivalWaypoint).count, 1)
-        XCTAssertEqual(vm.waypoints.first?.label, HonorPersistence.arrivalWaypointLabel(wayTitle: "Test way"))
+        XCTAssertEqual(vm.waypoints.first?.label, "Walked this way again: Test way")
         XCTAssertEqual(vm.honorArrival?.theirSeconds ?? 0, 600, accuracy: 1)
         XCTAssertEqual(vm.honorArrival?.yourSeconds ?? -1, 500, accuracy: 1)
     }
@@ -455,7 +455,7 @@ final class ActiveWalkHonorTests: XCTestCase {
     func testSoftTapSetsTheCaption() {
         XCTAssertNil(vm.softTapCaption)
         vm.handleHonorEvent(.softTap(offWayMeters: 250))
-        XCTAssertEqual(vm.softTapCaption, "off the way · 250 m")
+        XCTAssertEqual(vm.softTapCaption, "off the way · \(WayDistance.string(meters: 250))")
     }
 
     func testDismissingTheArrivalCardKeepsTheDelta() {
@@ -632,6 +632,8 @@ extension ActiveWalkHonorTests {
 
         vm.toggleFocus(on: voice)
         XCTAssertEqual(vm.honorFocus?.longitude ?? -1, 300 / 111_320, accuracy: 1e-9)
+        XCTAssertTrue(vm.isFocused(on: voice))
+        XCTAssertFalse(vm.isFocused(on: sit), "its tap would go there, not back")
         vm.toggleFocus(on: sit)
         XCTAssertEqual(vm.honorFocus?.longitude ?? -1, 500 / 111_320, accuracy: 1e-9, "another header jumps straight there")
         vm.toggleFocus(on: sit)

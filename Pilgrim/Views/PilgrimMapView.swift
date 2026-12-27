@@ -260,17 +260,10 @@ struct PilgrimMapView: UIViewRepresentable {
                 // each one yanks a pan the walker just made back to the fit.
                 // A first application always eases — `lastAppliedBounds`
                 // starts nil.
+                let inset = Self.fittedInset(bottomInset, mapHeight: mapView.bounds.height)
                 let changed = context.coordinator.lastAppliedBounds != bounds
-                    || context.coordinator.lastAppliedBoundsInset != bottomInset
-                // Padding taller than the map itself makes `camera(for:)`
-                // throw, and a view mid-layout is briefly exactly that. The
-                // inset is a card lying over the map, so on a short screen it
-                // can ask for more room than there is: leave the route a
-                // minimum to be drawn in rather than let the fit fail.
-                let roomForRoute: CGFloat = 160
-                let headroom = max(0, mapView.bounds.height - roomForRoute - 80)
-                let padding = UIEdgeInsets(top: 40, left: 30,
-                                           bottom: 40 + min(bottomInset, headroom), right: 30)
+                    || abs(context.coordinator.lastAppliedBoundsInset - inset) > 0.5
+                let padding = UIEdgeInsets(top: 40, left: 30, bottom: 40 + inset, right: 30)
                 let fits = mapView.bounds.height > padding.top + padding.bottom
                     && mapView.bounds.width > padding.left + padding.right
                 if changed && fits {
@@ -288,7 +281,7 @@ struct PilgrimMapView: UIViewRepresentable {
                         // "already applied" for good and strand the map on
                         // the default zero-zoom camera — the globe.
                         context.coordinator.lastAppliedBounds = bounds
-                        context.coordinator.lastAppliedBoundsInset = bottomInset
+                        context.coordinator.lastAppliedBoundsInset = inset
                     } catch {
                         print("[PilgrimMapView] camera(for:bounds:) failed: \(error)")
                     }
@@ -304,6 +297,14 @@ struct PilgrimMapView: UIViewRepresentable {
                 mapView.camera.ease(to: camera, duration: cameraDuration)
             }
         }
+    }
+
+    /// The inset as the bounds fit applies it. A card can ask for more room
+    /// than a short screen has: the route keeps at least 160 pt to be drawn
+    /// in, or `camera(for:)` would throw on padding taller than the map.
+    static func fittedInset(_ bottomInset: CGFloat, mapHeight: CGFloat) -> CGFloat {
+        let roomForRoute: CGFloat = 160
+        return min(bottomInset, max(0, mapHeight - roomForRoute - 80))
     }
 
     // MARK: - Puck

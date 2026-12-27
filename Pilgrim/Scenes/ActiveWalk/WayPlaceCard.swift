@@ -34,7 +34,7 @@ struct WayPlaceCard: View {
     let onPlayReply: (URL) -> Void
     let onReply: () -> Void
     let onStopReply: () -> Void
-    let onSit: (Int) -> Void
+    let onSit: (SuggestedSitting) -> Void
     let onDismiss: () -> Void
     /// Any deliberate touch: keeps an otherwise self-retiring card around.
     let onTouch: () -> Void
@@ -44,6 +44,10 @@ struct WayPlaceCard: View {
 
     private static let swipeToDismissPoints: CGFloat = 80
 
+    private var subline: String? {
+        WayMomentHeader.relation(distanceMeters: distanceMeters, place: moment.place)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Constants.UI.Padding.small) {
             HStack(alignment: .top) {
@@ -52,14 +56,15 @@ struct WayPlaceCard: View {
                 Button { onTouch(); onFly() } label: {
                     WayMomentHeader(
                         moment: moment,
-                        subline: WayMomentHeader.relation(distanceMeters: distanceMeters, place: moment.place),
+                        subline: subline,
                         compact: true,
                         tick: tick
                     )
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isFocused ? "Back to where you are" : "Show this place on the map")
+                .accessibilityLabel(WayMomentHeader.spokenLabel(for: moment, subline: subline))
+                .accessibilityHint(isFocused ? "Brings the map back to where you are" : "Shows this place on the map")
                 Spacer(minLength: Constants.UI.Padding.small)
                 if pendingCount > 0 { queuePips }
                 Button(action: onDismiss) {
@@ -111,8 +116,8 @@ struct WayPlaceCard: View {
         case .rest:
             Text("A pause in their walk. The companion waits here with you.")
                 .font(Constants.Typography.caption).foregroundColor(.fog)
-        case .meditation(let minutes, _):
-            sitRow(minutes: minutes)
+        case .meditation(let minutes, let isEstimate):
+            sitRow(SuggestedSitting(minutes: minutes, isEstimate: isEstimate))
         case .waypoint:
             VStack(alignment: .leading, spacing: Constants.UI.Padding.small) {
                 // The dataset may send 600 characters; the card does not
@@ -121,21 +126,21 @@ struct WayPlaceCard: View {
                     .font(Constants.Typography.caption).foregroundColor(.fog)
                     .lineLimit(4)
                 if let minutes = moment.sitMinutes, minutes > 0 {
-                    sitRow(minutes: minutes)
+                    sitRow(SuggestedSitting(minutes: minutes, isStage: isStage))
                 }
             }
         }
     }
 
     /// The same offer a sitting card makes, wired to the same `onSit`.
-    private func sitRow(minutes: Int) -> some View {
+    private func sitRow(_ sitting: SuggestedSitting) -> some View {
         HStack(spacing: Constants.UI.Padding.normal) {
-            Button { onTouch(); onSit(minutes) } label: {
+            Button { onTouch(); onSit(sitting) } label: {
                 Text("Sit?").font(Constants.Typography.button).foregroundColor(.parchment)
                     .padding(.horizontal, Constants.UI.Padding.big).padding(.vertical, Constants.UI.Padding.small)
                     .background(Color.stone).cornerRadius(Constants.UI.CornerRadius.normal)
             }
-            .accessibilityLabel("Sit here for \(minutes) minutes")
+            .accessibilityLabel("Sit here for \(WayMinutes.text(sitting.minutes))")
             Text("your soundscape holds while you sit")
                 .font(Constants.Typography.caption).foregroundColor(.fog)
         }
@@ -336,14 +341,19 @@ struct HonorListeningChip: View {
             Text(isPaused ? "paused" : "listening").font(Constants.Typography.caption).foregroundColor(.fog)
             Text("\(Int(elapsed) / 60):\(String(format: "%02d", Int(elapsed) % 60))")
                 .font(Constants.Typography.caption).foregroundColor(.ink).monospacedDigit()
-            Button(action: onPauseResume) { Image(systemName: isPaused ? "play.fill" : "pause.fill") }
+            Button(action: onPauseResume) { glyph(isPaused ? "play.fill" : "pause.fill") }
                 .accessibilityLabel(isPaused ? "Resume their voice" : "Pause their voice")
-            Button(action: onSkip) { Image(systemName: "forward.end.fill") }
+            Button(action: onSkip) { glyph("forward.end.fill") }
                 .accessibilityLabel("Skip this voice")
         }
         .foregroundColor(.stone)
-        .padding(.horizontal, Constants.UI.Padding.normal).padding(.vertical, 6)
+        .padding(.horizontal, Constants.UI.Padding.normal)
         .background(Capsule().fill(Color.parchmentSecondary))
+    }
+
+    /// Big enough to find while walking.
+    private func glyph(_ name: String) -> some View {
+        Image(systemName: name).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
     }
 }
 
@@ -412,7 +422,8 @@ struct HonorArrivalCardView: View {
     }
 
     static func title(for card: HonorArrivalCard) -> String {
-        card.isStage ? "you walked the stage" : "you walked their way"
+        if card.isStage { return "you walked the stage" }
+        return card.isOwnWalk ? "you walked this way again" : "you walked their way"
     }
 
     /// A stage counts places and kilometres; a shared walk counts voices and
@@ -428,7 +439,7 @@ struct HonorArrivalCardView: View {
         if card.isStage {
             parts.append(StatsHelper.string(for: card.distanceWalkedMeters, unit: UnitLength.meters, type: .distance))
         }
-        if parts.isEmpty { return card.isStage ? "the whole stage" : "the whole way, in their steps" }
+        if parts.isEmpty { return card.isOwnWalk ? "the whole way, in your own steps" : "the whole way, in their steps" }
         return parts.joined(separator: " · ")
     }
 }

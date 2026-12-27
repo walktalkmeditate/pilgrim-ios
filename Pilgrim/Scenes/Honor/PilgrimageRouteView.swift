@@ -8,11 +8,15 @@ enum WayStageFacts {
     static func line(distanceKm: Double, gainMeters: Double, hours: WayStageHours, difficulty: String) -> String {
         var parts = [
             StatsHelper.string(for: distanceKm * 1000, unit: UnitLength.meters, type: .distance),
-            "\(StatsHelper.string(for: gainMeters, unit: UnitLength.meters, type: .altitude)) up",
-            hoursText(hours)
+            climbAndHours(gainMeters: gainMeters, hours: hours)
         ]
         if !difficulty.isEmpty { parts.append(difficulty) }
         return parts.joined(separator: " · ")
+    }
+
+    static func climbAndHours(gainMeters: Double, hours: WayStageHours) -> String {
+        let climb = StatsHelper.string(for: gainMeters, unit: UnitLength.meters, type: .altitude, rounding: .wholeNumbers)
+        return "\(climb) up · \(hoursText(hours))"
     }
 
     /// `Int(_:)` traps on a non-finite Double; the importer already bounds
@@ -20,7 +24,9 @@ enum WayStageFacts {
     private static func hoursText(_ hours: WayStageHours) -> String {
         let low = boundedHours(hours.min)
         let high = boundedHours(hours.max)
-        return low == high ? "\(low) hours" : "\(low) to \(high) hours"
+        if high == 0 { return "under an hour" }
+        if low == high { return high == 1 ? "1 hour" : "\(high) hours" }
+        return "\(low) to \(high) \(high == 1 ? "hour" : "hours")"
     }
 
     /// An infinite figure is an absurdly large one and clamps to the ceiling
