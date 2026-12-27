@@ -112,19 +112,21 @@ final class HonorEngine: ObservableObject {
         isPaused: AnyPublisher<Bool, Never>,
         isMeditating: AnyPublisher<Bool, Never>,
         isRecordingVoice: AnyPublisher<Bool, Never>,
-        externalAudio: AnyPublisher<Bool, Never>
+        externalAudio: AnyPublisher<Bool, Never>,
+        onCall: AnyPublisher<Bool, Never> = Just(false).eraseToAnyPublisher()
     ) {
         cancellables.removeAll()
         locations.receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.processLocation($0) }.store(in: &cancellables)
         activeDuration.receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.updateActiveDuration($0) }.store(in: &cancellables)
-        // combineLatest waits for all four inputs; callers bind @Published
+        // combineLatest waits for every input; callers bind @Published
         // projections, which emit on subscribe, so the gates are live at once.
-        isPaused.combineLatest(isMeditating, isRecordingVoice, externalAudio)
+        isPaused.combineLatest(isMeditating, isRecordingVoice, externalAudio.combineLatest(onCall))
             .receive(on: DispatchQueue.main)
             .sink { [weak self] paused, meditating, recording, audio in
-                self?.setGates(paused: paused, meditating: meditating, recording: recording, externalAudio: audio)
+                self?.setGates(paused: paused, meditating: meditating, recording: recording,
+                               externalAudio: audio.0, onCall: audio.1)
             }
             .store(in: &cancellables)
     }
@@ -149,11 +151,17 @@ final class HonorEngine: ObservableObject {
     /// stale emission.
     private var sinceAnchorSeconds: TimeInterval { max(0, activeDuration - anchorActiveDuration) }
 
-    func setGates(paused: Bool, meditating: Bool, recording: Bool, externalAudio: Bool) {
+    func setGates(paused: Bool, meditating: Bool, recording: Bool, externalAudio: Bool, onCall: Bool = false) {
         gates = HonorMomentTracker.Gates(paused: paused, meditating: meditating,
-                                         recording: recording, externalAudio: externalAudio)
+                                         recording: recording, externalAudio: externalAudio, onCall: onCall)
         emit(moments.gatesDidChange(gates))
     }
+
+    /// The walker put a voice on the player themselves: a replay, or their
+    /// own reply. It answers to the same gates as the Way's own voices.
+    func walkerDidPlay() { moments.walkerDidPlay() }
+    func walkerDidPause() { moments.walkerDidPause() }
+    func walkerDidResume() { moments.walkerDidResume() }
 
     func voiceDidFinish() {
         emit(moments.voiceDidFinish(gates: gates))
@@ -177,8 +185,28 @@ final class HonorEngine: ObservableObject {
 
     // MARK: - Position
 
+    /// How far one fix may look ahead, as a share of the Way.
+    private var lookAheadFrac: Double {
+        geometry.totalMeters > 0 ? min(HonorTuning.windowMaxFrac, HonorTuning.windowMeters / geometry.totalMeters) : 1
+    }
+
+    /// A loop, or an out-and-back.
+    private lazy var endsWhereItBegins: Bool = {
+        guard let end = geometry.points.last else { return false }
+        let first = geometry.lowestFrac(within: HonorTuning.onWayMeters,
+                                        of: CLLocationCoordinate2D(latitude: end.lat, longitude: end.lon))
+        return first.map { $0.frac < HonorTuning.windowMaxFrac } ?? false
+    }()
+
+    /// Where a walker standing here takes the Way up. Beside the last stretch
+    /// of a loop they are coming to its start, not finishing it.
+    private func entry(at coordinate: CLLocationCoordinate2D) -> (frac: Double, meters: Double)? {
+        guard let hit = geometry.lowestFrac(within: HonorTuning.onWayMeters, of: coordinate) else { return nil }
+        return endsWhereItBegins && hit.frac > 1 - lookAheadFrac ? nil : hit
+    }
+
     private func anchor(at coordinate: CLLocationCoordinate2D) {
-        let hit = geometry.lowestFrac(within: HonorTuning.onWayMeters, of: coordinate)?.frac
+        let hit = entry(at: coordinate)?.frac
         anchoredByFallback = hit == nil
         let frac = hit ?? 0
         startFrac = frac
@@ -201,9 +229,15 @@ final class HonorEngine: ObservableObject {
     }
 
     private func track(_ coordinate: CLLocationCoordinate2D) {
-        let windowSpan = geometry.totalMeters > 0 ? HonorTuning.windowMeters / geometry.totalMeters : 1
+        // The first 300 m are joined at once, however short the Way. Farther
+        // along, a crossing looks the same, so the re-acquire's wait decides.
+        if anchoredByFallback, let join = entry(at: coordinate),
+           join.frac * geometry.totalMeters <= HonorTuning.windowMeters {
+            progressFrac = join.frac
+            reanchor(at: join.frac)
+        }
         let lower = max(0, progressFrac - HonorTuning.backwardTolerance)
-        let upper = min(1, progressFrac + windowSpan)
+        let upper = min(1, progressFrac + lookAheadFrac)
         let local = geometry.nearest(to: coordinate, within: lower...upper)
         // `nearest` returns .infinity when the window holds no segment (a
         // degenerate Way); clamped so the value stays printable and never
@@ -236,7 +270,9 @@ final class HonorEngine: ObservableObject {
             // outbound leg's pavement, and the global lowest frac would drag
             // progress back to the outbound leg with arrival then impossible.
             let ahead = geometry.lowestFrac(within: HonorTuning.onWayMeters, of: coordinate, from: lower)
-            if let found = ahead ?? geometry.lowestFrac(within: HonorTuning.onWayMeters, of: coordinate) {
+            let found = anchoredByFallback ? entry(at: coordinate)
+                : ahead ?? geometry.lowestFrac(within: HonorTuning.onWayMeters, of: coordinate)
+            if let found {
                 // Credit the jump, but no faster than the Way was walked:
                 // an honest walker off-signal through a corner earns the
                 // stretch; a car cannot outrun the Way's own pace. When

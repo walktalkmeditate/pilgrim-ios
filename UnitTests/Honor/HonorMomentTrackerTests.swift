@@ -58,6 +58,95 @@ final class HonorMomentTrackerTests: XCTestCase {
         XCTAssertEqual(t.gatesDidChange(.init()), [.voiceResume])
     }
 
+    func testAGateNeverUndoesTheWalkersPause() {
+        var t = tracker()
+        _ = t.update(location: coord(300), progressFrac: 0.3, gates: .init(), isStationary: false)
+        t.walkerDidPause()
+        XCTAssertEqual(t.gatesDidChange(.init(meditating: true)), [])
+        XCTAssertEqual(t.gatesDidChange(.init()), [])
+        t.walkerDidResume()
+        XCTAssertEqual(t.gatesDidChange(.init(meditating: true)), [.voicePause])
+        XCTAssertEqual(t.gatesDidChange(.init()), [.voiceResume])
+    }
+
+    /// Played over a closed gate by the walker's own tap, the voice is
+    /// playing: walking on must not cut it off mid-sentence.
+    func testAVoiceTheWalkerPlaysOverAGateIsNotDropped() {
+        var t = tracker()
+        _ = t.update(location: coord(300), progressFrac: 0.3, gates: .init(), isStationary: false)
+        let recording = HonorMomentTracker.Gates(recording: true)
+        _ = t.gatesDidChange(recording)
+        t.walkerDidResume()
+        XCTAssertEqual(t.update(location: coord(620), progressFrac: 0.62, gates: recording, isStationary: false), [])
+        XCTAssertEqual(t.gatesDidChange(.init()), [], "nothing left to resume")
+    }
+
+    /// Tapped during a recording, a voice cuts the whisper that was playing.
+    /// That whisper's gate opening is no reason to pause the voice again.
+    func testAnotherGateOpeningLeavesAVoicePlayedOverAGateAlone() {
+        var t = tracker()
+        _ = t.gatesDidChange(.init(recording: true, externalAudio: true))
+        t.walkerDidPlay()
+        XCTAssertEqual(t.gatesDidChange(.init(recording: true)), [])
+        XCTAssertEqual(t.gatesDidChange(.init(meditating: true, recording: true)), [.voicePause], "a new gate still does")
+    }
+
+    /// Listening to a long voice carries the walker hundreds of metres. A ring
+    /// declined there must not cost them the rest of it.
+    func testARingFarAlongALongVoiceDoesNotEndIt() {
+        var t = tracker()
+        _ = t.update(location: coord(300), progressFrac: 0.3, gates: .init(), isStationary: false)
+        _ = t.update(location: coord(700), progressFrac: 0.7, gates: .init(), isStationary: false)
+        let call = HonorMomentTracker.Gates(onCall: true)
+        XCTAssertEqual(t.gatesDidChange(call), [.voicePause])
+        XCTAssertEqual(t.update(location: coord(705), progressFrac: 0.7, gates: call, isStationary: false), [])
+        XCTAssertEqual(t.gatesDidChange(.init()), [.voiceResume])
+    }
+
+    func testVoicesLeftFarBehindDuringACallStayBehind() {
+        var t = tracker()
+        _ = t.update(location: coord(300), progressFrac: 0.3, gates: .init(), isStationary: false)
+        let call = HonorMomentTracker.Gates(onCall: true)
+        _ = t.gatesDidChange(call)
+        _ = t.update(location: coord(500), progressFrac: 0.5, gates: call, isStationary: false)
+        XCTAssertEqual(t.update(location: coord(820), progressFrac: 0.82, gates: call, isStationary: false),
+                       [.voiceDropped(voice2), .voiceDropped(voice1)])
+        XCTAssertEqual(t.gatesDidChange(.init()), [])
+    }
+
+    func testAReplayAnswersToTheGates() {
+        var t = tracker()
+        t.walkerDidPlay()
+        XCTAssertEqual(t.gatesDidChange(.init(recording: true)), [.voicePause])
+        XCTAssertEqual(t.gatesDidChange(.init()), [.voiceResume])
+        XCTAssertEqual(t.voiceDidFinish(gates: .init()), [])
+        XCTAssertEqual(t.gatesDidChange(.init(recording: true)), [], "the replay is over")
+    }
+
+    func testAVoiceReachedBehindAGateReplacesAReplay() {
+        var t = tracker()
+        t.walkerDidPlay()
+        let recording = HonorMomentTracker.Gates(recording: true)
+        _ = t.gatesDidChange(recording)
+        _ = t.update(location: coord(300), progressFrac: 0.3, gates: recording, isStationary: false)
+        XCTAssertEqual(t.gatesDidChange(.init()), [.voiceStart(voice1)])
+        XCTAssertEqual(t.gatesDidChange(recording), [.voicePause])
+        XCTAssertEqual(t.gatesDidChange(.init()), [.voiceResume])
+    }
+
+    /// The engine still counts voice 1 while the walker replays another.
+    /// Leaving voice 1 behind must not strand the replay in its pause.
+    func testAReplayStillComesBackWhenTheVoiceBehindItIsDropped() {
+        var t = tracker()
+        _ = t.update(location: coord(300), progressFrac: 0.3, gates: .init(), isStationary: false)
+        t.walkerDidPlay()
+        let recording = HonorMomentTracker.Gates(recording: true)
+        _ = t.gatesDidChange(recording)
+        XCTAssertEqual(t.update(location: coord(620), progressFrac: 0.62, gates: recording, isStationary: false),
+                       [.voiceDropped(voice1)])
+        XCTAssertEqual(t.gatesDidChange(.init()), [.voiceResume])
+    }
+
     func testGatedVoiceWaitsThenStartsWhenTheGateClears() {
         var t = tracker()
         let actions = t.update(location: coord(300), progressFrac: 0.3, gates: .init(recording: true), isStationary: false)

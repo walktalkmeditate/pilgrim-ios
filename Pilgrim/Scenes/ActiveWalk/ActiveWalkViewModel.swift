@@ -400,7 +400,7 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
         // in-flight recording synchronously. Stopping the recorder here would
         // hand that commit to AVAudioRecorder's asynchronous delegate, which
         // lands after the walk is snapshotted — losing the audio entirely.
-        teardownHonor()
+        silenceVoices()
         cancellables.removeAll()
         proximityService.stopListening()
         // Checkpoint deletion happens in MainCoordinator's saveWalk success
@@ -409,7 +409,6 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
         sessionGuard?.stop()
         finalizeMeditation()
         soundManagement.onWalkEnd()
-        voiceGuideManagement.stopGuiding()
         WalkActivityManager.shared.end()
         builder.setStatus(.ready)
     }
@@ -417,13 +416,21 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
     func cancel() {
         discardPendingReply()
         teardownSeek()
-        teardownHonor()
+        silenceVoices()
         cancellables.removeAll()
         proximityService.stopListening()
         sessionGuard?.stopAndCleanup()
         soundManagement.onWalkEnd()
-        voiceGuideManagement.stopGuiding()
         WalkActivityManager.shared.end()
+    }
+
+    /// Every voice of the walk, before `onWalkEnd()` fades the soundscape:
+    /// each hands the soundscape its level back, which over a fade is a swell.
+    /// The whisper goes first, or the end of the voice it waits for plays it.
+    private func silenceVoices() {
+        WhisperPlayer.shared.stopPlaying()
+        teardownHonor()
+        voiceGuideManagement.stopGuiding()
     }
 
     func toggleVoiceRecording() {

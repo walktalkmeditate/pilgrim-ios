@@ -10,6 +10,7 @@ final class MeditationGuideManagement: ObservableObject {
     private let player = VoiceGuidePlayer.shared
     private var generation = 0
     private var currentPackId: String?
+    private var muteCancellable: AnyCancellable?
 
     func startGuiding(pack: VoiceGuidePack) {
         stopGuiding()
@@ -53,7 +54,17 @@ final class MeditationGuideManagement: ObservableObject {
         scheduler?.resume()
     }
 
+    /// The guide pauses with the soundscape and comes back with it, however
+    /// the mute is lifted: a tap, another soundscape, or none.
+    func follow(muted: AnyPublisher<Bool, Never>) {
+        muteCancellable = muted
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] in $0 ? self?.pauseGuide() : self?.resumeGuide() }
+    }
+
     func stopGuiding() {
+        muteCancellable = nil
         scheduler?.stop()
         player.stop()
         scheduler = nil
@@ -74,4 +85,9 @@ final class MeditationGuideManagement: ObservableObject {
             self.scheduler?.markPlayed(prompt.id)
         }
     }
+
+    #if DEBUG
+    func _test_tick() { scheduler?.testTick() }
+    var _test_playedPromptIds: Set<String> { scheduler?.playedPromptIds ?? [] }
+    #endif
 }

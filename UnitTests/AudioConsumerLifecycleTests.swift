@@ -181,3 +181,62 @@ final class VoiceGuideManagementResumeTests: XCTestCase {
                        "a skipped prompt must not silence the guide forever")
     }
 }
+
+// MARK: - MeditationGuideManagement and the soundscape's mute (#136)
+
+final class MeditationGuideMuteTests: XCTestCase {
+
+    private var management: MeditationGuideManagement!
+    private let muted = CurrentValueSubject<Bool, Never>(false)
+
+    override func setUp() {
+        super.setUp()
+        management = MeditationGuideManagement()
+        management.startGuiding(pack: pack())
+        management.follow(muted: muted.eraseToAnyPublisher())
+    }
+
+    override func tearDown() {
+        management.stopGuiding()
+        management = nil
+        super.tearDown()
+    }
+
+    /// No prompt file exists, so every tick that isn't paused marks one played.
+    private func pack() -> VoiceGuidePack {
+        let density = PromptDensity(densityMinSec: 0, densityMaxSec: 0, minSpacingSec: 0, initialDelaySec: 0, walkEndBufferSec: 0)
+        let prompts = (1...3).map {
+            VoiceGuidePrompt(id: "sit_\($0)", seq: $0, durationSec: 5, fileSizeBytes: 1, r2Key: "voiceguide/mute-test/sit_\($0).aac")
+        }
+        return VoiceGuidePack(id: "mute-test-\(UUID().uuidString)", version: "1", name: "Test", tagline: "", description: "",
+                              theme: "test", iconName: "star", type: "voiceGuide", walkTypes: ["wander"], scheduling: density,
+                              totalDurationSec: 15, totalSizeBytes: 3, prompts: prompts,
+                              meditationScheduling: density, meditationPrompts: prompts)
+    }
+
+    private var speaks: Bool {
+        let before = management._test_playedPromptIds.count
+        management._test_tick()
+        return management._test_playedPromptIds.count > before
+    }
+
+    func testMutingTheSoundscapePausesTheGuide() {
+        muted.send(true)
+        XCTAssertFalse(speaks)
+    }
+
+    /// Picking another soundscape lifts the mute without a tap on the label.
+    func testTheGuideComesBackHoweverTheMuteIsLifted() {
+        muted.send(true)
+        muted.send(false)
+        XCTAssertTrue(speaks)
+    }
+
+    /// A guide chosen under a mute was asked for after it.
+    func testAGuideChosenWhileMutedSpeaks() {
+        muted.send(true)
+        management.startGuiding(pack: pack())
+        management.follow(muted: muted.eraseToAnyPublisher())
+        XCTAssertTrue(speaks)
+    }
+}

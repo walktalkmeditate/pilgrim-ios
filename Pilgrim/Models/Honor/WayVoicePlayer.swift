@@ -34,11 +34,15 @@ final class WayVoicePlayer: NSObject, ObservableObject, WayVoicePlaying, AVAudio
     private var player: AVAudioPlayer?
     private var pending: (url: URL, volume: Float)?
     private var preDuckVolume: Float?
-    /// True only while a guide-induced pause hasn't since been superseded
-    /// by the walker's own `pause()`, which always clears it — so a walker
-    /// pause landing after a guide pause is never undone when the guide
-    /// finishes.
-    private var pausedByGuide = false
+    /// The caller's word on the newest voice, playing or still pending. Only
+    /// `resume()` or another voice takes it back: a prompt or a call ending
+    /// never does.
+    private var isPaused = false
+    /// The voice was silenced by a prompt or a call, not by the caller, and
+    /// sounds again once neither is in the way.
+    private var isHeld = false
+    private var isInterrupted = false
+    private var isBlocked: Bool { voiceGuide.isPlaying || isInterrupted }
     private var elapsedTimer: Timer?
     private var cancellables: [AnyCancellable] = []
     private let coordinator = AudioSessionCoordinator.shared
@@ -49,41 +53,33 @@ final class WayVoicePlayer: NSObject, ObservableObject, WayVoicePlaying, AVAudio
         super.init()
         voiceGuide.playbackDidFinish
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.guideDidFinish() }
+            .sink { [weak self] in self?.release() }
             .store(in: &cancellables)
+        coordinator.addInterruptionObserver(id: "honor-voice") { [weak self] in self?.handleInterruption($0) }
     }
 
     deinit { elapsedTimer?.invalidate() }
 
     func play(url: URL, volume: Float) {
-        if voiceGuide.isPlaying {
+        if isBlocked {
             pending = (url, volume)
+            isPaused = false
             return
         }
         start(url: url, volume: volume)
     }
 
     func pause() {
-        // Any pause — the walker's own or a guide-induced one already in
-        // effect — is the walker's word from here on: a guide finishing
-        // afterward must not resume what this call paused.
-        pausedByGuide = false
-        player?.pause()
-        elapsedTimer?.invalidate()
+        isPaused = true
+        isHeld = false
+        silence()
     }
 
+    /// Resumed behind a prompt or a call, the voice waits for its end.
     func resume() {
-        guard let player else { return }
-        // A guide prompt may have taken the duck over while this voice was
-        // held; take it back rather than speaking over a soundscape at full
-        // volume. While a guide is still speaking, though, it owns the
-        // duck — re-ducking here would fight its own restore on the way out.
-        if preDuckVolume == nil && !voiceGuide.isPlaying {
-            preDuckVolume = soundscape.currentTargetVolume
-            soundscape.setVolume(Float(UserPreferences.voiceGuideDuckLevel.value), animated: true)
-        }
-        player.play()
-        startElapsedTimer()
+        isPaused = false
+        isHeld = player != nil
+        release()
     }
 
     /// Hands a starting guide prompt the soundscape level this player ducked
@@ -94,12 +90,10 @@ final class WayVoicePlayer: NSObject, ObservableObject, WayVoicePlaying, AVAudio
     /// `isPlayingWayVoice` deliberately stays true either way: a whisper
     /// waiting on this voice must keep waiting.
     func pauseForGuide() -> Float? {
-        guard player != nil, !pausedByGuide else { return nil }
+        guard player != nil else { return nil }
         if player?.isPlaying == true {
-            // `pause()` first: it clears `pausedByGuide` unconditionally, so
-            // setting the flag has to happen after, not before, that call.
-            pause()
-            pausedByGuide = true
+            silence()
+            isHeld = true
         }
         let inherited = preDuckVolume
         preDuckVolume = nil
@@ -137,6 +131,22 @@ final class WayVoicePlayer: NSObject, ObservableObject, WayVoicePlaying, AVAudio
         DispatchQueue.main.async { [weak self] in
             guard let self, player === self.player else { return }
             self.finish(notify: true)
+        }
+    }
+
+    /// AVAudioPlayer stays silent after a call unless it is played again.
+    /// `shouldResume` is not asked: a voice mixes with whatever plays now, and
+    /// one left silent would keep every later voice waiting.
+    func handleInterruption(_ event: AudioSessionCoordinator.InterruptionEvent) {
+        switch event {
+        case .began:
+            isInterrupted = true
+            guard player != nil, !isPaused else { return }
+            silence()
+            isHeld = true
+        case .ended, .presumedOver:
+            isInterrupted = false
+            release()
         }
     }
 
@@ -178,32 +188,37 @@ final class WayVoicePlayer: NSObject, ObservableObject, WayVoicePlaying, AVAudio
         }
     }
 
-    /// A guide prompt ended. A prompt that replaced another one emits too, so
-    /// re-check before acting: while a guide is still speaking, both the held
-    /// voice and the pending one keep waiting.
-    private func guideDidFinish() {
-        guard !voiceGuide.isPlaying else { return }
-        // A newer voice queued while the guide spoke supersedes a held one,
-        // exactly as it would have superseded a playing one.
-        if pending != nil {
-            pausedByGuide = false
-            startPendingIfNeeded()
-            return
+    /// A prompt or a call ended, or the caller resumed. A prompt that replaced
+    /// another one emits too, so this re-checks before acting. A newer voice
+    /// waiting supersedes the held one, as it would a playing one.
+    private func release() {
+        guard !isBlocked, !isPaused else { return }
+        if let pending {
+            start(url: pending.url, volume: pending.volume)
+        } else if isHeld {
+            isHeld = false
+            sound()
         }
-        if pausedByGuide {
-            pausedByGuide = false
-            // `resume()` takes the duck back: the guide restored the
-            // soundscape to the walker's level on its way out.
-            resume()
-            return
-        }
-        startPendingIfNeeded()
     }
 
-    private func startPendingIfNeeded() {
-        guard let pending else { return }
-        self.pending = nil
-        start(url: pending.url, volume: pending.volume)
+    private func sound() {
+        guard let player else { return }
+        // A prompt that took the duck over has since given the soundscape its
+        // level back.
+        if preDuckVolume == nil {
+            preDuckVolume = soundscape.currentTargetVolume
+            soundscape.setVolume(Float(UserPreferences.voiceGuideDuckLevel.value), animated: true)
+        }
+        guard player.play() else {
+            finish(notify: true)
+            return
+        }
+        startElapsedTimer()
+    }
+
+    private func silence() {
+        player?.pause()
+        elapsedTimer?.invalidate()
     }
 
     private func startElapsedTimer() {
@@ -225,7 +240,8 @@ final class WayVoicePlayer: NSObject, ObservableObject, WayVoicePlaying, AVAudio
         player = nil
         elapsedSeconds = 0
         isPlayingWayVoice = false
-        pausedByGuide = false
+        isPaused = false
+        isHeld = false
         if releaseSession {
             if let volume = preDuckVolume {
                 soundscape.setVolume(volume, animated: true)
@@ -236,3 +252,9 @@ final class WayVoicePlayer: NSObject, ObservableObject, WayVoicePlaying, AVAudio
         if notify { onFinished?() }
     }
 }
+
+#if DEBUG
+extension WayVoicePlayer {
+    var _test_isSounding: Bool { player?.isPlaying ?? false }
+}
+#endif

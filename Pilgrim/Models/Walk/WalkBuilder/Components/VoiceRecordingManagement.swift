@@ -375,7 +375,7 @@ extension VoiceRecordingManagement: CXCallObserverDelegate {
         switch event {
         case .began:
             return
-        case .ended:
+        case .ended, .presumedOver:
             guard !recorderStillCapturing else { return }
             print("[VoiceRecordingManagement] interruption ended with a stopped recorder — finalizing captured audio")
             commitActiveRecordingAndReset()

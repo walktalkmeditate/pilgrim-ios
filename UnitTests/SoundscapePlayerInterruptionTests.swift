@@ -52,6 +52,19 @@ final class SoundscapePlayerInterruptionTests: XCTestCase {
         XCTAssertNotNil(player.currentAsset, "asset stays current so resume/restart can find it")
     }
 
+    /// A guess must not use up the word on resuming that may still come.
+    func testAnEndOnlyPresumedLeavesTheRealOneToResume() throws {
+        let player = SoundscapePlayer.shared
+        player.play(try seedAsset(id: "interrupt-presumed"), volume: 0.4, fadeDuration: 0)
+        player.handleInterruption(.began)
+
+        player.handleInterruption(.presumedOver)
+        XCTAssertFalse(player.isPlaying)
+
+        player.handleInterruption(.ended(shouldResume: true))
+        XCTAssertTrue(player.isPlaying)
+    }
+
     func testInterruptionEndedWithResume_resumesPlayback() throws {
         let player = SoundscapePlayer.shared
         player.play(try seedAsset(id: "interrupt-b"), volume: 0.4, fadeDuration: 0)

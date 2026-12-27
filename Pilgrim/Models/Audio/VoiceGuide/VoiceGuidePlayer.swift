@@ -14,13 +14,19 @@ final class VoiceGuidePlayer: NSObject, AVAudioPlayerDelegate {
     private var onFinished: (() -> Void)?
     private var lastPromptId: String?
     private var lastPackId: String?
+    private var isInterrupted = false
 
     let playbackDidFinish = PassthroughSubject<Void, Never>()
 
-    var isPlaying: Bool { player?.isPlaying ?? false }
+    /// A prompt a call has silenced is still being spoken as far as anyone
+    /// waiting for its end is concerned.
+    var isPlaying: Bool { player.map { isInterrupted || $0.isPlaying } ?? false }
     var hasLastPrompt: Bool { lastPromptId != nil }
 
-    override private init() { super.init() }
+    override private init() {
+        super.init()
+        coordinator.addInterruptionObserver(id: "voiceguide") { [weak self] in self?.handleInterruption($0) }
+    }
 
     func play(prompt: VoiceGuidePrompt, packId: String, onFinished: (() -> Void)? = nil) {
         guard let url = fileStore.localURL(for: prompt, packId: packId) else { return }
@@ -52,7 +58,8 @@ final class VoiceGuidePlayer: NSObject, AVAudioPlayerDelegate {
             p.delegate = self
             p.volume = Float(UserPreferences.voiceGuideVolume.value)
             p.prepareToPlay()
-            p.play()
+            // One due during a call is spoken when the call ends.
+            if !isInterrupted { p.play() }
             player = p
         } catch {
             print("[VoiceGuidePlayer] Playback error: \(error)")
@@ -105,6 +112,21 @@ final class VoiceGuidePlayer: NSObject, AVAudioPlayerDelegate {
         }
     }
 
+    /// AVAudioPlayer stays silent after a call unless it is played again. A
+    /// prompt that can't come back is ended, so the scheduler and whoever
+    /// waits behind it move on. `shouldResume` is not asked: a prompt mixes
+    /// with whatever plays now.
+    func handleInterruption(_ event: AudioSessionCoordinator.InterruptionEvent) {
+        switch event {
+        case .began:
+            isInterrupted = true
+            player?.pause()
+        case .ended, .presumedOver:
+            isInterrupted = false
+            if let player, !player.play() { stop() }
+        }
+    }
+
     private func restoreAndDeactivate() {
         if let volume = preDuckVolume {
             soundscapePlayer.setVolume(volume, animated: true)
@@ -114,6 +136,8 @@ final class VoiceGuidePlayer: NSObject, AVAudioPlayerDelegate {
     }
 
     #if DEBUG
+    var _test_isSounding: Bool { player?.isPlaying ?? false }
+
     /// Test-only hook. Installs a live player and pending callback without
     /// requiring a voice-guide pack file on disk.
     func _test_install(player p: AVAudioPlayer, onFinished: (() -> Void)?) {
