@@ -125,8 +125,7 @@ final class HonorJournalTests: XCTestCase {
             uuid: UUID(), startDate: crossingStart, waypoints: honorWaypoints(count: 1, start: crossingStart))
         let inputs = [SealInput(walk: earlierWalk), SealInput(walk: crossingWalk)]
 
-        let milestones = GoshuinMilestones.detect(
-            walkCount: inputs.count, walkIndex: 1, input: inputs[1], allInputs: inputs)
+        let milestones = GoshuinMilestones.detect(input: inputs[1], allInputs: inputs)
 
         XCTAssertTrue(milestones.contains(.honorsWalked(10)), "the walk that crosses 10 honor arrivals earns the seal")
     }
