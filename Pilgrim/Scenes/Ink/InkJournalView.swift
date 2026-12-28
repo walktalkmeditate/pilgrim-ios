@@ -1,0 +1,60 @@
+import SwiftUI
+
+/// The Journal with Ink on.
+struct InkJournalView: View {
+    let onOpenWalk: (UUID) -> Void
+    /// Goes up when a walk may have been added, changed or deleted.
+    let renewals: Int
+
+    @State private var journal = InkJournal()
+    @EnvironmentObject private var appearance: AppearanceManager
+    @Environment(\.colorScheme) private var scheme
+
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    private var paper: InkPaper { appearance.isConstellation ? .constellation : (scheme == .dark ? .dark : .light) }
+
+    var body: some View {
+        ZStack {
+            Color(uiColor: InkColors.paper(paper)).ignoresSafeArea()
+            switch journal.state {
+            case .opening: EmptyView()
+            case .open: InkLandView(journal: journal, onOpenWalk: onOpenWalk).ignoresSafeArea()
+            case .empty: words("Your first walk will be painted here.")
+            case .failed: words("The Journal could not be opened. Your walks are safe.")
+            }
+        }
+        .onChange(of: paper, initial: true) { journal.use(paper, stretch: stretch) }
+        .onChange(of: textSize) { journal.use(paper, stretch: stretch) }
+        .task(id: renewals) { await journal.open() }
+        .onDisappear { journal.rest() }
+    }
+
+    private var stretch: Double {
+        switch textSize {
+        case .accessibility1: 1.15
+        case .accessibility2: 1.3
+        case .accessibility3: 1.5
+        case .accessibility4: 1.65
+        case .accessibility5: 1.8
+        default: 1
+        }
+    }
+
+    private func words(_ text: String) -> some View {
+        Text(text)
+            .font(Constants.Typography.body)
+            .foregroundStyle(Color(uiColor: InkColors.ink(paper)))
+            .multilineTextAlignment(.center)
+            .padding(Constants.UI.Padding.big)
+    }
+}
+
+private struct InkLandView: UIViewControllerRepresentable {
+    let journal: InkJournal
+    let onOpenWalk: (UUID) -> Void
+
+    func makeUIViewController(context: Context) -> InkLandController { InkLandController(journal: journal) }
+
+    func updateUIViewController(_ controller: InkLandController, context: Context) { controller.onOpenWalk = onOpenWalk }
+}

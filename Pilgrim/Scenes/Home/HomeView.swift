@@ -13,23 +13,19 @@ struct HomeView: View {
     @State private var showGoshuin = false
     @State private var unitKey: String = UserPreferences.distanceMeasurementType.safeValue.symbol
     @State private var isWalkExpanded = false
+    @State private var isInk = UserPreferences.inkEnabled.value
+    @State private var renewals = 0
 
     var body: some View {
         NavigationStack {
-            InkScrollView(
-                snapshots: viewModel.walkSnapshots,
-                onTapWalk: { id in
-                    selectedWalk = viewModel.walk(for: id)
-                },
-                onExpandedChange: { isWalkExpanded = $0 }
-            )
-            .id(unitKey)
-            .canvasBackground()
+            journal
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Pilgrim Log")
-                        .font(Constants.Typography.heading)
-                        .foregroundColor(.ink)
+                    if !isInk {
+                        Text("Pilgrim Log")
+                            .font(Constants.Typography.heading)
+                            .foregroundColor(.ink)
+                    }
                 }
                 #if DEBUG
                 if !CommandLine.arguments.contains("--store-screenshots") {
@@ -74,10 +70,31 @@ struct HomeView: View {
                     viewModel.loadWalks()
                 }
             }
+            .onReceive(UserPreferences.inkEnabled.publisher.receive(on: DispatchQueue.main)) { isInk = $0 }
+            .onReceive(viewModel.$walks) { _ in renewals += 1 }
             .onAppear {
                 unitKey = UserPreferences.distanceMeasurementType.safeValue.symbol
                 viewModel.loadWalks()
             }
+        }
+    }
+
+    @ViewBuilder
+    private var journal: some View {
+        if isInk {
+            InkJournalView(onOpenWalk: { selectedWalk = viewModel.walk(for: $0) }, renewals: renewals)
+                .id(unitKey)
+                .toolbarBackground(.hidden, for: .navigationBar)
+        } else {
+            InkScrollView(
+                snapshots: viewModel.walkSnapshots,
+                onTapWalk: { id in
+                    selectedWalk = viewModel.walk(for: id)
+                },
+                onExpandedChange: { isWalkExpanded = $0 }
+            )
+            .id(unitKey)
+            .canvasBackground()
         }
     }
 

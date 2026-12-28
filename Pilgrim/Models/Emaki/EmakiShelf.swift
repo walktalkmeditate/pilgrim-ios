@@ -25,7 +25,7 @@ final class EmakiShelf: @unchecked Sendable {
     var edition: Int { lock.withLock { forgettings } }
 
     /// Changes with anything that would change the picture. Nil when the composition cannot be painted.
-    static func key(_ composition: EmakiComposition, brush: Int) -> String? {
+    static func key(_ composition: some Encodable, brush: Int) -> String? {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         guard let data = try? encoder.encode(composition) else { return nil }
@@ -50,11 +50,42 @@ final class EmakiShelf: @unchecked Sendable {
 
     private func file(_ moon: Int, _ key: String) -> URL { folder.appending(path: "\(moon)_\(key)") }
 
-    private static func encoded(_ image: CGImage) -> Data? {
+    private static func encoded(_ image: CGImage, as type: UTType = .heic) -> Data? {
         let data = NSMutableData()
-        guard let to = CGImageDestinationCreateWithData(data, UTType.heic.identifier as CFString, 1, nil) else { return nil }
+        guard let to = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(to, image, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
         return CGImageDestinationFinalize(to) ? data as Data : nil
+    }
+
+    // MARK: - Pages of the Journal
+
+    private var pagesFolder: URL { folder.appending(path: "Ink") }
+
+    private func file(_ page: InkPage, _ key: String) -> URL { pagesFolder.appending(path: "\(page.number)_\(key)") }
+
+    /// Changes with anything that would change the page.
+    static func key(_ page: InkPage) -> String? { key(page, brush: InkPainter.brush) }
+
+    func hasPage(_ page: InkPage, key: String) -> Bool { FileManager.default.fileExists(atPath: file(page, key).path) }
+
+    func image(of page: InkPage, key: String) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(file(page, key) as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+    }
+
+    /// Takes the place of whatever this page looked like before.
+    func keep(_ image: CGImage, of page: InkPage, key: String, edition: Int) {
+        guard let picture = Self.encoded(image, as: .jpeg) else { return }
+        write(picture, to: file(page, key), edition: edition) { self.removePages { $0 == page.number } }
+    }
+
+    /// The land got shorter, or the pages above were painted for more walks than there are.
+    func removePages(from count: Int) { lock.withLock { removePages { $0 >= count } } }
+
+    private func removePages(where isGone: (Int) -> Bool) {
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: pagesFolder.path)) ?? [] {
+            if let number = name.split(separator: "_").first.flatMap({ Int($0) }), isGone(number) { remove(pagesFolder.appending(path: name)) }
+        }
     }
 
     // MARK: - Photo colors
@@ -105,6 +136,8 @@ final class EmakiShelf: @unchecked Sendable {
                 attempt { try JSONEncoder().encode(left).write(to: colorsFile, options: .atomic) }
             }
             remove(folder.appending(path: "Shared"))
+            // One page can show walks of several moons, and without a walk the land above it lies elsewhere.
+            remove(pagesFolder)
         }
         NotificationCenter.default.post(name: Self.forgot, object: self)
     }

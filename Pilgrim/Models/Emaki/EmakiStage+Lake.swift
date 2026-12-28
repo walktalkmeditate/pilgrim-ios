@@ -37,22 +37,25 @@ extension EmakiStage {
         let frame = CGRect(x: x - width / 2, y: y - width * tilt / 2, width: width, height: width * tilt)
         let line = measureShore(outline, halfWidth: halfWidth, within: frame, scale: scale)
         let canvas = self.canvas, noise = EmakiNoise.shared, paper = canvas.paper, water = ground.water, bank = ground.land
-        let top = line.rows.lowerBound, tall = Double(line.rows.count)
+        let start = canvas.top, margin = 30 * scale + 8
+        // From the lake itself and not from the rows on this sheet, which may show only half of it.
+        let first = Double(max(canvas.isWindow ? Int.min : 0, Int(frame.minY - margin)))
+        let tall = canvas.isWindow ? frame.height + 2 * margin : Double(line.rows.count)
         canvas.rows(line.rows) { row in
-            let py = Double(row), nearness = Double(row - top) / tall
+            let py = Double(row), nearness = (Double(row) - first) / tall
             for column in line.columns {
                 let place = line.place(column, row), index = row * EmakiCanvas.width + column, px = Double(column)
                 let signed = Double(line.distance.values[place]) * (line.isWater[place] ? -1 : 1)
-                let edge = signed / scale + (noise.fractal(px * 0.03, py * 0.08, 3) - 0.5) * 9
+                let edge = signed / scale + (noise.fractal(px * 0.03, (py + start) * 0.08, 3) - 0.5) * 9
                 if edge > 22 { continue }
                 let inside = 1 - EmakiMath.smoothstep(-1.2, 1.2, edge)
                 if inside < 1 {
-                    let broken = EmakiMath.smoothstep(0.3, 0.75, noise(px * 0.04 + 7, py * 0.12))
+                    let broken = EmakiMath.smoothstep(0.3, 0.75, noise(px * 0.04 + 7, (py + start) * 0.12))
                     let stroke = 0.16 * exp(-edge / 7) + 0.42 * exp(-edge / 1.6) * broken
                     canvas.ink(index, (1 - inside) * tone * stroke, bank)
                 }
                 if inside > 0 {
-                    let ripple = EmakiMath.smoothstep(0.58, 0.76, noise.fractal(px * 0.007, py * 0.15, 3))
+                    let ripple = EmakiMath.smoothstep(0.58, 0.76, noise.fractal(px * 0.007, (py + start) * 0.15, 3))
                     let calm = ripple * EmakiMath.smoothstep(4, 16, -edge) * 0.2 * (0.5 + depth)
                     let body = 0.4 * exp(edge / 15) + EmakiMath.mix(0.12, 0.34, EmakiMath.clamp(nearness)) * depth * 1.6
                     canvas.lift(index, inside * 0.9, paper)

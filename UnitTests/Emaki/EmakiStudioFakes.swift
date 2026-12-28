@@ -17,6 +17,7 @@ final class EmakiStudioFakes: @unchecked Sendable {
     var whilePainting: @Sendable () -> Void = {}
     private(set) var readings = 0
     private(set) var painted: [EmakiComposition] = []
+    private(set) var pages: [Int] = []
     private(set) var known: [Int] = []
 
     func studio() -> EmakiStudio {
@@ -38,6 +39,10 @@ final class EmakiStudioFakes: @unchecked Sendable {
                 painted.append(composition)
                 whilePainting()
                 return EmakiWork.isWanted() ? EmakiSample.painting() : nil
+            },
+            paintPage: { [self] page in
+                pages.append(page.number)
+                return EmakiSample.painting().image
             }))
     }
 }

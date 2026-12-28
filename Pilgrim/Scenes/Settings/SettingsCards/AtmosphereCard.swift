@@ -4,12 +4,24 @@ import Combine
 struct AtmosphereCard: View {
 
     @State private var appearanceMode = UserPreferences.appearanceMode.value
+    @State private var inkEnabled = UserPreferences.inkEnabled.value
     @State private var soundsEnabled = UserPreferences.soundsEnabled.value
     @State private var modeCancellable: AnyCancellable?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Constants.UI.Padding.small) {
             cardHeader(title: "Atmosphere", subtitle: "Look and feel")
+
+            settingToggle(
+                label: "Ink",
+                description: "Paint your Journal from your walks",
+                isOn: $inkEnabled
+            ) { newValue in
+                UserPreferences.inkEnabled.value = newValue
+            }
+            .accessibilityIdentifier("ink_toggle")
+
+            Divider()
 
             NavigationLink(destination: AppearanceView()) {
                 HStack {
@@ -55,6 +67,7 @@ struct AtmosphereCard: View {
         .animation(.easeInOut(duration: 0.2), value: soundsEnabled)
         .onAppear {
             soundsEnabled = UserPreferences.soundsEnabled.value
+            inkEnabled = UserPreferences.inkEnabled.value
             appearanceMode = UserPreferences.appearanceMode.value
             modeCancellable = UserPreferences.appearanceMode.publisher
                 .receive(on: DispatchQueue.main)

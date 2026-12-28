@@ -1,0 +1,108 @@
+import UIKit
+
+/// The colors of words and bare paper, by the paper and not by the phone's own light or dark.
+enum InkColors {
+    static func paper(_ paper: InkPaper) -> UIColor {
+        switch paper {
+        case .light: UIColor(red: 0.953, green: 0.943, blue: 0.913, alpha: 1)
+        case .dark: UIColor(red: 0.18, green: 0.25, blue: 0.31, alpha: 1)
+        case .constellation: UIColor(red: 0.12, green: 0.16, blue: 0.3, alpha: 1)
+        }
+    }
+
+    static func ink(_ paper: InkPaper) -> UIColor {
+        paper == .light ? UIColor(red: 0.17, green: 0.14, blue: 0.12, alpha: 1) : UIColor(red: 0.96, green: 0.94, blue: 0.88, alpha: 1)
+    }
+
+    static func quiet(_ paper: InkPaper) -> UIColor {
+        paper == .light ? UIColor(red: 0.33, green: 0.3, blue: 0.27, alpha: 1) : UIColor(red: 0.83, green: 0.84, blue: 0.84, alpha: 1)
+    }
+}
+
+private extension UILabel {
+    static func words(_ text: String, _ font: String, _ size: CGFloat, _ style: UIFont.TextStyle, _ color: UIColor) -> UILabel {
+        let label = UILabel()
+        label.text = text
+        label.font = UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(name: font, size: size) ?? .systemFont(ofSize: size))
+        label.textColor = color
+        label.numberOfLines = 0
+        return label
+    }
+
+    func height(for width: CGFloat) -> CGFloat { sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height.rounded(.up) }
+}
+
+/// A moon's name in its own sky.
+final class InkTitle: UIView {
+    private let name, below: UILabel
+
+    init(_ moon: InkLand.Moon, count: Int, paper: InkPaper) {
+        // Over a night sky the words are light on every paper.
+        let isNight = moon.hasSky && moon.sunElevation < -3, light = InkColors.ink(.dark)
+        let month = EmakiWords.month(of: moon.index), walks = EmakiWords.count(count)
+        name = .words(EmakiWords.name(of: moon.index), "CormorantGaramond-SemiBold", 23, .title2, isNight ? light : InkColors.ink(paper))
+        below = .words(moon.hasSky ? "\(month) · \(walks)" : "Still being painted", "Lato-Regular", 12, .caption1,
+                       isNight ? light : InkColors.quiet(paper))
+        super.init(frame: .zero)
+        let isRight = moon.hasSky && !moon.isMoonLeft
+        for label in [name, below] {
+            label.textAlignment = isRight ? .right : .left
+            addSubview(label)
+        }
+        isAccessibilityElement = true
+        accessibilityTraits = .header
+        accessibilityLabel = [name.text, below.text].compactMap(\.self).joined(separator: ", ")
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func height(for width: CGFloat) -> CGFloat { name.height(for: width) + 3 + below.height(for: width) }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let first = name.height(for: bounds.width)
+        name.frame = CGRect(x: 0, y: 0, width: bounds.width, height: first)
+        below.frame = CGRect(x: 0, y: first + 3, width: bounds.width, height: bounds.height - first - 3)
+    }
+}
+
+/// One walk: its water, which is in the painting, and the words under it. All of it can be touched.
+final class InkWalkSign: UIControl {
+    var waterHeight: CGFloat = 0
+    private let words: UILabel
+
+    init(_ place: InkLand.Place, paper: InkPaper, onOpen: @escaping (UUID) -> Void) {
+        let walk = place.walk, unit = UserPreferences.distanceMeasurementType.safeValue
+        let distance = EmakiWords.distance(walk.km, in: unit)
+        // Large words stand on two short lines.
+        let isLarge = UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
+        let text = isLarge ? "\(walk.start.formatted(.dateTime.month().day()))\n\(distance)" : "\(walk.start.formatted(.dateTime.month(.wide).day())) · \(distance)"
+        words = .words(text, "Lato-Regular", 12, .caption1, InkColors.quiet(paper))
+        super.init(frame: .zero)
+        words.textAlignment = .center
+        words.adjustsFontSizeToFitWidth = true
+        words.minimumScaleFactor = 0.6
+        if isLarge { words.numberOfLines = 2 }
+        addSubview(words)
+        isAccessibilityElement = true
+        accessibilityLabel = "\(EmakiWords.day(walk.start)), \(distance)" + (walk.isReleased ? ", released" : "")
+        accessibilityIdentifier = "ink_walk_\(walk.id.uuidString.prefix(8))"
+        if walk.isReleased {
+            isUserInteractionEnabled = false
+            words.alpha = 0.75
+            accessibilityTraits = .staticText
+        } else {
+            accessibilityTraits = .button
+            addAction(UIAction { _ in onOpen(walk.id) }, for: .touchUpInside)
+        }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func wordsHeight(for width: CGFloat) -> CGFloat { words.height(for: width) + 6 }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        words.frame = CGRect(x: 0, y: waterHeight, width: bounds.width, height: words.height(for: bounds.width))
+    }
+}

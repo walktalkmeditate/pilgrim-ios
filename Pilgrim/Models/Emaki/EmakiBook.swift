@@ -156,7 +156,7 @@ struct EmakiBook: Sendable {
             seats: seats.count, places: (seats.compactMap(\.place).max() ?? -1) + 1)
     }
 
-    private static func painted(
+    static func painted(
         _ walk: EmakiWalk, at index: Int, sun: Double, colors: (String) -> [[Double]]?
     ) -> EmakiMonth.Walk {
         let condition: EmakiWeather = switch walk.condition {

@@ -69,23 +69,23 @@ extension EmakiStage {
         for index in points.indices.dropLast() {
             measure(from: points[index], to: points[index + 1], rows: y0..<y1, shore: shore, scale: scale)
         }
-        let canvas = self.canvas, noise = EmakiNoise.shared, paper = canvas.paper, water = ground.water, bank = ground.land
+        let canvas = self.canvas, noise = EmakiNoise.shared, paper = canvas.paper, water = ground.water, bank = ground.land, start = canvas.top
         canvas.rows(y0..<y1) { row in
             let y = Double(row)
             for column in 0..<width {
                 let place = (row - y0) * width + column, index = row * width + column, x = Double(column)
                 let distance = Double(shore.values[place]) / Double(scale.values[place])
-                let edge = distance + (noise.fractal(x * 0.03, y * 0.08, 3) - 0.5) * 9
+                let edge = distance + (noise.fractal(x * 0.03, (y + start) * 0.08, 3) - 0.5) * 9
                 if edge > 24 { continue }
                 let inside = 1 - EmakiMath.smoothstep(-1.2, 1.2, edge)
                 if inside < 1 {
-                    let broken = EmakiMath.smoothstep(0.3, 0.75, noise(x * 0.04 + 7, y * 0.12))
+                    let broken = EmakiMath.smoothstep(0.3, 0.75, noise(x * 0.04 + 7, (y + start) * 0.12))
                     let line = 0.15 * exp(-edge / 7) + 0.4 * exp(-edge / 1.6) * broken
                     canvas.ink(index, (1 - inside) * tone * line, bank)
                 }
                 if inside > 0 {
                     let deep = EmakiMath.smoothstep(0, 16, -edge)
-                    let ripple = EmakiMath.smoothstep(0.57, 0.74, noise.fractal(x * 0.008, y * 0.16, 3))
+                    let ripple = EmakiMath.smoothstep(0.57, 0.74, noise.fractal(x * 0.008, (y + start) * 0.16, 3))
                     let body = EmakiMath.mix(0.5, 0.24, deep) + ripple * EmakiMath.smoothstep(2, 7, -edge) * 0.26
                     canvas.lift(index, inside * 0.86, paper)
                     canvas.ink(index, inside * tone * body, water)

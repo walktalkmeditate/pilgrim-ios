@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import os
 
@@ -31,6 +32,7 @@ actor EmakiStudio {
         var presence: @Sendable (String) -> EmakiPhotoLibrary.Presence
         var colors: @Sendable (String) -> [[Double]]?
         var paint: @Sendable (EmakiComposition) -> EmakiPainting?
+        var paintPage: @Sendable (InkPage) -> CGImage? = { InkPainter.paint($0) }
 
         static let standard = Sources(
             walks: { try await EmakiReader.walks(in: DataManager.dataStack, archived: $0, known: $1, keep: $2) },
@@ -109,6 +111,25 @@ actor EmakiStudio {
             // A walk may have been archived in the meantime, and this would still show its route.
             return roll.edition == shelf.edition ? painting : nil
         }
+    }
+
+    /// Nil when it cannot be painted, or is no longer wanted.
+    func image(of page: InkPage, edition: Int) -> CGImage? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) {
+            guard EmakiWork.isWanted(), edition == shelf.edition, let key = EmakiShelf.key(page) else { return nil }
+            var image = shelf.image(of: page, key: key)
+            if image == nil {
+                image = sources.paintPage(page)
+                if let image { shelf.keep(image, of: page, key: key, edition: edition) }
+            }
+            return edition == shelf.edition ? image : nil
+        }
+    }
+
+    /// Paints a page for later. False when there was nothing to do.
+    func prepare(_ page: InkPage, edition: Int) -> Bool {
+        guard let key = EmakiShelf.key(page), !shelf.hasPage(page, key: key) else { return false }
+        return image(of: page, edition: edition) != nil
     }
 
     private func colors(of leaf: EmakiBook.Leaf, in roll: EmakiRoll) -> (String) -> [[Double]]? {
