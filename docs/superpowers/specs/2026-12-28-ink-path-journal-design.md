@@ -1,7 +1,7 @@
 # Ink: Path and Journal as one painted world
 
 **Date:** 2026-12-28
-**Status:** Draft for the owner to review. Nothing is built. The look was tried in a clickable study
+**Status:** The owner likes the look and wants everything in it, from a clickable study. Nothing is built. The two questions under "Recommended" are still open
 **Ships in:** 2.3.0, iPhone and Android together, with the fixes that were going to be 2.2.1
 **Builds on:** `2026-12-21-emaki-design.md`. Same brush, same pigments, same meanings
 
@@ -47,7 +47,35 @@ Settings, Atmosphere, above Appearance:
 Changing it takes effect at once. It is a setting of its own and not a fifth
 theme, because it goes with Light, Dark, Constellation and Auto alike.
 
-## 3. Path
+## 3. One place
+
+Path and Journal are **one piece of land**. Path is its first screen, and the
+Journal begins right below, on the same trail.
+
+There is no animation between the two. There is a place, and the screen moves
+through it:
+
+- Tapping Journal carries the walker one screen down, in about a second. It
+  sets off gently and arrives gently. Tapping Path carries them home.
+- **The walker never leaves the screen.** They are what the eye holds on to,
+  so the land moves and nothing jumps.
+- Dragging does the same as tapping, at the finger's own speed. Letting go in
+  between settles to the nearer of the two.
+- A touch stops the ride at once. Nothing waits for it to end.
+- Quote, modes and Begin melt away in the first quarter of the way and are
+  back just as early on the way home. The tab bar never moves.
+- From far down the Journal there is no long ride home: mist closes and opens
+  again on Path. The same under Reduce Motion, always.
+- Path keeps tonight's light, and every walk below keeps the light it was
+  walked in, so going down leads from tonight into earlier days.
+
+If a phone cannot do this smoothly, mist takes its place everywhere. A ride
+that stutters is worse than none.
+
+The Journal therefore has no sky of its own at the top. The current moon's
+name stands where its walks begin.
+
+## 4. Path
 
 From back to front:
 
@@ -73,7 +101,7 @@ trail and the mist closes into the map. The animation never delays recording.
 **Weather stays.** If the last walk was within a day, its rain, snow or haze
 is still in the air. No new weather is fetched.
 
-## 4. Journal
+## 5. Journal
 
 One long scroll, newest first. Each moon has its sky, its own name and its
 land. **One trail runs through all of them and never breaks.** A sky is a
@@ -81,7 +109,17 @@ clearing on one side, with its moon in it, and on the other side the trail
 goes over a shoulder of the mountain. Sides take turns.
 
 - **The walker comes along.** They keep to the middle of the screen and walk
-  the trail as it goes by.
+  the trail as it goes by. When the scrolling rests for four seconds, they sit
+  down, and get up when it goes on. Where the moon is a winter one they leave
+  footprints, which fill in within a few seconds.
+- **Honor walks have company.** While a walk made in Honor goes by, a second
+  walker goes beside the first, and turns off after it.
+- **The trail ends at a doorstep**: a small house with a lit window, and the
+  date of the first walk. The scroll ends there, too.
+- **Paper ages.** Each year back is a little warmer and paler, up to five
+  years. Text keeps its contrast.
+- **Rare moons.** The moons Emaki paints by another rule, an eclipse or a blue
+  moon, keep that rule here. The app never says so.
 - **Beside each walk:** its intention, then date and distance. A walk without
   an intention has only the second line.
 - **Released walks** keep a plain mark on the trail and raise the far hills,
@@ -102,7 +140,7 @@ Its water as large as the page, then its words and seal, then the numbers,
 small. **Touching the birds plays what was said on that walk.** From here
 the full summary opens as it does today.
 
-## 5. Objects
+## 6. Objects
 
 At most one stands beside a walk. The first that applies wins.
 
@@ -131,7 +169,7 @@ Not objects, so they do not count toward the one:
 random trees, and the small random mountain and moon. The land is the
 mountain, and every moon hangs in its own sky.
 
-## 6. Movement
+## 7. Movement
 
 - About 20 drawings a second is enough, and movement tied to the land is
   part of the page, so it never trails behind the finger.
@@ -139,7 +177,7 @@ mountain, and every moon hangs in its own sky.
   Low Power Mode. The still picture must be complete without it.
 - No sound is added.
 
-## 7. How it is made
+## 8. How it is made
 
 - The Journal is one long painting, and a page is a window onto it. Everything
   has its place in the whole, counted from the top. What crosses the edge of a
@@ -166,13 +204,14 @@ mountain, and every moon hangs in its own sky.
   page is kept for one theme at a time.
 - Android paints the same pages from the same fixtures.
 
-## 8. What must be proven first
+## 9. What must be proven first
 
 | Risk | How | Result |
 |---|---|---|
 | Scrolling hundreds of walks | Trial app: 320 walks on 101 pages, the real brush, every movement on, the walker coming along | **iPhone SE (3rd generation): no late frame** in eight runs of 5 to 6 seconds, up to a fast fling. No blank page. At most 112 MB of memory |
 | Time to paint | Same trial | **iPhone SE: 0.14 s a page, 15 s for all 320 walks**, in the background |
 | Edges between pages | Rows on both sides of five page edges compared with neighboring rows inside a page | The edge differs no more than any other two rows (at most 4% more, usually far less) |
+| One view behind two tabs | The system's tab bar on both phones, with Path and Journal showing the same land | Not started. First task of step 1, because everything stands on it |
 | Text readable on every sky | Contrast measured at each hour in each theme | Not started |
 | 1 walk and 30 walks in a moon | Fixtures of both | Not started |
 | Very large text | Words may need the full width and more land | Not started |
@@ -185,12 +224,16 @@ load two ahead; without that a new page stayed blank for about three frames.
 
 If the real Journal cannot keep up, movement is cut first, then page size.
 
-## 9. Order of work
+## 10. Order of work
 
-1. The setting, and the Journal's pages standing still
+1. The setting, and the Journal standing still
 2. Words, opening a walk, objects
-3. Path
-4. Movement, the walker, a finished walk painting itself in
-5. The two lights, weather, the year picture
+3. Path, and the way between the two
+4. Movement: water, air, animals, the walker with rest, company and
+   footprints, a finished walk painting itself in
+5. Doorstep, aging paper, rare moons, the two lights, weather, the year
+   picture
+
+After that nothing is added until people have lived with it.
 
 Each step is built on both phones and compared before the next one.

@@ -1,5 +1,6 @@
 // Journal: the land already walked, one moon under another. #theme=light|dark|star
 const { W, H, PIG: P, mix, clamp, ss, noise, fbm, rng, Painting } = Emaki, K = Compose.kit, X = Scenes.kit, lerp = K.lerp;
+const WORLD = location.hash.includes('world');
 const theme = new URLSearchParams(location.hash.slice(1)).get('theme') || 'light', dark = theme !== 'light', B = 1900, paper = [0.955, 0.943, 0.912];
 const MOONS = [{ day: 358, sun: 0, mx: 735, snow: 0.75 }, { day: 326, sun: -14, mx: 178, snow: 0, pass: 742 }, { day: 297, sun: 9, mx: 822, snow: 0, pass: 262 }].map((m, i) => {
   if (dark) m.sun = [-15, -20, -12][i];
@@ -12,7 +13,7 @@ Painting.prototype.sky = function () {
   for (let y = 0; y < H; y++) { const m = MOONS[Math.min(2, (y / B) | 0)], t = y - m.y, reach = m.y ? 520 : 700;
     for (let x = 0; x < W; x++) {
       const i = y * W + x, k = i * 3; for (let c = 0; c < 3; c++) this.buf[k + c] = paper[c];
-      if (t > reach * 1.3) continue;
+      if (t > reach * 1.3 || (WORLD && !m.y)) continue;
       const n = fbm(x * 0.0024, y * 0.0065, 4) - 0.5, yy = t / reach + n * 0.24, up = m.y ? ss(0.0, 0.32, yy) : 1;
       let d = m.S.d * up * Math.pow(1 - ss(m.y ? 0.25 : 0, 1.02, yy), 1.25) * (0.86 + 0.28 * noise(x * 0.005, y * 0.045)), d2 = m.S.d2 * 0.5 * Math.exp(-Math.pow((yy - 0.8) / 0.17, 2));
       const r = Math.hypot(x - m.mx, y - m.my), halo = Math.exp(-Math.max(0, r - m.r) / (m.r * 1.1)) * 0.5, e = m.r + (noise(x * 0.05, y * 0.05) - 0.5) * 1.6, on = 1 - ss(e - 1.4, e + 1.4, r);
@@ -26,8 +27,9 @@ const r = rng(4), use = (m) => Object.assign(p.spec, m.L);
 const hill = (cx, w, h, base, seed, tone, o = {}) => p.ridge({ cx, w, h, base, seed, tone, pig: p.spec.pig, pig2: p.spec.pig2, sharp: 1.3, mist: 1, ...o });
 const rock = (cx, w, y, seed) => hill(cx, w, 34, y, seed, 0.95, { sharp: 0.1, rough: 1.8, mist: 0.6 });
 MOONS.forEach((m, j) => { use(m); const o = { snow: m.snow, mist: 1.15 }, b = m.y + (j ? 520 : 760), f = j === 1 ? -1 : 1, x = (v) => 500 + f * (v - 500);
-  if (m.sun < -8) { const q = rng(5 + j); for (let i = 0; i < 170; i++) { const X_ = q() * W, y = m.y + 40 + Math.pow(q(), 1.3) * 420, R = 0.5 + q() * q() * q() * 2.6; if (Math.hypot(X_ - m.mx, y - m.my) > m.r * 1.4) K.dot(p, X_, y, R, 0.35 + q() * 0.6, [0.99, 0.97, 0.9]); } }
+  if (m.sun < -8 && !(WORLD && !j)) { const q = rng(5 + j); for (let i = 0; i < 170; i++) { const X_ = q() * W, y = m.y + 40 + Math.pow(q(), 1.3) * 420, R = 0.5 + q() * q() * q() * 2.6; if (Math.hypot(X_ - m.mx, y - m.my) > m.r * 1.4) K.dot(p, X_, y, R, 0.35 + q() * 0.6, [0.99, 0.97, 0.9]); } }
   if (m.pass) [[210, 380, 170, 60, 1.5], [60, 300, 90, 165, 0.5], [250, 430, 200, 300, 1.2], [20, 330, 100, 395, 0.6]].forEach(([dx, w, h, y, sharp], i) => hill(m.pass + (m.pass > 500 ? 1 : -1) * dx, w, h, m.y + y, 71 + i * 9.3 + j * 13, 0.38 + i * 0.05, { sharp, mist: 1.1 }));
+  if (WORLD && !j) return;
   hill(x(140), 350, [270, 210, 250][j], b, 8.7 + j * 9.1, 0.4, o); hill(x(850), 360, [330, 300, 230][j], b + 6, 2.1 + j * 12.7, 0.44, { ...o, sharp: 1.7 }); hill(x(500), 300, 120, b + 14, 5.4 + j * 7, 0.42, o);
   hill(x(30), 300, 150, b + 80, 21.3 + j * 5, 0.66, o); hill(x(980), 300, 170, b + 90, 33.7 + j * 3, 0.66, o);
 });
@@ -38,7 +40,7 @@ for (let y = 600; y < H; y++) for (let x = 0; x < W; x++) { const m = MOONS[Math
 for (const m of MOONS.slice(1)) for (let y = m.y - 260; y < m.y + 130; y++) for (let x = 0; x < W; x++) p.lift(y * W + x, 0.97 * Math.exp(-Math.pow((y - m.y + 40 + (fbm(x * 0.003, y * 0.008, 4) - 0.5) * 190) / 85, 2)), paper);
 // one trail through every moon
 const covered = (y) => { let c = 1; MOONS.forEach((m, j) => { const b = m.y + (j ? 520 : 760); if (!j) c *= ss(b + 40, b + 90, y); }); return c; };
-let run = []; const runs = []; for (let y = 760; y < H + 30; y += 9) { const c = covered(y); if (c > 0.06) run.push([tx(y), y, 8.5 * c * (0.7 + 0.7 * noise(y * 0.012, 4))]); else if (run.length) { runs.push(run); run = []; } } runs.push(run);
+let run = []; const runs = []; for (let y = WORLD ? 640 : 760; y < H + 30; y += 9) { const c = covered(y); if (c > 0.06) run.push([tx(y), y, 8.5 * c * (0.7 + 0.7 * noise(y * 0.012, 4))]); else if (run.length) { runs.push(run); run = []; } } runs.push(run);
 use(MOONS[2]); for (const q of runs) X.flow(p, q, { pig: lerp(P.ochre, P.slate, 0.4), tone: 0.85, flat: 1 });
 
 // a walk is its own route, in one stroke of the brush
@@ -70,7 +72,7 @@ const mark = { // what the walk left behind, across the trail from it
 };
 WALKS.forEach((w) => { const m = MOONS[(w.y / B) | 0]; use(m); const side = w.side, gx = side < 0 ? 235 : 765, mx = w.mx ?? (side < 0 ? 880 : 120); if (w.mark && w.mark !== 'birds') mark[w.mark](mx, w.y + (w.my || 168)); w.gx = gx; });
 if (dark) { // the same scroll by moonlight
-  const c = theme === 'star' ? [1.55, 1.5, 0.95] : [1.12, 1.08, 1.04]; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let g = 0; for (const m of MOONS) { const d = Math.hypot(x - m.mx, y - m.my); if (d < 700) g = Math.max(g, d < m.r ? 0.9 : 0.4 * Math.exp(-(d - m.r) / 150)); } const t = y - MOONS[Math.min(2, (y / B) | 0)].y; const m = MOONS[Math.min(2, (y / B) | 0)], open = m.pass ? ss(120, 380, m.pass > 500 ? m.pass - x : x - m.pass) : 1, sky = open * (y < B ? 1 - ss(200, 700, t) : ss(20, 240, t) * (1 - ss(300, 700, t))); p.ink(y * W + x, (0.7 + 0.2 * fbm(x * 0.004, y * 0.012, 3)) * (1 - g) * (1 - 0.5 * sky), c); p.ink(y * W + x, 0.62 * (1 - g) * (1 - sky), P.indigo); }
+  const c = theme === 'star' ? [1.55, 1.5, 0.95] : [1.12, 1.08, 1.04]; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let g = 0; for (const m of MOONS) { if (WORLD && !m.y) continue; const d = Math.hypot(x - m.mx, y - m.my); if (d < 700) g = Math.max(g, d < m.r ? 0.9 : 0.4 * Math.exp(-(d - m.r) / 150)); } const t = y - MOONS[Math.min(2, (y / B) | 0)].y; const m = MOONS[Math.min(2, (y / B) | 0)], open = m.pass ? ss(120, 380, m.pass > 500 ? m.pass - x : x - m.pass) : 1, sky = open * (y < B ? (WORLD ? 0 : 1 - ss(200, 700, t)) : ss(20, 240, t) * (1 - ss(300, 700, t))); p.ink(y * W + x, (0.7 + 0.2 * fbm(x * 0.004, y * 0.012, 3)) * (1 - g) * (1 - 0.5 * sky), c); p.ink(y * W + x, 0.62 * (1 - g) * (1 - sky), P.indigo); }
   if (theme === 'star') { const q = rng(15); for (let i = 0; i < 900; i++) K.dot(p, q() * W, q() * H, 0.5 + q() * q() * q() * 2.6, 0.2 + q() * 0.5, [0.93, 0.9, 1]); }
 }
 WALKS.forEach((w, i) => { if (location.hash.includes('skip') && !i) return; water(w.route, w.gx, w.y, w.s || 122, i * 3.7 + 1); if (dark) K.dot(p, tx(w.y), w.y, 7, 0.95, [0.95, 0.9, 0.8]); else { p.g.globalAlpha = 1; p.g.beginPath(); p.g.arc(tx(w.y), w.y, 7, 0, 7); p.g.fill(); p.press(P.sumi, 1.6, [tx(w.y) - 14, w.y - 14, tx(w.y) + 14, w.y + 14], 0.3); } });
