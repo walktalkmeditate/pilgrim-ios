@@ -76,7 +76,9 @@ is still in the air. No new weather is fetched.
 ## 4. Journal
 
 One long scroll, newest first. Each moon has its sky, its own name and its
-land, and mist lies between moons. One trail runs through all of them.
+land. **One trail runs through all of them and never breaks.** A sky is a
+clearing on one side, with its moon in it, and on the other side the trail
+goes over a shoulder of the mountain. Sides take turns.
 
 - **The walker comes along.** They keep to the middle of the screen and walk
   the trail as it goes by.
@@ -139,13 +141,23 @@ mountain, and every moon hangs in its own sky.
 
 ## 7. How it is made
 
-- The Journal is a stack of pages, 1,000 by 1,500 units, painted by the brush
+- The Journal is one long painting, and a page is a window onto it. Everything
+  has its place in the whole, counted from the top. What crosses the edge of a
+  page is painted on both, with the same chance and the same noise, so the two
+  halves are the same strokes and nothing needs blending. The paper's grain is
+  turned over on every other page, so it runs on as well. The brush needs one
+  new number for this, where the page begins, and no edge shading.
+- A page is 1,000 by 1,500 units, painted by the brush
   the app already has. Pages are painted away from the main thread, newest
   first, and kept on disk like the paintings. Only pages near the screen are
   in memory.
 - Pages come from the same reading of walks as Emaki (`EmakiStudio`,
   `EmakiBook`), so releasing or deleting a walk removes its water and every
   stored page that shows it, by the same edition check.
+- Words and movement that cross an edge are drawn by both pages, and each
+  shows its half. VoiceOver meets them once.
+- A new walk moves everything below it. Moons keep their place counted from
+  their own top, so only the pages of the current moon are painted again.
 - Words are live text over the page. They follow the text size setting and
   VoiceOver reads one button for each walk, as it does today.
 - Until a page is ready, plain paper with the words. The Journal is never empty
@@ -158,8 +170,9 @@ mountain, and every moon hangs in its own sky.
 
 | Risk | How | Result |
 |---|---|---|
-| Scrolling hundreds of walks | Trial app: 320 walks, 80 pages, the real brush, every movement on | **iPhone SE (3rd generation): no late frame** in eight runs of 5 to 6 seconds, from standing still to a fast fling. At most 90 MB of memory |
-| Time to paint a page | Same trial | **iPhone SE: 0.12 s**, the first 0.16 s |
+| Scrolling hundreds of walks | Trial app: 320 walks on 101 pages, the real brush, every movement on, the walker coming along | **iPhone SE (3rd generation): no late frame** in eight runs of 5 to 6 seconds, up to a fast fling. No blank page. At most 112 MB of memory |
+| Time to paint | Same trial | **iPhone SE: 0.14 s a page, 15 s for all 320 walks**, in the background |
+| Edges between pages | Rows on both sides of five page edges compared with neighboring rows inside a page | The edge differs no more than any other two rows (at most 4% more, usually far less) |
 | Text readable on every sky | Contrast measured at each hour in each theme | Not started |
 | 1 walk and 30 walks in a moon | Fixtures of both | Not started |
 | Very large text | Words may need the full width and more land | Not started |
@@ -167,8 +180,8 @@ mountain, and every moon hangs in its own sky.
 The trial counted frames the app's main thread delivered late, not frames the
 screen itself dropped, so the real Journal is measured again with Apple's own
 scrolling test. Movement took about 11% of one processor core while standing
-still, which is why it must stop when nobody is looking. In quick scrolling a
-new page stayed blank for about three frames, so pages load one ahead.
+still, which is why it must stop when nobody is looking. Pages
+load two ahead; without that a new page stayed blank for about three frames.
 
 If the real Journal cannot keep up, movement is cut first, then page size.
 
