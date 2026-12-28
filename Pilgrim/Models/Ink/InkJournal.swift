@@ -18,7 +18,8 @@ final class InkJournal {
     @ObservationIgnored private var stretch = 1.0
     @ObservationIgnored private var readings = 0
     @ObservationIgnored private var roll: EmakiRoll?
-    @ObservationIgnored private var shown = 0...0
+    /// Nil until the screen has said what it shows. Before that the wrong end of the land would be painted first.
+    @ObservationIgnored private var shown: ClosedRange<Int>?
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var forgetting: AnyCancellable?
     private let studio: EmakiStudio
@@ -94,7 +95,7 @@ final class InkJournal {
     }
 
     private var wanted: [Int] {
-        guard let land, land.pageCount > 0 else { return [] }
+        guard let land, land.pageCount > 0, let shown else { return [] }
         let last = land.pageCount - 1, middle = (shown.lowerBound + shown.upperBound) / 2
         let near = max(0, shown.lowerBound - Self.margin)...min(last, max(0, shown.upperBound + Self.margin))
         return near.sorted { (shown.contains($0) ? 0 : 1, abs($0 - middle), $0) < (shown.contains($1) ? 0 : 1, abs($1 - middle), $1) }
@@ -102,6 +103,7 @@ final class InkJournal {
 
     private func restart() {
         work?.cancel()
+        guard shown != nil else { return }
         work = Task { [weak self] in await self?.paint() }
     }
 

@@ -34,6 +34,15 @@ final class InkJournalTests: XCTestCase {
         XCTAssertEqual(journal.state, .empty)
     }
 
+    func testNothingIsPaintedBeforeTheScreenSaysWhatItShows() async throws {
+        let journal = await opened(), last = try XCTUnwrap(journal.land).pageCount - 1
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(fakes.pages, [])
+        journal.show(last...last)
+        try await wait { !fakes.pages.isEmpty }
+        XCTAssertEqual(fakes.pages.first, last)
+    }
+
     func testPagesOnScreenAreReadyWithTwoOnEachSide() async throws {
         let journal = await opened(), last = try XCTUnwrap(journal.land).pageCount - 1
         XCTAssertGreaterThan(last, 4)
