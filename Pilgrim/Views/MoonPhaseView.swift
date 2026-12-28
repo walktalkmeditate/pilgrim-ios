@@ -94,9 +94,10 @@ struct MoonPhaseShape: Shape {
         }
 
         var path = Path()
+        // SwiftUI's y axis points down, so its "clockwise" is the opposite of what is seen.
         path.addArc(center: center, radius: r,
                     startAngle: .degrees(-90), endAngle: .degrees(90),
-                    clockwise: isWaxing)
+                    clockwise: !isWaxing)
 
         let fraction = abs(2 * illumination - 1)
         let curveRadius = r * fraction
@@ -105,13 +106,14 @@ struct MoonPhaseShape: Shape {
 
         let top = CGPoint(x: center.x, y: center.y - r)
 
-        let curveGoesRight = (isWaxing && litHalf) || (!isWaxing && !litHalf)
+        // Past half, the terminator bulges into the dark side; before it, into the lit one.
+        let curveGoesRight = isWaxing != litHalf
         let sign: CGFloat = curveGoesRight ? 1 : -1
 
         path.addCurve(
             to: top,
-            control1: CGPoint(x: center.x + sign * controlOffset, y: center.y + r * 0.55),
-            control2: CGPoint(x: center.x + sign * controlOffset, y: center.y - r * 0.55)
+            control1: CGPoint(x: center.x + sign * controlOffset, y: center.y + r),
+            control2: CGPoint(x: center.x + sign * controlOffset, y: center.y - r)
         )
 
         return path
