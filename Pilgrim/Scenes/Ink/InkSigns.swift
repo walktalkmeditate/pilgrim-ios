@@ -45,13 +45,20 @@ final class InkTitle: UIView {
                        isNight ? light : InkColors.quiet(paper))
         super.init(frame: .zero)
         let isRight = moon.hasSky && !moon.isMoonLeft
+        if UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory {
+            // One word on each line, and no word broken.
+            name.text = name.text?.replacingOccurrences(of: " ", with: "\n")
+            name.numberOfLines = name.text?.components(separatedBy: "\n").count ?? 1
+            name.adjustsFontSizeToFitWidth = true
+            name.minimumScaleFactor = 0.4
+        }
         for label in [name, below] {
             label.textAlignment = isRight ? .right : .left
             addSubview(label)
         }
         isAccessibilityElement = true
         accessibilityTraits = .header
-        accessibilityLabel = [name.text, below.text].compactMap(\.self).joined(separator: ", ")
+        accessibilityLabel = [EmakiWords.name(of: moon.index), below.text].compactMap(\.self).joined(separator: ", ")
     }
 
     required init?(coder: NSCoder) { nil }

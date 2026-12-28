@@ -14,6 +14,8 @@ final class EmakiStudioFakes: @unchecked Sendable {
     /// The reading stops once it has read this many.
     var interruption: Int?
     var whileReading: @Sendable () -> Void = {}
+    /// How long each reading takes, by its number. The database lets another begin in the meantime.
+    var readingTimes: [Int: Duration] = [:]
     var whilePainting: @Sendable () -> Void = {}
     private(set) var readings = 0
     private(set) var painted: [EmakiComposition] = []
@@ -25,7 +27,8 @@ final class EmakiStudioFakes: @unchecked Sendable {
             walks: { [self] _, before, keep in
                 readings += 1
                 known.append(before.count)
-                let read = walks
+                let read = walks, time = readingTimes[readings]
+                if let time { try await Task.sleep(for: time) }
                 whileReading()
                 read.prefix(interruption ?? 0).forEach(keep)
                 if interruption != nil { throw CancellationError() }
@@ -42,7 +45,8 @@ final class EmakiStudioFakes: @unchecked Sendable {
             },
             paintPage: { [self] page in
                 pages.append(page.number)
-                return EmakiSample.painting().image
+                whilePainting()
+                return EmakiWork.isWanted() ? EmakiSample.painting().image : nil
             }))
     }
 }

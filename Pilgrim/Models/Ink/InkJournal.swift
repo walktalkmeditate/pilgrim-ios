@@ -16,6 +16,7 @@ final class InkJournal {
     private(set) var images: [Int: CGImage] = [:]
     private(set) var paper = InkPaper.light
     @ObservationIgnored private var stretch = 1.0
+    @ObservationIgnored private var readings = 0
     @ObservationIgnored private var roll: EmakiRoll?
     @ObservationIgnored private var shown = 0...0
     @ObservationIgnored private var work: Task<Void, Never>?
@@ -36,10 +37,15 @@ final class InkJournal {
     }
 
     func open(now: Date = Date()) async {
+        readings += 1
+        let reading = readings
         do {
-            lay(out: try await studio.open(now: now))
+            let roll = try await studio.open(now: now)
+            // Another reading began after this one and knows more, even when it finished first.
+            if reading == readings { lay(out: roll) }
         } catch is CancellationError {
         } catch {
+            guard reading == readings else { return }
             print("[Ink] Could not read the walks: \(error)")
             state = .failed
         }
@@ -72,13 +78,14 @@ final class InkJournal {
         }
     }
 
-    /// Called while scrolling, with the pages that can be seen.
+    /// Called while scrolling, with the pages that can be seen. Whatever is under way is finished first, because a page thrown
+    /// away with every step would leave the land bare for as long as the scrolling lasts.
     func show(_ pages: ClosedRange<Int>) {
         guard pages != shown || work == nil else { return }
         shown = pages
         let near = wanted
         images = images.filter { near.contains($0.key) }
-        restart()
+        if work == nil { restart() }
     }
 
     func rest() {
@@ -101,15 +108,19 @@ final class InkJournal {
     private func paint() async {
         guard let land, let roll else { return }
         let paper = paper, edition = roll.edition
-        for number in wanted where images[number] == nil {
-            let image = await studio.image(of: land.page(number, on: paper), edition: edition)
-            if Task.isCancelled { return }
-            images[number] = image
-        }
-        // Newest first, because that is where the Journal opens.
-        for number in (0..<land.pageCount).reversed() {
-            _ = await studio.prepare(land.page(number, on: paper), edition: edition)
-            if Task.isCancelled { return }
+        // Oldest last, because the Journal opens at the newest.
+        var later = Array(0..<land.pageCount), failed: Set<Int> = []
+        while !Task.isCancelled {
+            if let number = wanted.first(where: { images[$0] == nil && !failed.contains($0) }) {
+                let image = await studio.image(of: land.page(number, on: paper), edition: edition)
+                if Task.isCancelled { return }
+                if let image, wanted.contains(number) { images[number] = image } else if image == nil { failed.insert(number) }
+            } else if let number = later.popLast() {
+                _ = await studio.prepare(land.page(number, on: paper), edition: edition)
+            } else {
+                work = nil
+                return
+            }
         }
     }
 }

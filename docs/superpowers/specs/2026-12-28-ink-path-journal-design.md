@@ -180,7 +180,8 @@ mountain, and every moon hangs in its own sky.
 ## 8. How it is made
 
 - The Journal is one long painting, and a page is a window onto it. Everything
-  has its place in the whole, counted from the top. What crosses the edge of a
+  has its place in the whole, counted **upward from the first walk**, so a new
+  walk adds land on top and what is there stays as it was painted. What crosses the edge of a
   page is painted on both, with the same chance and the same noise, so the two
   halves are the same strokes and nothing needs blending. The paper's grain is
   turned over on every other page, so it runs on as well. The brush needs one
@@ -194,14 +195,17 @@ mountain, and every moon hangs in its own sky.
   stored page that shows it, by the same edition check.
 - Words and movement that cross an edge are drawn by both pages, and each
   shows its half. VoiceOver meets them once.
-- A new walk moves everything below it. Moons keep their place counted from
-  their own top, so only the pages of the current moon are painted again.
+- One view stands behind both tabs. SwiftUI builds its scroll view anew when it
+  moves from one tab to another, so the land is a UIKit scroll view.
+- On Android it is a list of pages, because Compose cannot measure anything
+  taller than about 260,000 pixels.
 - Words are live text over the page. They follow the text size setting and
   VoiceOver reads one button for each walk, as it does today.
 - Until a page is ready, plain paper with the words. The Journal is never empty
   or blocked because of painting.
-- Dark and Constellation repaint the page with a different paper. The stored
-  page is kept for one theme at a time.
+- Dark and Constellation repaint the page with a different paper. Pages are
+  kept for each paper, or a phone that goes dark in the evening would paint
+  everything twice a day.
 - Android paints the same pages from the same fixtures.
 
 ## 9. What must be proven first
@@ -211,7 +215,7 @@ mountain, and every moon hangs in its own sky.
 | Scrolling hundreds of walks | Trial app: 320 walks on 101 pages, the real brush, every movement on, the walker coming along | **iPhone SE (3rd generation): no late frame** in eight runs of 5 to 6 seconds, up to a fast fling. No blank page. At most 112 MB of memory |
 | Time to paint | Same trial | **iPhone SE: 0.14 s a page, 15 s for all 320 walks**, in the background |
 | Edges between pages | Rows on both sides of five page edges compared with neighboring rows inside a page | The edge differs no more than any other two rows (at most 4% more, usually far less) |
-| One view behind two tabs | The system's tab bar on both phones, with Path and Journal showing the same land | Not started. First task of step 1, because everything stands on it |
+| One view behind two tabs | The system's tab bar on both phones, with Path and Journal showing the same land | **iPhone: works.** Twelve changes of tab, the same view, the same place, no flash. Android's tab bar is the app's own, so one land can lie under both |
 | Text readable on every sky | Contrast measured at each hour in each theme | Not started |
 | 1 walk and 30 walks in a moon | Fixtures of both | Not started |
 | Very large text | Words may need the full width and more land | Not started |

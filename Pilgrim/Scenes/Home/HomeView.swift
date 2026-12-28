@@ -70,7 +70,11 @@ struct HomeView: View {
                     viewModel.loadWalks()
                 }
             }
-            .onReceive(UserPreferences.inkEnabled.publisher.receive(on: DispatchQueue.main)) { isInk = $0 }
+            .onReceive(UserPreferences.inkEnabled.publisher.receive(on: DispatchQueue.main)) { newValue in
+                isInk = newValue
+                // The view that would close its card is about to go.
+                isWalkExpanded = false
+            }
             .onReceive(viewModel.$walks) { _ in renewals += 1 }
             .onAppear {
                 unitKey = UserPreferences.distanceMeasurementType.safeValue.symbol

@@ -28,6 +28,21 @@ final class InkPainterTests: XCTestCase {
         }
     }
 
+    /// Moonlight reaches beyond the moon's own sky, onto a page that has none of it.
+    func testMoonlightHasNoEdgeEither() throws {
+        let lands = (1...12).map { count in
+            InkLand(EmakiBook(
+                EmakiWalks.moon(moon - 1, count: count) + EmakiWalks.moon(moon, count: 4), ledger: EmakiLedger(), wishes: EmakiWishes(),
+                now: EmakiWalks.day(28, of: moon)))
+        }
+        let land = try XCTUnwrap(lands.first { (1..<160).contains(InkPage.height - $0.moons[0].top.truncatingRemainder(dividingBy: InkPage.height)) })
+        let number = Int(land.moons[0].top / InkPage.height)
+        let above = try Rows(XCTUnwrap(InkPainter.paint(land.page(number + 1, on: .dark))))
+        let below = try Rows(XCTUnwrap(InkPainter.paint(land.page(number, on: .dark))))
+        let inside = (1380..<1499).map { above.difference($0, to: above, $0 + 1) }.max() ?? 0
+        XCTAssertLessThanOrEqual(above.difference(1499, to: below, 0), inside * 1.1 + 0.1)
+    }
+
     func testTheSamePageIsAlwaysTheSamePicture() throws {
         let page = land().page(1, on: .light)
         let one = try Rows(XCTUnwrap(InkPainter.paint(page))), two = try Rows(XCTUnwrap(InkPainter.paint(page)))

@@ -61,7 +61,7 @@ final class EmakiShelf: @unchecked Sendable {
 
     private var pagesFolder: URL { folder.appending(path: "Ink") }
 
-    private func file(_ page: InkPage, _ key: String) -> URL { pagesFolder.appending(path: "\(page.number)_\(key)") }
+    private func file(_ page: InkPage, _ key: String) -> URL { pagesFolder.appending(path: "\(page.number)_\(page.paper.rawValue)_\(key)") }
 
     /// Changes with anything that would change the page.
     static func key(_ page: InkPage) -> String? { key(page, brush: InkPainter.brush) }
@@ -73,18 +73,21 @@ final class EmakiShelf: @unchecked Sendable {
         return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
     }
 
-    /// Takes the place of whatever this page looked like before.
+    /// Takes the place of whatever this page looked like before on the same paper. The other papers are kept, or a phone that
+    /// goes dark in the evening would paint everything twice a day.
     func keep(_ image: CGImage, of page: InkPage, key: String, edition: Int) {
         guard let picture = Self.encoded(image, as: .jpeg) else { return }
-        write(picture, to: file(page, key), edition: edition) { self.removePages { $0 == page.number } }
+        write(picture, to: file(page, key), edition: edition) { self.removePages { $0 == page.number && $1 == page.paper.rawValue } }
     }
 
     /// The land got shorter, or the pages above were painted for more walks than there are.
-    func removePages(from count: Int) { lock.withLock { removePages { $0 >= count } } }
+    func removePages(from count: Int) { lock.withLock { removePages { number, _ in number >= count } } }
 
-    private func removePages(where isGone: (Int) -> Bool) {
+    private func removePages(where isGone: (_ number: Int, _ paper: String) -> Bool) {
         for name in (try? FileManager.default.contentsOfDirectory(atPath: pagesFolder.path)) ?? [] {
-            if let number = name.split(separator: "_").first.flatMap({ Int($0) }), isGone(number) { remove(pagesFolder.appending(path: name)) }
+            let parts = name.split(separator: "_")
+            guard parts.count == 3, let number = Int(parts[0]), isGone(number, String(parts[1])) else { continue }
+            remove(pagesFolder.appending(path: name))
         }
     }
 

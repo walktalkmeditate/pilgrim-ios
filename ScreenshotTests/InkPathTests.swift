@@ -8,34 +8,47 @@ final class InkPathTests: ScreenshotTestCase {
         app = XCUIApplication()
     }
 
-    private func launch(_ paper: String, textSize: String = "L") {
+    /// With `ink` the switch is held on for this launch only, so that the other tests find the Journal as it is.
+    private func launch(_ paper: String, textSize: String = "L", ink: Bool = true) {
         app.launchArguments = [
             "--demo-mode", "-appearanceMode", paper,
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(textSize)", "-AppleLocale", "en_US", "-AppleLanguages", "(en-US)"
         ]
+        if ink { app.launchArguments += ["-inkEnabled", "<true/>"] }
         app.launch()
         handlePermissionAlerts()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15))
         tapTab("Journal")
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Seed 32 walks"].firstMatch.tap()
-        turnInkOn()
-        tapTab("Journal")
-        XCTAssertTrue(app.scrollViews["ink_journal"].waitForExistence(timeout: 20), "the switch works at once")
+        guard ink else { return }
+        XCTAssertTrue(app.scrollViews["ink_journal"].waitForExistence(timeout: 20))
         Thread.sleep(forTimeInterval: 8)
     }
 
-    private func turnInkOn() {
+    private func flipTheSwitch(to value: String) {
         tapTab("Settings")
         let toggle = app.switches["ink_toggle"].firstMatch
         for _ in 0..<6 where !(toggle.exists && toggle.isHittable) { app.swipeUp(velocity: .slow) }
-        if toggle.value as? String != "1" {
+        if toggle.value as? String != value {
             // The row is one switch, and only its right end answers.
             let knob = toggle.switches.firstMatch
             if knob.exists { knob.tap() } else { toggle.tap() }
         }
-        XCTAssertEqual(toggle.value as? String, "1")
+        XCTAssertEqual(toggle.value as? String, value)
+    }
+
+    func testTheSwitchWorksAtOnceAndBothWays() {
+        launch("light", ink: false)
+        let dots = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'walk_dot_'"))
+        XCTAssertTrue(dots.firstMatch.waitForExistence(timeout: 20), "the Journal is as it was until someone asks for Ink")
+        flipTheSwitch(to: "1")
         capture("ink_0_switch")
+        tapTab("Journal")
+        XCTAssertTrue(app.scrollViews["ink_journal"].waitForExistence(timeout: 20))
+        flipTheSwitch(to: "0")
+        tapTab("Journal")
+        XCTAssertTrue(dots.firstMatch.waitForExistence(timeout: 20))
     }
 
     func testFromTheNewestWalkToTheOldestAndIntoOne() {
@@ -64,5 +77,8 @@ final class InkPathTests: ScreenshotTestCase {
     func testUnderTheStarsInTheLargestText() {
         launch("constellation", textSize: "AccessibilityXXXL")
         capture("ink_6_stars")
+        for _ in 0..<4 { app.scrollViews["ink_journal"].swipeUp(velocity: .slow) }
+        Thread.sleep(forTimeInterval: 2)
+        capture("ink_7_stars_moon")
     }
 }

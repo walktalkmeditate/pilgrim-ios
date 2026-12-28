@@ -39,7 +39,7 @@ extension EmakiStage {
         let canvas = self.canvas, noise = EmakiNoise.shared, paper = canvas.paper, water = ground.water, bank = ground.land
         let start = canvas.top, margin = 30 * scale + 8
         // From the lake itself and not from the rows on this sheet, which may show only half of it.
-        let first = Double(max(canvas.isWindow ? Int.min : 0, Int(frame.minY - margin)))
+        let first = canvas.isWindow ? frame.minY - margin : Double(line.rows.lowerBound)
         let tall = canvas.isWindow ? frame.height + 2 * margin : Double(line.rows.count)
         canvas.rows(line.rows) { row in
             let py = Double(row), nearness = (Double(row) - first) / tall

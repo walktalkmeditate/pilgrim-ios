@@ -28,9 +28,9 @@ final class InkLandTests: XCTestCase {
     }
 
     func testAFullMoonGetsMoreLandAndNotSmallerWalks() {
-        let few = land(walks(2, of: moon)), many = land(walks(28, of: moon))
+        let few = land(walks(14, of: moon)), many = land(walks(28, of: moon))
         XCTAssertEqual(many.places.count, 28)
-        XCTAssertGreaterThan(many.height, few.height + 26 * 200)
+        XCTAssertGreaterThan(many.height, few.height + 14 * 200)
         for (older, newer) in zip(many.places, many.places.dropFirst()) { XCTAssertGreaterThanOrEqual(newer.up - older.up, 200) }
     }
 
@@ -45,6 +45,27 @@ final class InkLandTests: XCTestCase {
         let usual = InkLand(book), large = InkLand(book, stretch: 1.8)
         XCTAssertGreaterThan(large.places[3].up - large.places[2].up, 400)
         XCTAssertEqual(usual.places.map(\.x), large.places.map(\.x))
+    }
+
+    /// Under a single walk there would otherwise be nothing but bare screen.
+    func testAShortLandStillFillsTheScreen() {
+        let land = land(walks(1, of: moon))
+        XCTAssertGreaterThanOrEqual(land.height, 2400)
+        XCTAssertGreaterThan(land.places[0].up, land.height - 600, "the walk is near the top, where the Journal opens")
+    }
+
+    func testThereIsLandBehindTheClockAndTheBar() {
+        for count in 1...12 {
+            let land = land(walks(count, of: moon))
+            XCTAssertGreaterThanOrEqual(Double(land.pageCount) * InkPage.height, land.height + 500)
+        }
+    }
+
+    func testLargerWordsHaveRoomUnderAMoonToo() {
+        let book = EmakiBook(
+            walks(2, of: moon - 1) + walks(2, of: moon), ledger: EmakiLedger(), wishes: EmakiWishes(), now: EmakiWalks.day(28, of: moon))
+        func room(_ land: InkLand) -> Double { land.moons[0].top - land.places[1].up }
+        XCTAssertGreaterThan(room(InkLand(book, stretch: 1.8)), room(InkLand(book)) + 400)
     }
 
     func testAMoonWithoutWalksStillHangs() {
@@ -112,7 +133,7 @@ final class InkLandTests: XCTestCase {
 
     func testThePagesReachTheTopOfTheLand() {
         let land = land(walks(9, of: moon))
-        XCTAssertGreaterThanOrEqual(Double(land.pageCount) * InkPage.height, land.height)
-        XCTAssertLessThan(Double(land.pageCount - 1) * InkPage.height, land.height)
+        XCTAssertGreaterThanOrEqual(Double(land.pageCount) * InkPage.height, land.height + InkLand.headroom)
+        XCTAssertLessThan(Double(land.pageCount - 1) * InkPage.height, land.height + InkLand.headroom)
     }
 }

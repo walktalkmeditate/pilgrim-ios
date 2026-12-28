@@ -62,6 +62,19 @@ final class InkJournalTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(before.intersection(files).count, land.pageCount - 2)
     }
 
+    /// Two readings can overlap, as when walks are imported while the Journal opens.
+    func testAnOlderReadingNeverReplacesANewerOne() async throws {
+        fakes.readingTimes = [1: .milliseconds(300)]
+        let journal = InkJournal(studio: fakes.studio()), all = fakes.walks
+        fakes.walks = Array(all.prefix(3))
+        async let slow: Void = journal.open(now: now)
+        try await wait { fakes.readings == 1 }
+        fakes.walks = all
+        await journal.open(now: now)
+        await slow
+        XCTAssertEqual(journal.land?.places.count, all.count)
+    }
+
     /// A page shows the shapes of routes, so none may stay behind.
     func testAReleasedWalkTakesEveryPageWithIt() async throws {
         let journal = await opened(), count = try XCTUnwrap(journal.land).pageCount
@@ -74,6 +87,30 @@ final class InkJournalTests: XCTestCase {
         fakes.shelf.forget(walksFrom: [gone.start])
         XCTAssertEqual(files, [])
         try await wait { journal.land?.places.first { $0.walk.id == gone.id }?.hasWater == false }
+    }
+
+    /// Whoever scrolls on without a pause still gets to see the land.
+    func testScrollingOnDoesNotThrowAwayThePageUnderWay() async throws {
+        let journal = await opened(), last = try XCTUnwrap(journal.land).pageCount - 1
+        fakes.whilePainting = { Thread.sleep(forTimeInterval: 0.05) }
+        for step in 0..<20 {
+            journal.show((last - step % 2)...last)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertGreaterThanOrEqual(journal.images.count, 2)
+    }
+
+    /// A phone that goes dark every evening would otherwise paint everything twice a day.
+    func testBothThemesAreKept() async throws {
+        let journal = await opened(), count = try XCTUnwrap(journal.land).pageCount
+        journal.show(0...0)
+        try await wait { files.count == count }
+        journal.use(.dark)
+        try await wait { files.count == count * 2 }
+        let painted = fakes.pages.count
+        journal.use(.light)
+        try await wait { journal.images[0] != nil }
+        XCTAssertEqual(fakes.pages.count, painted)
     }
 
     func testAnotherThemePaintsAgain() async throws {
