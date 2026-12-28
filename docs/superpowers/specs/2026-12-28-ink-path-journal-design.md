@@ -158,15 +158,19 @@ mountain, and every moon hangs in its own sky.
 
 | Risk | How | Result |
 |---|---|---|
-| Scrolling hundreds of walks | Trial app: 320 walks, 80 pages, the real brush, every movement on | Simulator: smooth. **iPhone SE: to be run** |
-| Time to paint a page | Same trial | Simulator: 0.05 s. **iPhone SE: to be run** |
+| Scrolling hundreds of walks | Trial app: 320 walks, 80 pages, the real brush, every movement on | **iPhone SE (3rd generation): no late frame** in eight runs of 5 to 6 seconds, from standing still to a fast fling. At most 90 MB of memory |
+| Time to paint a page | Same trial | **iPhone SE: 0.12 s**, the first 0.16 s |
 | Text readable on every sky | Contrast measured at each hour in each theme | Not started |
 | 1 walk and 30 walks in a moon | Fixtures of both | Not started |
 | Very large text | Words may need the full width and more land | Not started |
 
-If the phone cannot keep up, movement is cut first, then page size. If a page
-takes longer than a second there, the first opening shows words on paper and
-the ink arrives.
+The trial counted frames the app's main thread delivered late, not frames the
+screen itself dropped, so the real Journal is measured again with Apple's own
+scrolling test. Movement took about 11% of one processor core while standing
+still, which is why it must stop when nobody is looking. In quick scrolling a
+new page stayed blank for about three frames, so pages load one ahead.
+
+If the real Journal cannot keep up, movement is cut first, then page size.
 
 ## 9. Order of work
 
