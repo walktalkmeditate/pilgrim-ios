@@ -175,4 +175,53 @@ final class InkLandTests: XCTestCase {
             }
         }
     }
+
+    /// Trees, gates and lanterns stand across the trail from their water, on free land.
+    func testNothingStandsOnWordsOrWater() {
+        for stretch in [1, 1.8] {
+            for count in [1, 6, 28] {
+                let walks = EmakiWalks.moon(moon, count: count) { walk, index in
+                    walk.line = index % 3 == 1 ? nil : (index % 2 == 0 ? EmakiWalks.loop : EmakiWalks.line)
+                    (walk.km, walk.mark) = (12, .peaceful)
+                    walk.intention = index % 2 == 0 ? "Slowly, before the year ends and the snow comes" : nil
+                }
+                let book = EmakiBook(walks, ledger: EmakiLedger(), wishes: EmakiWishes(), now: EmakiWalks.day(29, of: moon))
+                let land = InkLand(book, stretch: stretch)
+                let marks = Set((0..<land.pageCount).flatMap { land.page($0, on: .light).marks.map(\.base) })
+                XCTAssertEqual(marks.count, count, "every walk has its own, with \(count) walks at \(stretch)")
+                for number in 0..<land.pageCount {
+                    let page = land.page(number, on: .light)
+                    for mark in page.marks {
+                        XCTAssertGreaterThanOrEqual(mark.height, 60)
+                        let top = mark.base + mark.height, left = mark.x - 90, right = mark.x + 90
+                        for words in land.words where words.right > left && words.left < right {
+                            XCTAssertFalse(words.bottom < top && words.top > mark.base, "\(count) walks at \(stretch): words at \(words.top)")
+                        }
+                        for water in page.waters where water.x + water.width / 2 > left && water.x - water.width / 2 < right {
+                            XCTAssertFalse(water.up - 60 < top && water.up + 60 > mark.base, "water at \(water.up)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func testAnIntentionNeedsRoomAndIsLeftOutInTheLargestText() {
+        let walks = EmakiWalks.moon(moon, count: 1) { walk, _ in
+            (walk.line, walk.intention) = (EmakiWalks.loop, "Slowly, before the year ends")
+        }
+        let book = EmakiBook(walks, ledger: EmakiLedger(), wishes: EmakiWishes(), now: EmakiWalks.day(28, of: moon))
+        XCTAssertEqual(InkLand(book).places[0].intention, "Slowly, before the year ends")
+        XCTAssertGreaterThan(InkLand(book).words[0].top - InkLand(book).words[0].bottom, 100)
+        XCTAssertNil(InkLand(book, stretch: 1.3).places[0].intention)
+    }
+
+    func testEachWalkIsFoundByItsHeight() {
+        let land = land(walks(9, of: moon - 1) + walks(4, of: moon))
+        for (index, place) in land.places.enumerated() {
+            XCTAssertEqual(land.place(at: place.up + 30, within: 40), index)
+            XCTAssertNil(land.place(at: place.up + 90, within: 40))
+        }
+        XCTAssertNil(land.place(at: land.height + 500, within: 40))
+    }
 }

@@ -148,7 +148,8 @@ final class EmakiCanvas {
 
     /// Like `press`, with the ink pooling, so a flat silhouette reads as one loaded brush.
     func pool(_ pigment: EmakiPigment, _ strength: Double, _ box: Box) {
-        let x0 = Double(max(0, Int(box.x0))), y0 = Double(max(0, Int(box.y0)))
+        // One sheet of a longer painting may show only the lower half of a shape, which pools as the whole does.
+        let x0 = Double(max(0, Int(box.x0))), y0 = isWindow ? box.y0.rounded(.down) : Double(max(0, Int(box.y0)))
         let scale = 110 / (box.y1 - box.y0), noise = self.noise, top = self.top
         consume(box) { index, x, y, alpha in
             let lx = Double(x) - x0, ly = Double(y) - y0

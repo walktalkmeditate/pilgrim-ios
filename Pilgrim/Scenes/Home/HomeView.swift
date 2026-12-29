@@ -94,7 +94,7 @@ struct HomeView: View {
     private var journal: some View {
         if isInk {
             InkJournalView(
-                onOpenWalk: { selectedWalk = viewModel.walk(for: $0) }, onOpenSeals: { showGoshuin = true }, latestWalk: viewModel.walks.first,
+                walk: { viewModel.walk(for: $0) }, onOpenWalk: { selectedWalk = viewModel.walk(for: $0) }, onOpenSeals: { showGoshuin = true }, latestWalk: viewModel.walks.first,
                 renewals: renewals)
                 .id(unitKey)
                 .toolbarBackground(.hidden, for: .navigationBar)

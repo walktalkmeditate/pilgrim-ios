@@ -17,6 +17,9 @@ final class InkJournal {
     private(set) var paper = InkPaper.light
     @ObservationIgnored private var stretch = 1.0
     @ObservationIgnored private var readings = 0
+    /// Two colors for the photos whose flowers grow on the land, and whether every photo has been looked at.
+    @ObservationIgnored private var colors: [String: [[Double]]] = [:]
+    @ObservationIgnored private var hasLookedAtPhotos = false
     @ObservationIgnored private var roll: EmakiRoll?
     /// Nil until the screen has said what it shows. Before that the wrong end of the land would be painted first.
     @ObservationIgnored private var shown: ClosedRange<Int>?
@@ -34,6 +37,7 @@ final class InkJournal {
     /// A page may still show the walk that is gone.
     private func startOver() {
         images = [:]
+        colors = [:]
         Task { await open() }
     }
 
@@ -43,7 +47,10 @@ final class InkJournal {
         do {
             let roll = try await studio.open(now: now)
             // Another reading began after this one and knows more, even when it finished first.
-            if reading == readings { lay(out: roll) }
+            guard reading == readings else { return }
+            if colors.isEmpty { colors = roll.colors }
+            hasLookedAtPhotos = false
+            lay(out: roll)
         } catch is CancellationError {
         } catch {
             guard reading == readings else { return }
@@ -53,7 +60,7 @@ final class InkJournal {
     }
 
     private func lay(out roll: EmakiRoll) {
-        let opened = InkLand(roll.book, stretch: stretch)
+        let opened = InkLand(roll.book, shared: roll.shared, colors: colors, stretch: stretch)
         if opened != land { images = kept(from: land, in: opened) }
         (land, self.roll) = (opened, roll)
         state = opened.places.isEmpty ? .empty : .open
@@ -78,6 +85,14 @@ final class InkJournal {
             if let roll { lay(out: roll) }
         }
     }
+
+    /// One walk with a painting of its own. Nil when it is no longer on the land.
+    func scene(of walk: UUID) -> InkScene? {
+        guard let land, let roll else { return nil }
+        return InkScene(of: walk, in: roll, on: land, paper: paper)
+    }
+
+    func image(of scene: InkScene) async -> CGImage? { await studio.image(of: scene) }
 
     /// Called while scrolling, with the pages that can be seen. Whatever is under way is finished first, because a page thrown
     /// away with every step would leave the land bare for as long as the scrolling lasts.
@@ -117,6 +132,14 @@ final class InkJournal {
                 let image = await studio.image(of: land.page(number, on: paper), edition: edition)
                 if Task.isCancelled { return }
                 if let image, wanted.contains(number) { images[number] = image } else if image == nil { failed.insert(number) }
+            } else if !hasLookedAtPhotos {
+                // Whoever opens the Journal sees the land first, and then the flowers come up.
+                guard let found = await studio.flowers(in: roll), !Task.isCancelled else { return }
+                hasLookedAtPhotos = true
+                if found != colors {
+                    colors = found
+                    return lay(out: roll)
+                }
             } else if let number = later.popLast() {
                 _ = await studio.prepare(land.page(number, on: paper), edition: edition)
             } else {

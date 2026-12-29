@@ -2,6 +2,9 @@ import SwiftUI
 
 /// The Journal with Ink on.
 struct InkJournalView: View {
+    /// The walk itself, with its recordings.
+    let walk: (UUID) -> Walk?
+    /// Opens the whole summary of a walk.
     let onOpenWalk: (UUID) -> Void
     let onOpenSeals: () -> Void
     let latestWalk: Walk?
@@ -9,6 +12,8 @@ struct InkJournalView: View {
     let renewals: Int
 
     @State private var journal = InkJournal()
+    @State private var opened: UUID?
+    @Environment(\.accessibilityReduceMotion) private var isStill
     @EnvironmentObject private var appearance: AppearanceManager
     @Environment(\.colorScheme) private var scheme
 
@@ -21,7 +26,10 @@ struct InkJournalView: View {
             Color(uiColor: InkColors.paper(paper)).ignoresSafeArea()
             switch journal.state {
             case .opening: EmptyView()
-            case .open: InkLandView(journal: journal, latestWalk: latestWalk, onOpenWalk: onOpenWalk, onOpenSeals: onOpenSeals).ignoresSafeArea()
+            case .open: 
+                InkLandView(journal: journal, latestWalk: latestWalk, onOpenWalk: open, onOpenSeals: onOpenSeals)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(opened != nil)
             case .empty: words("Your first walk will be painted here.")
             case .failed:
                 words("The Journal could not be opened. Your walks are safe.")
@@ -32,11 +40,24 @@ struct InkJournalView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
         }
+        .overlay {
+            // Gone from the land means closed, too: it may have been released or deleted from its summary.
+            if let opened, let scene = journal.scene(of: opened), let walk = walk(opened) {
+                InkWalkView(scene: scene, walk: walk, journal: journal, onClose: close) { onOpenWalk(opened) }
+                    .id(opened)
+                    .transition(isStill ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+            }
+        }
+        .toolbar(opened == nil ? .automatic : .hidden, for: .navigationBar)
         .onChange(of: paper, initial: true) { journal.use(paper, stretch: stretch) }
         .onChange(of: textSize) { journal.use(paper, stretch: stretch) }
         .task(id: renewals) { await journal.open() }
         .onDisappear { journal.rest() }
     }
+
+    private func open(_ walk: UUID) { withAnimation(.easeOut(duration: 0.45)) { opened = walk } }
+
+    private func close() { withAnimation(.easeOut(duration: 0.35)) { opened = nil } }
 
     private var stretch: Double {
         switch textSize {

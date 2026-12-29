@@ -67,6 +67,12 @@ extension EmakiStage {
             let column = Int(px), row = Int(py)
             return line.columns.contains(column) && line.rows.contains(row) && line.isWater[line.place(column, row)]
         }
+        if canvas.isWindow {
+            // This sheet may show only half of it, and what floats on it must float on both halves alike.
+            return EmakiLake(outline: outline, x: x, y: y, width: width, tilt: tilt, scale: scale) { px, py in
+                Self.floats(CGPoint(px, py), on: outline, halfWidth: halfWidth, from: 9 * scale)
+            }
+        }
         return EmakiLake(outline: outline, x: x, y: y, width: width, tilt: tilt, scale: scale) { px, py in
             let column = Int(px), row = Int(py)
             guard px > Double(line.columns.lowerBound), px < Double(line.columns.upperBound),
@@ -74,6 +80,20 @@ extension EmakiStage {
             let place = line.place(column, row)
             return line.isWater[place] && Double(line.distance.values[place]) > 9 * scale
         }
+    }
+
+    /// Whether a point is on the water and at least this far from its shore.
+    private static func floats(_ point: CGPoint, on outline: [CGPoint], halfWidth: Double?, from shore: Double) -> Bool {
+        var nearest = Double.infinity, isInside = false
+        for index in outline.indices {
+            let next = halfWidth == nil ? (index + 1) % outline.count : min(index + 1, outline.count - 1)
+            let a = outline[index], b = outline[next], dx = b.x - a.x, dy = b.y - a.y, length = dx * dx + dy * dy
+            let t = length == 0 ? 0 : EmakiMath.clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / length)
+            nearest = min(nearest, hypot(point.x - a.x - t * dx, point.y - a.y - t * dy))
+            if (a.y > point.y) != (b.y > point.y), point.x < a.x + (point.y - a.y) / (b.y - a.y) * dx { isInside.toggle() }
+        }
+        if let halfWidth { return nearest < halfWidth - shore }
+        return isInside && nearest > shore
     }
 
     private func shore(of route: [[Double]], x: Double, y: Double, width: Double, tilt: Double) -> [CGPoint] {

@@ -113,7 +113,7 @@ extension EmakiStage {
         canvas.rows(EmakiMath.span(y - radiusY * 2, y + radiusY * 2, limit: EmakiCanvas.height)) { row in
             for column in columns {
                 let dx = (Double(column) - x) / radiusX, dy = (Double(row) - y) / radiusY
-                let cloud = 0.6 + 0.8 * noise(Double(column) * 0.008, Double(row) * 0.02)
+                let cloud = 0.6 + 0.8 * noise(Double(column) * 0.008, (Double(row) + canvas.top) * 0.02)
                 canvas.lift(row * EmakiCanvas.width + column, amount * exp(-(dx * dx + dy * dy) * 1.5) * cloud, paper)
             }
         }

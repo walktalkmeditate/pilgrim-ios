@@ -10,6 +10,13 @@ struct InkLand: Equatable, Sendable {
         /// A released walk has no route left, and a very short one never had a shape.
         let hasWater: Bool
         let width: Double
+        /// Nil where it is left out, too.
+        let intention: String?
+        var trace: InkTrace?
+        var visits = 1
+        /// How much of the page's height the water takes, up and down from its middle.
+        var half: Double { hasWater ? width * 0.39 : 0 }
+        var isLeft: Bool { x < 500 }
     }
 
     struct Moon: Equatable, Sendable {
@@ -36,6 +43,8 @@ struct InkLand: Equatable, Sendable {
         /// From the last walk up to the top of its moon.
         static let sky = 760.0, noSky = 300.0
         static let emptyMoon = 660.0
+        /// For each line of an intention.
+        static let line = 24.0
         /// As tall as a tall screen. Under a single walk there would otherwise be nothing.
         static let least = 2500.0
     }
@@ -52,19 +61,24 @@ struct InkLand: Equatable, Sendable {
     static let headroom = 600.0
     private var passes: [InkPage.Pass] { moons.filter(\.hasSky).map(\.pass) }
 
+    /// `shared` are the walks with a page that can still be opened, and `colors` two colors for each photo that is still there.
     /// `stretch` makes room for larger words: twice the text needs more land, not smaller walks.
-    init(_ book: EmakiBook, stretch: Double = 1) {
+    init(_ book: EmakiBook, shared: Set<UUID> = [], colors: [String: [[Double]]] = [:], stretch: Double = 1) {
+        let traces = InkTraces.all(in: book, shared: shared, colors: colors), visits = book.visitsSoFar
         var up = max(0, Room.least - Self.height(of: book, stretch: stretch)), waters = 0, dots = 0
         for leaf in book.leaves {
             let foot = moons.isEmpty ? 0 : up, isNewest = leaf.moon == book.leaves.last?.moon, lunation = LunationCalendar.lunation(at: leaf.moon)
             up += moons.isEmpty ? Room.first : Room.foot
-            for walk in book.walks[leaf.range] {
-                let route = walk.isReleased ? nil : walk.line, room = (route == nil ? Room.dot : Room.water) * stretch
+            for index in leaf.range {
+                let walk = book.walks[index]
+                let route = walk.isReleased ? nil : walk.line, room = Self.room(for: walk, stretch: stretch)
+                let intention = Self.intention(of: walk, stretch: stretch)
                 // Water takes turns with water, or a run of dots would push it all to one side.
                 let left = (route == nil ? dots : waters).isMultiple(of: 2)
                 places.append(Place(
                     walk: walk, moon: leaf.moon, x: left ? 218 : 782, up: up + room - (route == nil ? Room.dot : Room.water) * 0.45, hasWater: route != nil,
-                    width: 185 + 85 * EmakiMath.clamp(walk.km / 12)))
+                    width: 185 + 85 * EmakiMath.clamp(walk.km / 12),
+                    intention: intention, trace: traces[walk.id], visits: visits[index]))
                 if route != nil { painted[walk.id] = EmakiBook.painted(walk, at: 0, sun: 12) { _ in nil } }
                 if route == nil { dots += 1 } else { waters += 1 }
                 up += room
@@ -75,18 +89,18 @@ struct InkLand: Equatable, Sendable {
                 dayOfYear: EmakiAlmanac.dayOfYear(lunation, isSouthern: leaf.decided.isSouthern),
                 sunElevation: leaf.decided.sun, isSouthern: leaf.decided.isSouthern))
         }
-        words = places.map { Self.words(of: $0, trail: trail(at: $0.up), stretch: stretch) }
+        words = places.map { words(of: $0, stretch: stretch) }
         words += moons.map { moon in
             let (left, right) = !moon.hasSky ? (72.0, 430.0) : (moon.isMoonLeft ? (278, 640) : (360, 720))
             return Words(left: left, right: right, top: moon.title, bottom: moon.title - 120 * (1 + (stretch - 1) * 1.6))
         }
     }
 
-    private static func words(of place: Place, trail: Double, stretch: Double) -> Words {
-        // Large words stand on two lines.
-        let height = 46 + (stretch - 1) * 245
+    private func words(of place: Place, stretch: Double) -> Words {
+        // Large words stand on two lines, and an intention on one or two of its own.
+        let height = 48 + (stretch - 1) * 245 + Self.lines(of: place.intention) * 58
         if place.hasWater { return Words(left: place.x - 150, right: place.x + 150, top: place.up - 92, bottom: place.up - 92 - height) }
-        let middle = place.x < 500 ? trail - 175 : trail + 175
+        let middle = wordsMiddle(of: place)
         return Words(left: middle - 130, right: middle + 130, top: place.up + height / 2, bottom: place.up - height / 2)
     }
 
@@ -96,17 +110,80 @@ struct InkLand: Equatable, Sendable {
         return (leaf.range.isEmpty ? Room.emptyMoon - Room.foot : Room.sky) + (stretch - 1) * 600
     }
 
+    /// In the largest text it would push everything else off the page. The opened walk has it.
+    private static func intention(of walk: EmakiWalk, stretch: Double) -> String? { stretch > 1 || walk.isReleased ? nil : walk.intention }
+
+    /// As it stands on the land, in one line or two.
+    private static func lines(of intention: String?) -> Double { intention.map { $0.count > 18 ? 2 : 1 } ?? 0 }
+
+    /// What a walk needs from the one below it.
+    private static func room(for walk: EmakiWalk, stretch: Double) -> Double {
+        (walk.isReleased || walk.line == nil ? Room.dot : Room.water) * stretch + lines(of: intention(of: walk, stretch: stretch)) * Room.line
+    }
+
     private static func height(of book: EmakiBook, stretch: Double) -> Double {
         book.leaves.reduce(Room.first - Room.foot) { height, leaf in
-            let walks = book.walks[leaf.range].reduce(0.0) { $0 + ($1.isReleased || $1.line == nil ? Room.dot : Room.water) * stretch }
+            let walks = book.walks[leaf.range].reduce(0.0) { $0 + room(for: $1, stretch: stretch) }
             return height + Room.foot + walks + head(of: leaf, isNewest: leaf.moon == book.leaves.last?.moon, stretch: stretch)
         }
     }
 
     static func == (a: Self, b: Self) -> Bool { a.moons == b.moons && a.places == b.places }
 
+    /// The walk that lies this high, give or take a little.
+    func place(at up: Double, within reach: Double) -> Int? {
+        // In order of height, so half of them can be left out each time.
+        var low = 0, high = places.count
+        while low < high {
+            let middle = (low + high) / 2
+            if places[middle].up < up - reach { low = middle + 1 } else { high = middle }
+        }
+        return low < places.count && places[low].up <= up + reach ? low : nil
+    }
+
     /// How far across the page the trail is.
     func trail(at up: Double) -> Double { InkPage.trail(at: up, passes) }
+
+    /// Under the water, or beside the trail where there is none, clear of its bends.
+    func wordsMiddle(of place: Place) -> Double {
+        if place.hasWater { return place.x }
+        let bends = stride(from: -70.0, through: 70, by: 35).map { trail(at: place.up + $0) }
+        return place.isLeft ? (bends.min() ?? 500) - 178 : (bends.max() ?? 500) + 178
+    }
+
+    // MARK: - What stands beside a walk
+
+    /// Across the trail from its walk, in the free land between what lies above and below. Nil where nothing would fit.
+    private func mark(of index: Int, dayOfYear: Double) -> InkPage.Mark? {
+        let place = places[index]
+        guard let trace = place.trace else { return nil }
+        let x: Double = place.isLeft ? 850 : 150, reach = 100.0
+        var top = place.up + 130, foot = place.up - 165
+        for near in max(0, index - 3)...min(places.count - 1, index + 3) where near != index {
+            let other = places[near], words = words[near]
+            var taken: [ClosedRange<Double>] = []
+            if words.right > x - reach, words.left < x + reach { taken.append(words.bottom...words.top) }
+            if other.hasWater, abs(other.x - x) < reach + other.width / 2 { taken.append(other.up - other.half...other.up + other.half) }
+            for span in taken {
+                if near > index { top = min(top, span.lowerBound - 14) } else { foot = max(foot, span.upperBound + 16) }
+            }
+        }
+        let height = min(165, top - foot)
+        guard height >= 60 else { return nil }
+        return InkPage.Mark(x: x, base: foot, height: height, trace: trace, dayOfYear: dayOfYear, seed: Self.seed(of: place.walk))
+    }
+
+    /// Only a real conversation puts birds in the air.
+    private func birds(of index: Int) -> InkPage.Birds? {
+        let place = places[index]
+        guard place.walk.talkMinutes > 2 else { return nil }
+        let middle = (words[index].left + words[index].right) / 2
+        return InkPage.Birds(
+            x: place.hasWater ? place.x + (place.isLeft ? 40 : -40) : middle, up: place.hasWater ? place.up + place.half + 34 : words[index].top + 40,
+            minutes: min(place.walk.talkMinutes, 80), seed: Self.seed(of: place.walk))
+    }
+
+    static func seed(of walk: EmakiWalk) -> Int { Int(walk.id.uuid.0) << 8 | Int(walk.id.uuid.1) }
 
     /// How far a moon still lights the land at night, from the top of its sky.
     private static let moonlight = (above: 460.0, below: 960.0)
@@ -117,8 +194,9 @@ struct InkLand: Equatable, Sendable {
         let bottom = Double(number) * InkPage.height, top = bottom + InkPage.height
         func shows(_ up: Double, above: Double, below: Double) -> Bool { up + above > bottom && up - below < top }
         // Higher up is farther away.
-        let near = moons.reversed().filter { $0.top + 400 > bottom && $0.foot - 400 < top }
+        let near = moons.reversed().filter { $0.top + 460 > bottom && $0.foot - 460 < top }
         let days = Dictionary(uniqueKeysWithValues: near.map { ($0.index, $0.dayOfYear) })
+        let beside = places.indices.filter { shows(places[$0].up, above: 420, below: 420) }
         let here = places.filter { shows($0.up, above: 200, below: 200) }
         return InkPage(
             number: number, paper: paper,
@@ -128,10 +206,15 @@ struct InkLand: Equatable, Sendable {
             hills: near.flatMap { InkHills.of($0, words: words) }.filter { shows($0.base, above: $0.height * 1.5, below: $0.height * 0.6 + 40) },
             waters: here.compactMap { place in
                 guard let walk = painted[place.walk.id], let day = days[place.moon] else { return nil }
-                return .init(x: place.x, up: place.up, width: place.width, dayOfYear: day, walk: walk)
+                return .init(
+                    x: place.x, up: place.up, width: place.width, dayOfYear: day, walk: walk, visits: place.visits,
+                    isMirror: place.walk.sitMinutes >= 5)
             },
             passes: passes.filter { shows($0.up, above: InkPage.passReach + 120, below: InkPage.passReach + 120) },
             trailFrom: max(0, bottom - 120), trailTo: min(height + 600, top + 120),
-            dots: here.map(\.up).filter { shows($0, above: 20, below: 20) })
+            dots: here.map(\.up).filter { shows($0, above: 20, below: 20) },
+            marks: beside.reversed().compactMap { index in days[places[index].moon].flatMap { mark(of: index, dayOfYear: $0) } }
+                .filter { shows($0.base, above: $0.height * 1.6 + 20, below: 60) },
+            birds: beside.reversed().compactMap(birds).filter { shows($0.up, above: 300, below: 300) })
     }
 }

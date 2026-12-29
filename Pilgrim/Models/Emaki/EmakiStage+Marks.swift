@@ -9,7 +9,7 @@ extension SIMD3 where Scalar == Double {
 
 extension EmakiStage {
 
-    func paintGate(x: Double, y: Double, height h: Double, tone: Double) {
+    func paintGate(x: Double, y: Double, height h: Double, tone: Double, pigment: EmakiPigment = .gateRed) {
         let box = EmakiCanvas.Box(x0: x - h, y0: y - h * 1.2, x1: x + h, y1: y + 6), brush = self.brush
         func beam(_ a: Double, _ b: Double, _ c: Double, _ d: Double, _ width: Double) {
             brush.setLineWidth(width * h)
@@ -35,7 +35,7 @@ extension EmakiStage {
         body()
         canvas.wipe(canvas.paper, 0.97, box)
         body()
-        canvas.press(.gateRed, tone * 1.35, box, grain: 0.22)
+        canvas.press(pigment, tone * 1.35, box, grain: 0.22)
         brush.setAlpha(1)
         roof(0.045, 0.034)
         beam(-0.364, 0.004, -0.359, -0.075, 0.082)
@@ -201,8 +201,8 @@ extension EmakiStage {
     }
 
     /// Standing stones: one for each waypoint, up to seven, smaller toward the edges.
-    func paintStones(_ count: Int, x: Double, y: Double, scale s: Double) {
-        let r = chance(5), shown = min(7, count)
+    func paintStones(_ count: Int, x: Double, y: Double, scale s: Double, _ stream: EmakiRandom? = nil) {
+        let r = stream ?? chance(5), shown = min(7, count)
         let box = EmakiCanvas.Box(x0: x - 200 * s, y0: y - 80 * s, x1: x + 200 * s, y1: y + 20 * s)
         let stones = (0..<shown).map { index -> CGPath in
             let o = Double(index) - Double(shown - 1) / 2

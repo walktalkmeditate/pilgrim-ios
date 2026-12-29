@@ -133,6 +133,22 @@ final class InkJournalTests: XCTestCase {
         XCTAssertFalse(light === journal.images[0])
     }
 
+    /// The land is there first. Then the photos are looked at, and only their pages are painted again.
+    func testFlowersComeUpInTheColorsOfThePhotos() async throws {
+        fakes.photos = ["here": true, "elsewhere": false]
+        fakes.walks[5].photos = ["here"]
+        fakes.walks[6].photos = ["elsewhere"]
+        fakes.walks[7].photos = ["deleted"]
+        let journal = await opened(), last = try XCTUnwrap(journal.land).pageCount - 1
+        XCTAssertNil(journal.land?.places[5].trace, "nobody has looked at the photo yet")
+        journal.show(last...last)
+        try await wait { journal.land?.places[5].trace?.kind == .flowers }
+        XCTAssertEqual(journal.land?.places[5].trace?.colors, [[200, 80, 90], [250, 220, 60]])
+        XCTAssertNil(journal.land?.places[6].trace)
+        XCTAssertNil(journal.land?.places[7].trace)
+        try await wait { files.count == last + 1 }
+    }
+
     func testInkIsOffUntilSomeoneChoosesIt() {
         UserPreferences.inkEnabled.delete()
         XCTAssertFalse(UserPreferences.inkEnabled.value)

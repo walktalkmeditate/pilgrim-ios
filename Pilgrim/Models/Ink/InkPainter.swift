@@ -8,7 +8,7 @@ enum InkPainter {
 
     static let paper = EmakiPigment(0.953, 0.943, 0.913)
     /// Water at night holds more light than the land around it.
-    private static let nightWater = EmakiPigment(0.52, 0.6, 0.7)
+    static let nightWater = EmakiPigment(0.52, 0.6, 0.7)
 
     private static let nightTrail = EmakiPigment(0.52, 0.52, 0.48)
 
@@ -39,6 +39,10 @@ enum InkPainter {
         }
         paintDots(of: page, on: stage)
         let isNight = page.paper != .light
+        for mark in page.marks {
+            stage.ground = .on(day: mark.dayOfYear)
+            stage.veiled(isNight ? nightWater : paper) { stage.paint(mark, y: page.top - mark.base, on: land(on: page.paper), isNight: isNight) }
+        }
         for water in page.waters {
             stage.ground = .on(day: water.dayOfYear)
             if isNight {
@@ -47,7 +51,20 @@ enum InkPainter {
                 paint(water, of: page, on: stage, tone: 1.1)
             }
         }
+        for birds in page.birds {
+            let y = page.top - birds.up, isFlock = birds.minutes > 30, r = EmakiRandom(birds.seed)
+            if isNight { stage.veiled(nightWater) { stage.paintVeil(x: birds.x, y: y, radiusX: 110, radiusY: 44, amount: 0.4) } }
+            (isFlock ? stage.paintMurmur : stage.paintBirds)(birds.minutes, birds.x, y, isFlock ? 0 : 0.2, r)
+        }
         return canvas.image()
+    }
+
+    static func land(on paper: InkPaper) -> EmakiPigment {
+        switch paper {
+        case .light: Self.paper
+        case .dark: EmakiPigment(0.2, 0.265, 0.33)
+        case .constellation: EmakiPigment(0.135, 0.17, 0.31)
+        }
     }
 
     private static func paint(_ water: InkPage.Water, of page: InkPage, on stage: EmakiStage, tone: Double) {
@@ -55,7 +72,16 @@ enum InkPainter {
         let across = (xs.max() ?? 0) - (xs.min() ?? 0), down = (ys.max() ?? 0) - (ys.min() ?? 0)
         // A loop keeps the proportions it was walked in, a little flattened, as land is from a hill.
         let tilt = water.walk.isLoop ? EmakiMath.clamp(across > 0 ? down / across * 0.8 : 0.5, 0.2, 0.75) : 0.8
-        stage.paintLake(water.walk, x: water.x, y: page.top - water.up, width: water.width, tilt: tilt, depth: 0.5, tone: tone)
+        let y = page.top - water.up
+        guard water.walk.isLoop else {
+            stage.paintLake(water.walk, x: water.x, y: y, width: water.width, tilt: tilt, depth: water.visits < 3 ? 0.5 : 0.8, tone: tone)
+            return
+        }
+        // A third visit deepens it, and from the seventh on it begins to grow.
+        let lake = water.visits < 3
+            ? stage.paintLake(water.walk, x: water.x, y: y, width: water.width, tilt: tilt, depth: 0.5, tone: tone)
+            : stage.paintReturningLake(water.walk, x: water.x, y: y, width: water.width, tilt: tilt, visits: water.visits, tone: tone)
+        if water.isMirror, water.visits < 108 { stage.paintMoon(in: lake, scale: water.width / 760 * 1.25) }
     }
 
     private static func paintTrail(of page: InkPage, on stage: EmakiStage, tone: Double) {
@@ -85,7 +111,7 @@ enum InkPainter {
     }()
 
     /// The stage wants a month, but everything that would come from it is in the page already.
-    private static let blank = EmakiMonth(
+    static let blank = EmakiMonth(
         id: 0, dayOfYear: 1, sunElevation: 12, temperature: 15, humidity: 60, visits: 0, returningWalk: nil, rule: nil,
         visitor: nil, visitorWalk: nil, meteors: false, supermoon: false, winterSolstice: false, turningPigment: nil,
         element: nil, sign: nil, tree: nil, walks: [], released: [], seats: nil, places: nil)

@@ -208,10 +208,10 @@ private final class InkSealTag: UIControl {
 
 /// A seal as it comes out on wood: in vermilion, with its fine lines thick enough to be read this small.
 enum InkSealPrint {
-    static func image(of seal: UIImage) -> UIImage {
+    static func image(of seal: UIImage, onDark: Bool = false) -> UIImage {
         let size = CGSize(width: 72, height: 72), format = UIGraphicsImageRendererFormat()
         format.scale = 3
-        let ink = seal.withTintColor(UIColor(red: 0.62, green: 0.16, blue: 0.1, alpha: 1))
+        let ink = seal.withTintColor(onDark ? UIColor(red: 0.93, green: 0.45, blue: 0.36, alpha: 1) : UIColor(red: 0.62, green: 0.16, blue: 0.1, alpha: 1))
         return UIGraphicsImageRenderer(size: size, format: format).image { _ in
             for (x, y) in [(0, 0), (0.4, 0), (-0.4, 0), (0, 0.4), (0, -0.4)] {
                 ink.draw(in: CGRect(origin: CGPoint(x: x, y: y), size: size), blendMode: .normal, alpha: 1)

@@ -43,6 +43,29 @@ final class InkPainterTests: XCTestCase {
         XCTAssertLessThanOrEqual(above.difference(1499, to: below, 0), inside * 1.1 + 0.1)
     }
 
+    /// Everything a walk can leave, set down again and again until some of it lies on an edge.
+    func testWhatWalksLeftHasNoEdgeEither() throws {
+        let colors: [[Double]] = [[200, 80, 90], [250, 220, 60]]
+        for paper in [InkPaper.light, .dark] {
+            for (index, kind) in InkTrace.Kind.allCases.enumerated() {
+                func page(_ number: Int) -> InkPage {
+                    var page = InkPage(number: number, paper: paper, skies: [], hills: [], waters: [], passes: [], trailFrom: 0, trailTo: 0, dots: [])
+                    page.marks = [InkPage.Mark(
+                        x: 850, base: InkPage.height - 60, height: 150, trace: InkTrace(kind: kind, amount: 4, colors: colors), dayOfYear: 200, seed: index)]
+                    page.birds = [InkPage.Birds(x: 300, up: InkPage.height, minutes: index.isMultiple(of: 2) ? 12 : 60, seed: index)]
+                    return page
+                }
+                let upper = try Rows(XCTUnwrap(InkPainter.paint(page(1)))), lower = try Rows(XCTUnwrap(InkPainter.paint(page(0))))
+                let empty = try Rows(XCTUnwrap(InkPainter.paint(InkPage(
+                    number: 0, paper: paper, skies: [], hills: [], waters: [], passes: [], trailFrom: 0, trailTo: 0, dots: []))))
+                XCTAssertGreaterThan(lower.difference(46, to: empty, 46), 0.3, "\(kind) is painted")
+                let edge = upper.difference(1499, to: lower, 0)
+                let inside = (1380..<1499).map { upper.difference($0, to: upper, $0 + 1) } + (0..<40).map { lower.difference($0, to: lower, $0 + 1) }
+                XCTAssertLessThanOrEqual(edge, (inside.max() ?? 0) * 1.1 + 0.1, "\(kind) on \(paper)")
+            }
+        }
+    }
+
     func testTheSamePageIsAlwaysTheSamePicture() throws {
         let page = land().page(1, on: .light)
         let one = try Rows(XCTUnwrap(InkPainter.paint(page))), two = try Rows(XCTUnwrap(InkPainter.paint(page)))

@@ -87,6 +87,10 @@ enum DebugDataSeeder {
         }
     }
 
+    private static let intentions = [
+        "Slowly, before the year ends", "For my grandmother", "Listen more than I speak", "Follow the water", "Begin again"
+    ]
+
     static func seed(completion: @escaping (Int) -> Void) {
         let calendar = Calendar.current
         let now = Date()
@@ -113,7 +117,7 @@ enum DebugDataSeeder {
                     endDate: talkEnd,
                     duration: spec.talkMinutes * 60,
                     fileRelativePath: "debug/talk-\(spec.daysAgo).m4a",
-                    transcription: nil
+                    transcription: "She would have stopped at every gate to say hello."
                 ))
             }
 
@@ -136,7 +140,7 @@ enum DebugDataSeeder {
                 startDate: adjustedStart,
                 endDate: endDate,
                 isRace: false,
-                comment: nil,
+                comment: spec.daysAgo % 3 == 0 ? nil : intentions[spec.daysAgo % intentions.count],
                 isUserModified: false,
                 finishedRecording: true,
                 heartRates: [],

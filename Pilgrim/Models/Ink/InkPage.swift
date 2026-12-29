@@ -24,6 +24,25 @@ struct InkPage: Codable, Equatable {
     struct Water: Codable, Equatable {
         var x, up, width, dayOfYear: Double
         var walk: EmakiMonth.Walk
+        /// How often this place had been walked by then. Water that is walked to again deepens, and later flowers.
+        var visits = 1
+        /// Whoever sat still beside it made it a mirror, and it holds the moon.
+        var isMirror = false
+    }
+
+    /// What a walk left beside its water, standing on `base`.
+    struct Mark: Codable, Equatable {
+        var x, base, height: Double
+        var trace: InkTrace
+        var dayOfYear: Double
+        /// From the walk, so that its tree always grows the same way.
+        var seed: Int
+    }
+
+    /// What was said on a walk, in the air over it.
+    struct Birds: Codable, Equatable {
+        var x, up, minutes: Double
+        var seed: Int
     }
 
     /// Where the trail goes over the mountain beside a moon.
@@ -41,6 +60,9 @@ struct InkPage: Codable, Equatable {
     var trailFrom, trailTo: Double
     /// Walks without water are a dot on the trail, and so is the place where water belongs to it.
     var dots: [Double]
+    /// From the farthest to the nearest.
+    var marks: [Mark] = []
+    var birds: [Birds] = []
 
     var bottom: Double { Double(number) * Self.height }
     var top: Double { bottom + Self.height }

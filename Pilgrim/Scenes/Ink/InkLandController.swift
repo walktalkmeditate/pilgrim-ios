@@ -11,6 +11,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     private var signs: [Int: [UIView]] = [:]
     let branch = InkBranchView()
     private var lastOffset: CGFloat = 0
+    private var touched: Int?
     private var laid: (land: InkLand, width: CGFloat, paper: InkPaper, text: UIContentSizeCategory)?
 
     var onOpenSeals: () -> Void {
@@ -71,9 +72,26 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         // Only the hand moves the branch, and not a walk that is added above.
-        if scale > 0, scroll.isTracking || scroll.isDecelerating { branch.push((scroll.contentOffset.y - lastOffset) / scale) }
+        if scale > 0, scroll.isTracking || scroll.isDecelerating {
+            branch.push((scroll.contentOffset.y - lastOffset) / scale)
+            touch()
+        }
         lastOffset = scroll.contentOffset.y
         lay()
+    }
+
+    /// Walks are felt as they pass the middle of the screen, and gates and cairns have a touch of their own.
+    private func touch() {
+        guard let land = laid?.land, !UIAccessibility.isReduceMotionEnabled else { return }
+        let middle = land.height - (scroll.contentOffset.y + view.bounds.height / 2) / scale
+        guard let index = land.place(at: middle, within: 20 / scale), index != touched else { return }
+        touched = index
+        switch InkTouch(land.places[index]) {
+        case .gate: UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)
+        case .cairn: UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case .long: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        case .plain: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate: Bool) { if !willDecelerate { settle() } }
@@ -171,8 +189,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     private func sign(for place: InkLand.Place, in land: InkLand) -> UIView {
         let sign = InkWalkSign(place, paper: journal.paper) { [weak self] in self?.onOpenWalk($0) }
         let width = CGFloat(place.hasWater ? 330 : 300) * scale, water = CGFloat(place.hasWater ? 92 : 0) * scale
-        let trail = land.trail(at: place.up), left = place.x < 500
-        let middle = place.hasWater ? place.x : (left ? trail - 175 : trail + 175)
+        let middle = land.wordsMiddle(of: place)
         sign.waterHeight = water * 2
         let height = water * 2 + sign.wordsHeight(for: width)
         sign.frame = CGRect(

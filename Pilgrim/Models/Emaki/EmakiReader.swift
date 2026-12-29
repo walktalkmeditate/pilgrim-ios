@@ -46,6 +46,7 @@ enum EmakiReader {
         result.sitMinutes = sane(walk._meditateDuration.value / 60)
         result.talkMinutes = sane(walk._talkDuration.value / 60)
         if result.isReleased { return result }
+        result.intention = walk._comment.value.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
         result.climb = sane(walk._ascend.value)
         result.condition = walk._weatherCondition.value.flatMap(WeatherCondition.init)
         result.temperature = walk._weatherTemperature.value

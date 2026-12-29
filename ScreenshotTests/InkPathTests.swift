@@ -44,6 +44,19 @@ final class InkPathTests: ScreenshotTestCase {
         XCTAssertEqual(toggle.value as? String, value)
     }
 
+    private func openAWalk() {
+        let screen = app.frame
+        for _ in 0..<6 {
+            let walk = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ink_walk_'")).allElementsBoundByIndex.first {
+                $0.frame.minY > 90 && $0.frame.maxY < screen.height * 0.85 && $0.frame.midX < screen.width * 0.6
+            }
+            if let walk { walk.tap(); break }
+            app.scrollViews["ink_journal"].swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(app.buttons["ink_whole_walk"].waitForExistence(timeout: 10), "a touch on the water opens the walk")
+        Thread.sleep(forTimeInterval: 2)
+    }
+
     func testTheSwitchWorksAtOnceAndBothWays() {
         launch("light", ink: false)
         let dots = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'walk_dot_'"))
@@ -67,9 +80,14 @@ final class InkPathTests: ScreenshotTestCase {
         journal.swipeUp(velocity: .slow)
         Thread.sleep(forTimeInterval: 2)
         capture("ink_3_further")
-        let walk = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ink_walk_'")).allElementsBoundByIndex.first { $0.isHittable }
-        walk?.tap()
-        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 10), "a touch on the water opens the walk")
+        openAWalk()
+        capture("ink_a_opened")
+        app.buttons["ink_whole_walk"].tap()
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 10), "and the rest is one touch away")
+        app.buttons["Done"].firstMatch.tap()
+        app.buttons["ink_close_walk"].tap()
+        XCTAssertTrue(app.buttons["goshuin_fab"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["ink_whole_walk"].exists)
     }
 
     func testAtNight() {
@@ -78,6 +96,8 @@ final class InkPathTests: ScreenshotTestCase {
         app.scrollViews["ink_journal"].swipeUp(velocity: .slow)
         Thread.sleep(forTimeInterval: 2)
         capture("ink_5_dark_below")
+        openAWalk()
+        capture("ink_b_opened_dark")
     }
 
     func testUnderTheStarsInTheLargestText() {
@@ -86,6 +106,10 @@ final class InkPathTests: ScreenshotTestCase {
         for _ in 0..<4 { app.scrollViews["ink_journal"].swipeUp(velocity: .slow) }
         Thread.sleep(forTimeInterval: 2)
         capture("ink_7_stars_moon")
+        openAWalk()
+        capture("ink_c_opened_stars")
+        app.scrollViews.firstMatch.swipeUp()
+        capture("ink_d_opened_stars_below")
     }
 
     func testTheSealHangsFromABranchAndOpensTheBook() {

@@ -7,6 +7,10 @@ struct EmakiRoll: Sendable {
     let book: EmakiBook
     /// See `EmakiShelf.edition`.
     let edition: Int
+    /// Walks with a page that can still be opened.
+    var shared: Set<UUID> = []
+    /// Two colors for each photo that was looked at before.
+    var colors: [String: [[Double]]] = [:]
 
     func leaf(of moon: Int) -> EmakiBook.Leaf? { book.leaves.first { $0.moon == moon } }
 
@@ -33,6 +37,8 @@ actor EmakiStudio {
         var colors: @Sendable (String) -> [[Double]]?
         var paint: @Sendable (EmakiComposition) -> EmakiPainting?
         var paintPage: @Sendable (InkPage) -> CGImage? = { InkPainter.paint($0) }
+        var paintScene: @Sendable (InkScene) -> CGImage? = { InkPainter.paint($0) }
+        var isShared: @Sendable (UUID) -> Bool = { ShareService.cachedShare(for: $0).map { !$0.isExpired } ?? false }
 
         static let standard = Sources(
             walks: { try await EmakiReader.walks(in: DataManager.dataStack, archived: $0, known: $1, keep: $2) },
@@ -92,7 +98,8 @@ actor EmakiStudio {
                 known = Dictionary(walks.map { ($0.id, $0) }) { first, _ in first }
                 let ledger = shelf.ledger(), book = EmakiBook(walks, ledger: ledger, wishes: sources.wishes(), now: now)
                 if book.ledger != ledger { shelf.keep(book.ledger, edition: edition) }
-                return EmakiRoll(book: book, edition: edition)
+                return EmakiRoll(
+                    book: book, edition: edition, shared: Set(walks.map(\.id).filter(sources.isShared)), colors: shelf.colors())
             }
         }
     }
@@ -126,10 +133,31 @@ actor EmakiStudio {
         }
     }
 
+    /// Nil when it is no longer wanted. It is not kept: it takes a moment, and only one is ever looked at.
+    func image(of scene: InkScene) -> CGImage? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? sources.paintScene(scene) : nil }
+    }
+
     /// Paints a page for later. False when there was nothing to do.
     func prepare(_ page: InkPage, edition: Int) -> Bool {
         guard let key = EmakiShelf.key(page), !shelf.hasPage(page, key: key) else { return false }
         return image(of: page, edition: edition) != nil
+    }
+
+    /// Two colors for the first photo of each walk that is still there, for its flowers. Looks at photos nobody has looked at
+    /// yet, which takes a while. Nil when it was not wanted to the end.
+    func flowers(in roll: EmakiRoll) -> [String: [[Double]]]? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) {
+            var known = shelf.colors(), found: [String: [[Double]]] = [:]
+            for photo in roll.book.walks.lazy.filter({ !$0.isReleased }).compactMap(\.photos.first) {
+                guard EmakiWork.isWanted(), roll.edition == shelf.edition else { return nil }
+                guard sources.presence(photo) == .here else { continue }
+                if known[photo] == nil { known[photo] = sources.colors(photo) }
+                found[photo] = known[photo]
+            }
+            if known != shelf.colors() { shelf.keep(known, edition: roll.edition) }
+            return found
+        }
     }
 
     private func colors(of leaf: EmakiBook.Leaf, in roll: EmakiRoll) -> (String) -> [[Double]]? {

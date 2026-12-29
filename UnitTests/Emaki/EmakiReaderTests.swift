@@ -55,6 +55,15 @@ final class EmakiReaderTests: XCTestCase {
         XCTAssertEqual(walk.line, EmakiLine(fixes))
     }
 
+    func testTheIntentionComesAlongUntilTheWalkIsReleased() async throws {
+        let id = try save { $0._comment .= "  For my grandmother\n" }
+        try save(at: EmakiWalks.day(4, of: 330)) { $0._comment .= "  " }
+        let walks = try await EmakiReader.walks(in: stack, archived: [])
+        XCTAssertEqual(walks.map(\.intention), ["For my grandmother", nil])
+        let released = try await EmakiReader.walks(in: stack, archived: [id.uuidString])
+        XCTAssertNil(released[0].intention)
+    }
+
     func testOnlyItsOwnRoute() async throws {
         try save(at: EmakiWalks.day(1, of: 330), fixes: EmakiWalks.fixes(EmakiWalks.circle()))
         try save(at: EmakiWalks.day(2, of: 330), fixes: EmakiWalks.fixes(EmakiWalks.straight()))
