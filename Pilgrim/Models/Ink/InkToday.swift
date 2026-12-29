@@ -63,7 +63,9 @@ struct InkToday: Equatable, Sendable {
     /// Where the trail comes into sight, and whoever is on it now.
     var farthest: (x: Double, y: Double) { (trail(at: trailStart), trailStart - 5) }
     /// The lantern for a walk on this day in another year, afloat on the water, or beside the trail where there is none.
-    var floating: (x: Double, y: Double) { (650, room.stand - 250) }
+    var floating: (x: Double, y: Double) { (735, room.stand - 250) }
+    /// Its words stand to the left of it, clear of what a walk left on the right.
+    static let floatingWords = 650.0
 
     /// 1 at night, 0 by day.
     var night: Double { 1 - EmakiMath.smoothstep(-9, -3, sunElevation) }

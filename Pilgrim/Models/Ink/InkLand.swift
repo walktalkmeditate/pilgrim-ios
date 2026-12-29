@@ -41,7 +41,7 @@ struct InkLand: Equatable, Sendable {
 
     private enum Room {
         /// Under the first walk of all there is the house, and under that the bar.
-        static let first = 780.0, foot = 180.0, water = 245.0, dot = 200.0
+        static let first = 820.0, foot = 180.0, water = 245.0, dot = 200.0
         /// From the last walk up to the top of its moon.
         static let sky = 760.0, noSky = 300.0
         static let emptyMoon = 660.0
@@ -49,7 +49,7 @@ struct InkLand: Equatable, Sendable {
         static let line = 24.0
         /// As tall as a tall screen. Under a single walk there would otherwise be nothing.
         static let least = 2500.0
-        static let house = 470.0
+        static let house = 512.0
     }
 
     /// Both oldest first.
@@ -109,7 +109,7 @@ struct InkLand: Equatable, Sendable {
             let (left, right) = !moon.hasSky ? (72.0, 430.0) : (moon.isMoonLeft ? (278, 640) : (360, 720))
             return Words(left: left, right: right, top: moon.title, bottom: moon.title - 120 * (1 + (stretch - 1) * 1.6))
         }
-        if let door { words.append(Words(left: 270, right: 730, top: door.up - 95, bottom: 252)) }
+        if let door { words.append(Words(left: 270, right: 730, top: door.up - 95, bottom: 290)) }
     }
 
     /// The house and what is under it need this much more for larger words.

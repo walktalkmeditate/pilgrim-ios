@@ -114,7 +114,8 @@ struct InkPathChoices: View {
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .fixedSize()
                     .padding(.top, 84 * scale)
-                    .padding(.horizontal, 14)
+                    .padding(.leading, 14)
+                    .padding(.trailing, 14 + 50 * scale)
                     .padding(.bottom, 8)
                     .contentShape(Rectangle())
             }
@@ -122,7 +123,7 @@ struct InkPathChoices: View {
             .accessibilityValue(remembered.intention ?? "")
             .accessibilityHint("Opens the walk")
             .accessibilityIdentifier("ink_remembered")
-            .position(x: today.floating.x * scale, y: today.floating.y * scale + 16 * scale)
+            .position(x: InkToday.floatingWords * scale + 25 * scale, y: today.floating.y * scale + 16 * scale)
         }
     }
 
