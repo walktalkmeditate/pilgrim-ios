@@ -5,6 +5,8 @@ struct InkWalkView: View {
     let scene: InkScene
     let walk: Walk
     let journal: InkJournal
+    /// Goes up when something about the walk may have changed.
+    let renewals: Int
     let onClose: () -> Void
     let onOpenSummary: () -> Void
 
@@ -16,10 +18,13 @@ struct InkWalkView: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
     @AccessibilityFocusState private var isAtTop: Bool
 
-    init(scene: InkScene, walk: Walk, journal: InkJournal, onClose: @escaping () -> Void, onOpenSummary: @escaping () -> Void) {
-        (self.scene, self.walk, self.journal, self.onClose, self.onOpenSummary) = (scene, walk, journal, onClose, onOpenSummary)
-        let recordings = walk.voiceRecordings.sorted { $0.startDate < $1.startDate }.map { ($0.fileRelativePath, $0.duration, $0.transcription) }
-        _voices = StateObject(wrappedValue: InkVoices(recordings))
+    init(scene: InkScene, walk: Walk, journal: InkJournal, renewals: Int, onClose: @escaping () -> Void, onOpenSummary: @escaping () -> Void) {
+        (self.scene, self.walk, self.journal, self.renewals, self.onClose, self.onOpenSummary) = (scene, walk, journal, renewals, onClose, onOpenSummary)
+        _voices = StateObject(wrappedValue: InkVoices(Self.recordings(of: walk)))
+    }
+
+    private static func recordings(of walk: Walk) -> [InkVoices.Recording] {
+        walk.voiceRecordings.sorted { $0.startDate < $1.startDate }.map { ($0.fileRelativePath, $0.duration, $0.transcription) }
     }
 
     private var ink: Color { Color(uiColor: InkColors.ink(scene.paper)) }
@@ -51,12 +56,13 @@ struct InkWalkView: View {
         .accessibilityAction(.escape, onClose)
         .accessibilityIdentifier("ink_opened_walk")
         .task(id: scene) {
-            image = await journal.image(of: scene)
+            // The one that is there is better than none.
+            if let painted = await journal.image(of: scene) { image = painted }
         }
         .task(id: scene.paper) {
-            let input = SealInput(walk: walk), onDark = scene.paper != .light
-            seal = await Task.detached(priority: .utility) { InkSealPrint.image(of: SealGenerator.generate(from: input), onDark: onDark) }.value
+            seal = await InkSealPrint.image(of: walk, onDark: scene.paper != .light)
         }
+        .onChange(of: renewals) { voices.read(Self.recordings(of: walk)) }
         .onAppear { isAtTop = true }
         .onDisappear { voices.stop() }
     }
@@ -172,7 +178,11 @@ struct InkWalkView: View {
                 }
                 VStack(alignment: .leading, spacing: 10) { ForEach(numbers.indices, id: \.self) { number(numbers[$0]) } }
             }
-            Button(action: onOpenSummary) {
+            Button {
+                // The summary lies over this page and has a player of its own.
+                voices.stop()
+                onOpenSummary()
+            } label: {
                 Text("See the whole walk")
                     .font(Constants.Typography.button)
                     .foregroundStyle(ink)

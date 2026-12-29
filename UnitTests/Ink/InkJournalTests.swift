@@ -149,6 +149,26 @@ final class InkJournalTests: XCTestCase {
         try await wait { files.count == last + 1 }
     }
 
+    /// Hundreds of photos take a while, and nobody may wait for them. What was seen is kept when the Journal is left.
+    func testPhotosAreLookedAtAFewAtATimeAndRemembered() async throws {
+        for index in fakes.walks.indices {
+            fakes.photos["\(index)"] = true
+            fakes.walks[index].photos = ["deleted", "\(index)"]
+        }
+        let studio = fakes.studio(), roll = try await studio.open(now: now)
+        let first = await studio.flowers(in: roll, from: 0), looked = try XCTUnwrap(first)
+        XCTAssertEqual(looked.found.count, EmakiStudio.photosAtOnce, "the first that is still there, and only a few")
+        XCTAssertEqual(looked.next, EmakiStudio.photosAtOnce)
+        XCTAssertEqual(fakes.shelf.colors().count, EmakiStudio.photosAtOnce, "kept at once")
+        var next = looked.next, found = looked.found
+        while let from = next {
+            let more = await studio.flowers(in: roll, from: from)
+            found.merge(try XCTUnwrap(more).found) { $1 }
+            next = more?.next
+        }
+        XCTAssertEqual(found.count, fakes.walks.count)
+    }
+
     func testInkIsOffUntilSomeoneChoosesIt() {
         UserPreferences.inkEnabled.delete()
         XCTAssertFalse(UserPreferences.inkEnabled.value)

@@ -17,9 +17,10 @@ final class InkJournal {
     private(set) var paper = InkPaper.light
     @ObservationIgnored private var stretch = 1.0
     @ObservationIgnored private var readings = 0
-    /// Two colors for the photos whose flowers grow on the land, and whether every photo has been looked at.
+    /// Two colors for the photos whose flowers grow on the land, the walk whose photos come next, and those seen on the way.
     @ObservationIgnored private var colors: [String: [[Double]]] = [:]
-    @ObservationIgnored private var hasLookedAtPhotos = false
+    @ObservationIgnored private var photosFrom: Int? = 0
+    @ObservationIgnored private var seen: [String: [[Double]]] = [:]
     @ObservationIgnored private var roll: EmakiRoll?
     /// Nil until the screen has said what it shows. Before that the wrong end of the land would be painted first.
     @ObservationIgnored private var shown: ClosedRange<Int>?
@@ -49,7 +50,7 @@ final class InkJournal {
             // Another reading began after this one and knows more, even when it finished first.
             guard reading == readings else { return }
             if colors.isEmpty { colors = roll.colors }
-            hasLookedAtPhotos = false
+            (photosFrom, seen) = (0, [:])
             lay(out: roll)
         } catch is CancellationError {
         } catch {
@@ -92,7 +93,15 @@ final class InkJournal {
         return InkScene(of: walk, in: roll, on: land, paper: paper)
     }
 
-    func image(of scene: InkScene) async -> CGImage? { await studio.image(of: scene) }
+    /// While a walk is on nothing is painted, so this waits for its end. Nil when it cannot be painted.
+    func image(of scene: InkScene) async -> CGImage? {
+        while !Task.isCancelled {
+            if let image = await studio.image(of: scene) { return image }
+            guard studio.isResting else { return nil }
+            try? await Task.sleep(for: .seconds(2))
+        }
+        return nil
+    }
 
     /// Called while scrolling, with the pages that can be seen. Whatever is under way is finished first, because a page thrown
     /// away with every step would leave the land bare for as long as the scrolling lasts.
@@ -132,12 +141,13 @@ final class InkJournal {
                 let image = await studio.image(of: land.page(number, on: paper), edition: edition)
                 if Task.isCancelled { return }
                 if let image, wanted.contains(number) { images[number] = image } else if image == nil { failed.insert(number) }
-            } else if !hasLookedAtPhotos {
+            } else if let from = photosFrom {
                 // Whoever opens the Journal sees the land first, and then the flowers come up.
-                guard let found = await studio.flowers(in: roll), !Task.isCancelled else { return }
-                hasLookedAtPhotos = true
-                if found != colors {
-                    colors = found
+                guard let looked = await studio.flowers(in: roll, from: from), !Task.isCancelled else { return }
+                seen.merge(looked.found) { $1 }
+                photosFrom = looked.next
+                if looked.next == nil, seen != colors {
+                    colors = seen
                     return lay(out: roll)
                 }
             } else if let number = later.popLast() {

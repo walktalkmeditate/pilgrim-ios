@@ -193,12 +193,10 @@ private final class InkSealTag: UIControl {
         guard latest?.uuid != walk else { return }
         let isNew = walk != nil && latest != nil
         walk = latest?.uuid
-        // Reads the whole route, so only for a walk that is not here yet.
-        let seal = latest.map { SealInput(walk: $0) }
         printing?.cancel()
         printing = Task { [weak self] in
             var image: UIImage?
-            if let seal { image = await Task.detached(priority: .utility) { InkSealPrint.image(of: SealGenerator.generate(from: seal)) }.value }
+            if let latest { image = await InkSealPrint.image(of: latest) }
             guard let self, !Task.isCancelled else { return }
             guard isNew, window != nil, !UIAccessibility.isReduceMotionEnabled else { return print.image = image }
             UIView.transition(with: face, duration: 0.9, options: [.transitionFlipFromRight, .curveEaseInOut]) { self.print.image = image }
@@ -208,6 +206,19 @@ private final class InkSealTag: UIControl {
 
 /// A seal as it comes out on wood: in vermilion, with its fine lines thick enough to be read this small.
 enum InkSealPrint {
+    /// A seal that was never drawn needs the whole route, which is read away from the main thread.
+    static func image(of walk: Walk, onDark: Bool = false) async -> UIImage? {
+        let seal: UIImage? = await withCheckedContinuation { answer in
+            DataManager.dataStack.perform(asynchronous: { transaction -> UIImage? in
+                guard let walk = transaction.fetchExisting(walk) else { return nil }
+                if let kept = walk.uuid.flatMap({ SealCache.shared.seal(for: $0.uuidString) }) { return kept }
+                return SealGenerator.generate(from: SealInput(walk: walk))
+            }, completion: { answer.resume(returning: try? $0.get()) })
+        }
+        guard let seal else { return nil }
+        return await Task.detached(priority: .utility) { image(of: seal, onDark: onDark) }.value
+    }
+
     static func image(of seal: UIImage, onDark: Bool = false) -> UIImage {
         let size = CGSize(width: 72, height: 72), format = UIGraphicsImageRendererFormat()
         format.scale = 3

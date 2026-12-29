@@ -50,9 +50,20 @@ final class InkVoicesTests: XCTestCase {
 
     func testWithNothingToHear() {
         XCTAssertTrue(InkVoices([]).isEmpty)
-        let gone = InkVoices([("gone.wav", 5, nil)])
+        let gone = InkVoices([("gone.wav", 5, "Hello")])
+        XCTAssertTrue(gone.isEmpty, "a file that was deleted cannot be offered")
+        XCTAssertEqual(gone.minutes, 0)
+        XCTAssertEqual(gone.words, "Hello", "but what was written down stays")
         gone.toggle()
         XCTAssertFalse(gone.isPlaying)
+    }
+
+    func testItHearsWhatIsNew() throws {
+        let voices = InkVoices([(try recording(seconds: 1), 1, nil)])
+        XCTAssertNil(voices.words)
+        voices.read([(try recording(seconds: 1), 1, "Written down since"), (try recording(seconds: 1), 1, nil)])
+        XCTAssertEqual(voices.words, "Written down since")
+        XCTAssertEqual(voices.minutes, 2)
     }
 
     func testLongWordsAreCutBetweenWords() {

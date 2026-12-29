@@ -5,20 +5,18 @@ import Foundation
 @MainActor
 final class InkVoices: ObservableObject {
     @Published private(set) var isPlaying = false
-    let minutes: TimeInterval
+    @Published private(set) var minutes: TimeInterval = 0
     /// The beginning of what was said, once it was written down.
-    let words: String?
+    @Published private(set) var words: String?
 
-    private let paths: [String]
+    typealias Recording = (path: String, seconds: TimeInterval, words: String?)
+    private var paths: [String] = []
     private let player = AudioPlayerModel()
     private var next = 0
     private var listening: AnyCancellable?
 
-    init(_ recordings: [(path: String, seconds: TimeInterval, words: String?)]) {
-        let heard = recordings.filter { !$0.path.isEmpty }
-        paths = heard.map(\.path)
-        minutes = heard.reduce(0) { $0 + $1.seconds }
-        words = recordings.lazy.compactMap(\.words).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }.map(Self.beginning)
+    init(_ recordings: [Recording]) {
+        read(recordings)
         // The player says that a recording is over by having none.
         listening = player.$currentPath.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.goOn() }
@@ -26,6 +24,21 @@ final class InkVoices: ObservableObject {
     }
 
     var isEmpty: Bool { paths.isEmpty }
+
+    /// Again, when something was written down or deleted in the meantime.
+    func read(_ recordings: [Recording]) {
+        // Somebody may have deleted the sound and kept the words.
+        let heard = recordings.filter { Self.hasSound($0.path) }, files = heard.map(\.path)
+        if files != paths { stop() }
+        paths = files
+        minutes = heard.reduce(0) { $0 + $1.seconds }
+        words = recordings.lazy.compactMap(\.words).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }.map(Self.beginning)
+    }
+
+    private static func hasSound(_ path: String) -> Bool {
+        guard !path.isEmpty, let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return false }
+        return FileManager.default.fileExists(atPath: folder.appendingPathComponent(path).path)
+    }
 
     private func goOn() {
         guard isPlaying, player.currentPath == nil else { return }

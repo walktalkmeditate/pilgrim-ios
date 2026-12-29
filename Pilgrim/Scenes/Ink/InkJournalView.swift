@@ -29,7 +29,7 @@ struct InkJournalView: View {
             case .open: 
                 InkLandView(journal: journal, latestWalk: latestWalk, onOpenWalk: open, onOpenSeals: onOpenSeals)
                     .ignoresSafeArea()
-                    .accessibilityHidden(opened != nil)
+                    .accessibilityHidden(page != nil)
             case .empty: words("Your first walk will be painted here.")
             case .failed:
                 words("The Journal could not be opened. Your walks are safe.")
@@ -42,17 +42,23 @@ struct InkJournalView: View {
         }
         .overlay {
             // Gone from the land means closed, too: it may have been released or deleted from its summary.
-            if let opened, let scene = journal.scene(of: opened), let walk = walk(opened) {
-                InkWalkView(scene: scene, walk: walk, journal: journal, onClose: close) { onOpenWalk(opened) }
-                    .id(opened)
+            if let page {
+                InkWalkView(scene: page.scene, walk: page.walk, journal: journal, renewals: renewals, onClose: close) { onOpenWalk(page.id) }
+                    .id(page.id)
                     .transition(isStill ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
             }
         }
-        .toolbar(opened == nil ? .automatic : .hidden, for: .navigationBar)
+        .toolbar(page == nil ? .automatic : .hidden, for: .navigationBar)
         .onChange(of: paper, initial: true) { journal.use(paper, stretch: stretch) }
         .onChange(of: textSize) { journal.use(paper, stretch: stretch) }
         .task(id: renewals) { await journal.open() }
         .onDisappear { journal.rest() }
+    }
+
+    /// The opened walk, as long as it is on the land.
+    private var page: (id: UUID, scene: InkScene, walk: Walk)? {
+        guard let opened, let scene = journal.scene(of: opened), let walk = walk(opened) else { return nil }
+        return (opened, scene, walk)
     }
 
     private func open(_ walk: UUID) { withAnimation(.easeOut(duration: 0.45)) { opened = walk } }

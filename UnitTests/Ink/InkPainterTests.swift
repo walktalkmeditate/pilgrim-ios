@@ -66,6 +66,44 @@ final class InkPainterTests: XCTestCase {
         }
     }
 
+    /// Two sheets that both show a thing must show the same thing, or it would tear where pages meet.
+    func testASheetPaintsTheSameWhereverItBegins() throws {
+        let route = try XCTUnwrap(EmakiWalks.loop).route
+        let walk = EmakiMonth.Walk(
+            index: 0, km: 9, climb: 0, sitMinutes: 0, talkMinutes: 0, photos: [], condition: .clear, windSpeed: 0, sunElevation: 12, dwell: [],
+            route: route, profile: nil, mark: nil, seekArrivals: 0, honorArrival: false, waypoints: 0)
+        var things: [(name: String, paint: (EmakiStage, Double) -> Void)] = [1, 7, 12, 42, 77, 108].map { visits in
+            ("lake after \(visits) visits", { stage, y in
+                let lake = stage.paintReturningLake(walk, x: 500, y: y, width: 270, tilt: 0.5, visits: visits)
+                stage.paintMoon(in: lake, scale: 0.4)
+            })
+        }
+        for (index, kind) in InkTrace.Kind.allCases.enumerated() {
+            let trace = InkTrace(kind: kind, amount: 4, colors: [[200, 80, 90], [250, 220, 60]])
+            let mark = InkPage.Mark(x: 500, base: 0, height: 150, trace: trace, dayOfYear: 200, seed: index)
+            things.append(("\(kind)", { $0.paint(mark, y: $1, on: InkPainter.paper, isNight: index.isMultiple(of: 2)) }))
+        }
+        things.append(("birds", { $0.paintBirds(minutes: 12, x: 500, y: $1, scale: 0.2, EmakiRandom(3)) }))
+        things.append(("a flock", { $0.paintMurmur(minutes: 60, x: 500, y: $1, scale: 0, EmakiRandom(3)) }))
+        for thing in things {
+            // The second sheet begins just above the middle of it, and shows only its lower part.
+            func sheet(from top: Double) throws -> EmakiCanvas {
+                let stage = try XCTUnwrap(InkPainter.stage())
+                (stage.canvas.isWindow, stage.canvas.top, stage.canvas.paper) = (true, top, InkPainter.paper)
+                stage.canvas.fill(InkPainter.paper)
+                thing.paint(stage, 700 - top)
+                return stage.canvas
+            }
+            let whole = try sheet(from: 0), half = try sheet(from: 670)
+            let start = 670 * EmakiCanvas.width * 3
+            // Ten pixels in a row, because single ones on the edge of a stroke may differ.
+            let worst = (0..<40_000).map { run in
+                (run * 30..<run * 30 + 30).reduce(Float(0)) { $0 + abs(whole.pixels[start + $1] - half.pixels[$1]) } / 30
+            }.max() ?? 0
+            XCTAssertLessThan(worst, 0.03, thing.name)
+        }
+    }
+
     func testTheSamePageIsAlwaysTheSamePicture() throws {
         let page = land().page(1, on: .light)
         let one = try Rows(XCTUnwrap(InkPainter.paint(page))), two = try Rows(XCTUnwrap(InkPainter.paint(page)))

@@ -144,21 +144,32 @@ actor EmakiStudio {
         return image(of: page, edition: edition) != nil
     }
 
-    /// Two colors for the first photo of each walk that is still there, for its flowers. Looks at photos nobody has looked at
-    /// yet, which takes a while. Nil when it was not wanted to the end.
-    func flowers(in roll: EmakiRoll) -> [String: [[Double]]]? {
+    /// A walk's flowers have the colors of its first photo that is still there. Looking at photos nobody has looked at yet takes
+    /// a while, so it is done a few at a time, and a painting somebody waits for goes in between. `next` is the walk to go on
+    /// with, nil after the last. The whole is nil when it is no longer wanted.
+    func flowers(in roll: EmakiRoll, from start: Int) -> (found: [String: [[Double]]], next: Int?)? {
         EmakiWork.$asking.withValue(.init(isWanted: isWanted)) {
-            var known = shelf.colors(), found: [String: [[Double]]] = [:]
-            for photo in roll.book.walks.lazy.filter({ !$0.isReleased }).compactMap(\.photos.first) {
+            let before = shelf.colors(), walks = roll.book.walks
+            var known = before, found: [String: [[Double]]] = [:], looked = 0, index = start
+            defer { if known != before { shelf.keep(known, edition: roll.edition) } }
+            while index < walks.count, looked < Self.photosAtOnce, index < start + 60 {
                 guard EmakiWork.isWanted(), roll.edition == shelf.edition else { return nil }
-                guard sources.presence(photo) == .here else { continue }
-                if known[photo] == nil { known[photo] = sources.colors(photo) }
-                found[photo] = known[photo]
+                for photo in walks[index].isReleased ? [] : walks[index].photos where sources.presence(photo) == .here {
+                    if known[photo] == nil {
+                        looked += 1
+                        known[photo] = sources.colors(photo)
+                    }
+                    guard let colors = known[photo] else { continue }
+                    found[photo] = colors
+                    break
+                }
+                index += 1
             }
-            if known != shelf.colors() { shelf.keep(known, edition: roll.edition) }
-            return found
+            return (found, index < walks.count ? index : nil)
         }
     }
+
+    static let photosAtOnce = 6
 
     private func colors(of leaf: EmakiBook.Leaf, in roll: EmakiRoll) -> (String) -> [[Double]]? {
         let presence = Dictionary(

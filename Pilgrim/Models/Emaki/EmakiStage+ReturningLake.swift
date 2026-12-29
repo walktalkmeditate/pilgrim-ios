@@ -134,7 +134,7 @@ extension EmakiStage {
         leaves.forEach(fill)
         canvas.wipe(canvas.paper, 0.8, box)
         for leaf in leaves {
-            brush.setAlpha(0.55 + 0.4 * EmakiNoise.shared(leaf.x, leaf.y))
+            brush.setAlpha(0.55 + 0.4 * EmakiNoise.shared(leaf.x, leaf.y + canvas.top))
             fill(leaf)
         }
         canvas.press(.moss.blended(.matsu, 0.5), 1, box, grain: 0.4)
