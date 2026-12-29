@@ -8,7 +8,8 @@ enum InkBranch {
         case winter, spring, summer, autumn
 
         init(on date: Date, isSouthern: Bool) {
-            let month = Calendar.current.component(.month, from: date)
+            // Other calendars begin their years elsewhere.
+            let month = Calendar(identifier: .gregorian).component(.month, from: date)
             self = Self.allCases[((month + (isSouthern ? 6 : 0)) % 12) / 3]
         }
     }
@@ -48,19 +49,23 @@ enum InkBranch {
 
     /// Painted once on white and once on black. Where the two agree the paint is thick, and where they differ the land shows through.
     private static func cutOut(_ box: EmakiCanvas.Box, light: Double, _ paint: (EmakiStage) -> Void) -> CGImage? {
-        guard let onWhite = InkPainter.stage(), let onBlack = InkPainter.stage() else { return nil }
-        for (stage, color) in [(onWhite, EmakiPigment(1, 1, 1)), (onBlack, EmakiPigment(0, 0, 0))] {
+        let width = Int(box.x1 - box.x0), height = Int(box.y1 - box.y0), left = Int(box.x0 - shift), top = Int(box.y0)
+        /// Only this part is kept, so that there is never more than one whole canvas.
+        func painted(on color: EmakiPigment) -> [Float]? {
+            guard let stage = InkPainter.stage() else { return nil }
             stage.canvas.fill(color)
             paint(stage)
+            return (0..<height).flatMap { row in
+                Array(UnsafeBufferPointer(start: stage.canvas.pixels + ((row + top) * EmakiCanvas.width + left) * 3, count: width * 3))
+            }
         }
-        let width = Int(box.x1 - box.x0), height = Int(box.y1 - box.y0), left = Int(box.x0 - shift), top = Int(box.y0)
+        guard let onWhite = painted(on: EmakiPigment(1, 1, 1)), let onBlack = painted(on: EmakiPigment(0, 0, 0)) else { return nil }
         var bytes = [UInt8](repeating: 0, count: width * height * 4)
         for row in 0..<height {
             for column in 0..<width {
-                let from = ((row + top) * EmakiCanvas.width + column + left) * 3, to = (row * width + column) * 4
-                let white = onWhite.canvas.pixels + from, black = onBlack.canvas.pixels + from
-                let through = Double(white[0] - black[0] + white[1] - black[1] + white[2] - black[2]) / 3
-                for channel in 0..<3 { bytes[to + channel] = UInt8(255 * EmakiMath.clamp(Double(black[channel]) * light)) }
+                let from = (row * width + column) * 3, to = (row * width + column) * 4
+                let through = (0..<3).reduce(0.0) { $0 + Double(onWhite[from + $1] - onBlack[from + $1]) } / 3
+                for channel in 0..<3 { bytes[to + channel] = UInt8(255 * EmakiMath.clamp(Double(onBlack[from + channel]) * light)) }
                 bytes[to + 3] = UInt8(255 * EmakiMath.clamp(1 - through))
             }
         }

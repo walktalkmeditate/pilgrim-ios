@@ -23,18 +23,19 @@ struct InkJournalView: View {
             case .opening: EmptyView()
             case .open: InkLandView(journal: journal, latestWalk: latestWalk, onOpenWalk: onOpenWalk, onOpenSeals: onOpenSeals).ignoresSafeArea()
             case .empty: words("Your first walk will be painted here.")
-            case .failed: words("The Journal could not be opened. Your walks are safe.")
+            case .failed:
+                words("The Journal could not be opened. Your walks are safe.")
+                // Without the land there is no branch, and the seals must stay within reach.
+                GoshuinFAB(latestWalk: latestWalk, action: onOpenSeals)
+                    .padding(.trailing, Constants.UI.Padding.normal)
+                    .padding(.bottom, Constants.UI.Padding.big)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
         }
         .onChange(of: paper, initial: true) { journal.use(paper, stretch: stretch) }
         .onChange(of: textSize) { journal.use(paper, stretch: stretch) }
         .task(id: renewals) { await journal.open() }
-        // The painting has its own stars, and the app's would dim its words.
-        .onAppear { appearance.isOverPainting = true }
-        .onDisappear {
-            appearance.isOverPainting = false
-            journal.rest()
-        }
+        .onDisappear { journal.rest() }
     }
 
     private var stretch: Double {

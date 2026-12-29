@@ -14,6 +14,8 @@ struct HomeView: View {
     @State private var unitKey: String = UserPreferences.distanceMeasurementType.safeValue.symbol
     @State private var isWalkExpanded = false
     @State private var isInk = UserPreferences.inkEnabled.value
+    @State private var isShown = false
+    @EnvironmentObject private var appearance: AppearanceManager
     @State private var renewals = 0
 
     var body: some View {
@@ -76,7 +78,12 @@ struct HomeView: View {
                 isWalkExpanded = false
             }
             .onReceive(viewModel.$walks) { _ in renewals += 1 }
+            // The painting has its own stars, and the app's would dim its words. Told from here, because the painted Journal
+            // may be built anew, and then the old one leaves after the new one came.
+            .onChange(of: isInk && isShown) { appearance.isOverPainting = $1 }
+            .onDisappear { isShown = false }
             .onAppear {
+                isShown = true
                 unitKey = UserPreferences.distanceMeasurementType.safeValue.symbol
                 viewModel.loadWalks()
             }

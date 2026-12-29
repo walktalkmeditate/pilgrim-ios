@@ -9,7 +9,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     private let journal: InkJournal
     private var pages: [Int: UIImageView] = [:]
     private var signs: [Int: [UIView]] = [:]
-    private let branch = InkBranchView()
+    let branch = InkBranchView()
     private var lastOffset: CGFloat = 0
     private var laid: (land: InkLand, width: CGFloat, paper: InkPaper, text: UIContentSizeCategory)?
 
@@ -50,14 +50,18 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        branch.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: view.bounds.height - view.safeAreaInsets.bottom)
         let top = view.safeAreaInsets.top
+        let frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: view.bounds.height - view.safeAreaInsets.bottom)
+        let isMoved = branch.frame != frame || scroll.contentInset.top != top
+        branch.frame = frame
         if scroll.contentInset.top != top {
             let isAtTop = scroll.contentOffset.y <= 1 - scroll.contentInset.top
             scroll.contentInset.top = top
             if isAtTop { scroll.contentOffset.y = -top }
         }
         update()
+        // Other words may be under the branch now, although nobody scrolled.
+        if isMoved { settle() }
     }
 
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {

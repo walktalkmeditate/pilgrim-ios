@@ -7,7 +7,9 @@ final class InkBranchView: UIView {
 
     private let branch = UIImageView(), hanger = UIView(), thread = UIView(), sealTag = InkSealTag()
     private var sway = InkSway()
-    private var lift = 0.0, wantedLift = 0.0
+    private var lift = 0.0
+    private(set) var wantedLift = 0.0
+    var isMoving: Bool { clock != nil }
     private var clock: CADisplayLink?
     private var lastFrame: CFTimeInterval = 0
     private var breezes: Timer?
@@ -41,9 +43,10 @@ final class InkBranchView: UIView {
         shown = (season, isNight)
         painting?.cancel()
         painting = Task { [weak self] in
-            async let leaves = Task.detached(priority: .userInitiated) { InkBranch.paint(season, isNight: isNight) }.value
-            async let wood = Task.detached(priority: .userInitiated) { InkBranch.paintTag(isNight: isNight) }.value
-            let (painted, tag) = await (leaves, wood)
+            // One after the other, because each needs a whole canvas or two.
+            let (painted, tag) = await Task.detached(priority: .userInitiated) {
+                (InkBranch.paint(season, isNight: isNight), InkBranch.paintTag(isNight: isNight))
+            }.value
             guard let self, !Task.isCancelled else { return }
             branch.image = painted.map { UIImage(cgImage: $0) }
             sealTag.wood = tag.map { UIImage(cgImage: $0) }
@@ -80,6 +83,8 @@ final class InkBranchView: UIView {
         breezes?.invalidate()
         breezes = nil
         guard window != nil else { return stop() }
+        // Goes on from where it was when it left.
+        start()
         breezes = Timer.scheduledTimer(withTimeInterval: 14, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.breeze() }
         }
