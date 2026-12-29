@@ -68,6 +68,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         friend.alpha = 0
         choices.didMove(toParent: self)
         view.addSubview(branch)
+        branch.hasAir = { [weak self] in self?.strength ?? 0 > 0 }
         view.addSubview(clockMist)
         mist.alpha = 0
         mist.isUserInteractionEnabled = false

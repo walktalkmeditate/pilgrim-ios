@@ -4,6 +4,8 @@ import UIKit
 /// It moves when the land does, and its clock stops as soon as it hangs still.
 final class InkBranchView: UIView {
     var onOpenSeals: () -> Void = {}
+    /// Whether anything on the land moves by itself just now.
+    var hasAir: () -> Bool = { false }
 
     private let branch = UIImageView(), hanger = UIView(), thread = UIView(), sealTag = InkSealTag()
     private var sway = InkSway()
@@ -94,8 +96,8 @@ final class InkBranchView: UIView {
         breezes?.tolerance = 4
     }
 
-    private func breeze() {
-        guard !UIAccessibility.isReduceMotionEnabled, clock == nil else { return }
+    func breeze() {
+        guard hasAir(), !UIAccessibility.isReduceMotionEnabled, clock == nil else { return }
         sway.breeze()
         start()
     }

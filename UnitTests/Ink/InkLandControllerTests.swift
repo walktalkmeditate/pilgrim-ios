@@ -220,6 +220,8 @@ final class InkLandControllerTests: XCTestCase {
             change(&controller.calm)
             try await wait(1.4)
             XCTAssertNil(controller.beat)
+            controller.branch.breeze()
+            XCTAssertFalse(controller.branch.isMoving, "and there is no wind either")
             controller.calm = before
             controller.calm.lastTouch = CACurrentMediaTime()
             XCTAssertNotNil(controller.beat, "and it goes on afterward")

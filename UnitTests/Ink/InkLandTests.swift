@@ -147,6 +147,18 @@ final class InkLandTests: XCTestCase {
     }
 
     /// The branch keeps clear of them.
+    /// Somebody who sits down at a walk must not hide its date.
+    func testTheWordsAreClearOfTheWalkerAndOnThePage() {
+        for count in 1...29 {
+            let land = land(EmakiWalks.moon(330 + count % 7, count: count) { walk, _ in walk.line = nil })
+            for place in land.places {
+                let middle = land.wordsMiddle(of: place)
+                XCTAssertTrue(middle - 150 >= 12 && middle + 150 <= 988, "\(count): \(middle)")
+                XCTAssertGreaterThanOrEqual(abs(middle - land.trail(at: place.up)) - 150, 48)
+            }
+        }
+    }
+
     func testEveryWalkAndEveryMoonHasItsWords() {
         let land = land(walks(3, of: moon - 2) + walks(2, of: moon))
         XCTAssertEqual(land.words.count, land.places.count + land.moons.count)

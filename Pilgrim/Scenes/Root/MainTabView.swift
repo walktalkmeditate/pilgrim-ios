@@ -218,8 +218,8 @@ private struct InkTabs: ViewModifier {
             .modifier(InkCalmReader(world: world))
             .onChange(of: tab) { before, now in world?.go(from: before, to: now) }
             .onChange(of: isWalking) { world?.walk($1) }
-            // The painting has its own stars, and the app's would dim its words.
-            .onChange(of: isInk && tab != .settings, initial: true) { appearance.isOverPainting = $1 }
+            // The paintings have their own stars, and the app's would dim the words.
+            .onChange(of: isInk, initial: true) { appearance.isOverPainting = $1 }
             .task(id: isInk ? renewals : -1) {
                 guard let world else { return }
                 await world.journal.open()

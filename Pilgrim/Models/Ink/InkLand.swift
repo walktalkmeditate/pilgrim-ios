@@ -150,7 +150,7 @@ struct InkLand: Equatable, Sendable {
     func wordsMiddle(of place: Place) -> Double {
         if place.hasWater { return place.x }
         let bends = stride(from: -70.0, through: 70, by: 35).map { trail(at: place.up + $0) }
-        return place.isLeft ? (bends.min() ?? 500) - 178 : (bends.max() ?? 500) + 178
+        return place.isLeft ? max((bends.min() ?? 500) - 200, 165) : min((bends.max() ?? 500) + 200, 835)
     }
 
     // MARK: - What stands beside a walk

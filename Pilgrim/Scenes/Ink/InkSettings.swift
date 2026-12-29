@@ -126,3 +126,20 @@ struct InkThemes: View {
         .animation(.easeIn(duration: 0.4), value: views.images[paper] == nil)
     }
 }
+
+/// Before iOS 26 a bar without a name in it stays clear, and the words would run on under the clock.
+struct InkPaperBehindTheClock: ViewModifier {
+    let isNeeded: Bool
+    @Environment(\.inkPaper) private var paper
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content
+        } else {
+            // One branch for both, or the page would be built anew under the finger that turned Ink on.
+            content
+                .toolbarBackground(paper.map { AnyShapeStyle(Color(uiColor: InkColors.paper($0))) } ?? AnyShapeStyle(.bar), for: .navigationBar)
+                .toolbarBackground(paper == nil ? .automatic : (isNeeded ? .visible : .hidden), for: .navigationBar)
+        }
+    }
+}

@@ -71,6 +71,7 @@ struct SettingsView: View {
             }
             .canvasBackground()
             .navigationBarTitleDisplayMode(.inline)
+            .modifier(InkPaperBehindTheClock(isNeeded: down > page.width * InkSettingsTop.height - page.covered * 2))
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     // The sky needs no name over it, and the tab below has it.
