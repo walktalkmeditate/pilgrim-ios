@@ -145,8 +145,9 @@ goes over a shoulder of the mountain. Sides take turns.
 - **A busy moon** gets more land, not smaller walks.
 - **Touching water** sends out a ring and a light tap. The touches that dots,
   gates and cairns give while scrolling today stay.
-- **A finished walk paints itself in** the first time the Journal opens after
-  it, once, along its own route.
+- **A finished walk paints itself in** at the top of the screen after the walk,
+  once, along its own route. (Decided 2026-12-29. Before, this was to happen the
+  first time the Journal opens.) The screen during a walk stays as it is.
 - **Pinching out** shows the year as one tall picture, which can be kept or
   shared. It is shared without words unless the walker adds them, and like
   every painting it holds no map or place names.
