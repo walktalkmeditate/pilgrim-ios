@@ -37,7 +37,7 @@ actor EmakiStudio {
         var colors: @Sendable (String) -> [[Double]]?
         var paint: @Sendable (EmakiComposition) -> EmakiPainting?
         var paintPage: @Sendable (InkPage) -> CGImage? = { InkPainter.paint($0) }
-        var paintScene: @Sendable (InkScene) -> CGImage? = { InkPainter.paint($0) }
+        var paintScene: @Sendable (InkScene, _ isBare: Bool) -> CGImage? = { InkPainter.paint($0, isBare: $1) }
         var paintToday: @Sendable (InkToday, Int) -> CGImage? = { InkPainter.paint($0, window: $1) }
         var isShared: @Sendable (UUID) -> Bool = { ShareService.cachedShare(for: $0).map { !$0.isExpired } ?? false }
 
@@ -135,8 +135,8 @@ actor EmakiStudio {
     }
 
     /// Nil when it is no longer wanted. It is not kept: it takes a moment, and only one is ever looked at.
-    func image(of scene: InkScene) -> CGImage? {
-        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? sources.paintScene(scene) : nil }
+    func image(of scene: InkScene, isBare: Bool = false) -> CGImage? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? sources.paintScene(scene, isBare) : nil }
     }
 
     /// One window of Path. Nil when it is no longer wanted. It is not kept: in an hour the light is another.

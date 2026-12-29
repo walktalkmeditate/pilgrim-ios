@@ -2,7 +2,12 @@ import SwiftUI
 import Combine
 
 struct AtmosphereCard: View {
+    /// With Ink on, the themes are chosen by their pictures.
+    var inkViews: InkViews?
 
+    @Environment(\.inkPaper) private var inkPaper
+    /// Where the switch is, in the window.
+    @State private var inkRow = CGRect.zero
     @State private var appearanceMode = UserPreferences.appearanceMode.value
     @State private var inkEnabled = UserPreferences.inkEnabled.value
     @State private var soundsEnabled = UserPreferences.soundsEnabled.value
@@ -14,36 +19,18 @@ struct AtmosphereCard: View {
 
             settingToggle(
                 label: "Ink",
-                description: "Paint your Journal from your walks",
+                description: "Paint Path and Journal from your walks",
                 isOn: $inkEnabled
             ) { newValue in
-                UserPreferences.inkEnabled.value = newValue
+                guard newValue != UserPreferences.inkEnabled.value else { return }
+                InkSwitch.turn(isOn: newValue, at: CGPoint(x: inkRow.maxX - 26, y: inkRow.midY)) { UserPreferences.inkEnabled.value = newValue }
             }
             .accessibilityIdentifier("ink_toggle")
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { inkRow = $0 }
 
             Divider()
 
-            NavigationLink(destination: AppearanceView()) {
-                HStack {
-                    Text("Appearance")
-                        .font(Constants.Typography.body)
-                        .foregroundColor(.ink)
-                    Spacer()
-                    HStack(spacing: 6) {
-                        Image(systemName: glyph(for: appearanceMode))
-                            .font(.body)
-                            .foregroundColor(.fog)
-                        Text(label(for: appearanceMode))
-                            .font(Constants.Typography.body)
-                            .foregroundColor(.fog)
-                        Image(systemName: "chevron.right")
-                            .font(.caption)
-                            .foregroundColor(.fog)
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            if inkPaper != nil, let inkViews { themes(inkViews) } else { appearanceRow }
 
             Divider()
 
@@ -79,6 +66,40 @@ struct AtmosphereCard: View {
             modeCancellable?.cancel()
             modeCancellable = nil
         }
+    }
+
+    private var appearanceRow: some View {
+        NavigationLink(destination: AppearanceView()) {
+            HStack {
+                Text("Appearance")
+                    .font(Constants.Typography.body)
+                    .foregroundColor(.ink)
+                Spacer()
+                HStack(spacing: 6) {
+                    Image(systemName: glyph(for: appearanceMode))
+                        .font(.body)
+                        .foregroundColor(.fog)
+                    Text(label(for: appearanceMode))
+                        .font(Constants.Typography.body)
+                        .foregroundColor(.fog)
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundColor(.fog)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func themes(_ views: InkViews) -> some View {
+        VStack(alignment: .leading, spacing: Constants.UI.Padding.small) {
+            Text("Appearance")
+                .font(Constants.Typography.body)
+                .foregroundColor(.ink)
+            InkThemes(views: views, mode: Binding(get: { appearanceMode }, set: { UserPreferences.appearanceMode.value = $0 }))
+        }
+        .padding(.vertical, Constants.UI.Padding.xs)
     }
 
     private func glyph(for mode: String) -> String {

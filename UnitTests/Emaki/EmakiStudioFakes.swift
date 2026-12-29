@@ -22,6 +22,8 @@ final class EmakiStudioFakes: @unchecked Sendable {
     private(set) var pages: [Int] = []
     /// Windows of Path, in the order they were painted.
     private(set) var windows: [(today: InkToday, window: Int)] = []
+    /// Single walks, and whether they were painted without what they brought.
+    private(set) var scenes: [Bool] = []
     private(set) var known: [Int] = []
 
     func studio() -> EmakiStudio {
@@ -48,6 +50,10 @@ final class EmakiStudioFakes: @unchecked Sendable {
             paintPage: { [self] page in
                 pages.append(page.number)
                 whilePainting()
+                return EmakiWork.isWanted() ? EmakiSample.painting().image : nil
+            },
+            paintScene: { [self] _, isBare in
+                scenes.append(isBare)
                 return EmakiWork.isWanted() ? EmakiSample.painting().image : nil
             },
             paintToday: { [self] today, window in

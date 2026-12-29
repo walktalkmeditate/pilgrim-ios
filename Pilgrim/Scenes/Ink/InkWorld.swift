@@ -122,7 +122,7 @@ struct InkWorldReader: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var textSize
 
-    private var paper: InkPaper { appearance.isConstellation ? .constellation : (scheme == .dark ? .dark : .light) }
+    private var paper: InkPaper { InkPaper(appearance, scheme) }
 
     func body(content: Content) -> some View {
         content

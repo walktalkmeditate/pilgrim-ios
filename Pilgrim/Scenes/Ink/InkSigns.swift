@@ -10,6 +10,15 @@ enum InkColors {
         }
     }
 
+    /// A card on that paper, for the pages that are read.
+    static func card(_ paper: InkPaper) -> UIColor {
+        switch paper {
+        case .light: UIColor(red: 0.918, green: 0.903, blue: 0.862, alpha: 1)
+        case .dark: UIColor(red: 0.13, green: 0.185, blue: 0.235, alpha: 1)
+        case .constellation: UIColor(red: 0.085, green: 0.115, blue: 0.225, alpha: 1)
+        }
+    }
+
     static func ink(_ paper: InkPaper) -> UIColor {
         paper == .light ? UIColor(red: 0.17, green: 0.14, blue: 0.12, alpha: 1) : UIColor(red: 0.96, green: 0.94, blue: 0.88, alpha: 1)
     }

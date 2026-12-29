@@ -32,8 +32,8 @@ extension EmakiStage {
         _ walk: EmakiMonth.Walk, x: Double, y: Double, width: Double, tilt: Double = 0.36, depth: Double = 0.5, tone: Double = 1
     ) -> EmakiLake {
         let scale = width / 420, halfWidth = walk.isLoop ? nil : width * 0.06
-        let outline = halfWidth.map { middleLine(of: walk.route, x: x, y: y, width: width - 2 * $0, tilt: tilt) }
-            ?? shore(of: walk.route, x: x, y: y, width: width, tilt: tilt)
+        let outline = halfWidth.map { Self.middleLine(of: walk.route, x: x, y: y, width: width - 2 * $0, tilt: tilt) }
+            ?? Self.shore(of: walk.route, x: x, y: y, width: width, tilt: tilt)
         let frame = CGRect(x: x - width / 2, y: y - width * tilt / 2, width: width, height: width * tilt)
         let line = measureShore(outline, halfWidth: halfWidth, within: frame, scale: scale)
         let canvas = self.canvas, noise = EmakiNoise.shared, paper = canvas.paper, water = ground.water, bank = ground.land
@@ -96,7 +96,7 @@ extension EmakiStage {
         return isInside && nearest > shore
     }
 
-    private func shore(of route: [[Double]], x: Double, y: Double, width: Double, tilt: Double) -> [CGPoint] {
+    static func shore(of route: [[Double]], x: Double, y: Double, width: Double, tilt: Double) -> [CGPoint] {
         let xs = route.map { $0[0] }, ys = route.map { $0[1] }
         let left = xs.min() ?? 0, top = ys.min() ?? 0
         // A route that only runs one way has no width to divide by.
@@ -108,7 +108,7 @@ extension EmakiStage {
     }
 
     /// Keeps the line's proportions, and lays its longer side across the page.
-    private func middleLine(of route: [[Double]], x: Double, y: Double, width: Double, tilt: Double) -> [CGPoint] {
+    static func middleLine(of route: [[Double]], x: Double, y: Double, width: Double, tilt: Double) -> [CGPoint] {
         let xs = route.map { $0[0] }, ys = route.map { $0[1] }
         guard let left = xs.min(), let right = xs.max(), let top = ys.min(), let bottom = ys.max() else { return [] }
         let isTall = bottom - top > right - left, longest = max(right - left, bottom - top), span = longest == 0 ? 1 : longest

@@ -1,10 +1,12 @@
 import SwiftUI
 
 struct SettingsCardStyle: ViewModifier {
+    @Environment(\.inkPaper) private var inkPaper
+
     func body(content: Content) -> some View {
         content
             .padding(Constants.UI.Padding.normal)
-            .background(Color.parchmentSecondary)
+            .background(inkPaper.map { Color(uiColor: InkColors.card($0)) } ?? Color.parchmentSecondary)
             .cornerRadius(Constants.UI.CornerRadius.normal)
     }
 }

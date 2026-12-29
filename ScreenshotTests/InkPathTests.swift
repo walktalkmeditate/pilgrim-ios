@@ -182,4 +182,26 @@ final class InkPathTests: ScreenshotTestCase {
         capture("path_8_stars_large")
         XCTAssertTrue(app.buttons["start_walk_button"].isHittable)
     }
+
+    func testSettingsAreAnInkPageAndTheThemesArePictures() {
+        launch("light", ink: false)
+        flipTheSwitch(to: "1")
+        Thread.sleep(forTimeInterval: 2.5)
+        capture("settings_1_ink")
+        let dark = app.buttons["ink_theme_dark"]
+        XCTAssertTrue(dark.waitForExistence(timeout: 5), "the themes are chosen by their pictures")
+        dark.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertTrue(dark.isSelected)
+        capture("settings_2_dark")
+        app.buttons["ink_theme_light"].tap()
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        Thread.sleep(forTimeInterval: 1.5)
+        capture("settings_3_top")
+        flipTheSwitch(to: "0")
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(app.buttons["ink_theme_dark"].exists)
+        capture("settings_4_off")
+    }
 }

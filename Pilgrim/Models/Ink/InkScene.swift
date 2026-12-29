@@ -33,9 +33,40 @@ extension InkScene {
     }
 }
 
+extension InkScene {
+    /// Where its water lies on the page.
+    var water: (x: Double, y: Double, width: Double, tilt: Double) {
+        guard walk.isLoop else { return (500, 1110, 800, 0.62) }
+        let ys = walk.route.map { $0[1] }, xs = walk.route.map { $0[0] }
+        let across = (xs.max() ?? 0) - (xs.min() ?? 0), down = (ys.max() ?? 0) - (ys.min() ?? 0)
+        return (480, 1110, 660, EmakiMath.clamp(across > 0 ? down / across * 0.7 : 0.45, 0.2, 0.6))
+    }
+
+    /// The way of a walk too short to draw, from far away to the walker.
+    var trail: [EmakiRiverPoint] {
+        (0...90).map { step in
+            let t = Double(step) / 90, near = t * t
+            return EmakiRiverPoint(
+                x: 470 + 330 * near + sin(t * 7 + Double(seed % 7)) * EmakiMath.mix(20, 95, t) * (1 - near * 0.6),
+                y: EmakiMath.mix(845, 1400, near), halfWidth: EmakiMath.mix(2.5, 20, near))
+        }
+    }
+
+    /// The way that was walked as it lies on the page, on a picture of this width.
+    func way(in width: Double) -> [(x: Double, y: Double)] {
+        let scale = width / EmakiCanvas.w, place = water
+        guard hasWater else { return trail.map { ($0.x * scale, $0.y * scale) } }
+        let line = walk.isLoop
+            ? EmakiStage.shore(of: walk.route, x: place.x, y: place.y, width: place.width, tilt: place.tilt)
+            : EmakiStage.middleLine(of: walk.route, x: place.x, y: place.y, width: place.width * 0.88, tilt: place.tilt)
+        return line.map { (Double($0.x) * scale, Double($0.y) * scale) }
+    }
+}
+
 extension InkPainter {
     /// Slow enough that callers must stay off the main thread.
-    static func paint(_ scene: InkScene) -> CGImage? {
+    /// `isBare` leaves out what the walk itself brought: its water, what it left and what was said.
+    static func paint(_ scene: InkScene, isBare: Bool = false) -> CGImage? {
         var month = blank
         (month.id, month.dayOfYear, month.sunElevation) = (scene.seed, scene.dayOfYear, scene.sunElevation)
         var setting = EmakiSetting(horizon: 0.52)
@@ -54,12 +85,12 @@ extension InkPainter {
                 hills: [], waters: [], passes: [], trailFrom: 0, trailTo: 0, dots: []))
         }
         stage.veiled(isNight ? nightWater : canvas.paper) {
-            if let trace = scene.trace {
+            if let trace = scene.trace, !isBare {
                 let mark = InkPage.Mark(x: 868, base: 0, height: 205, trace: trace, dayOfYear: scene.dayOfYear, seed: scene.seed)
                 stage.paint(mark, y: 985, on: isNight ? land(on: scene.paper) : canvas.paper, isNight: isNight)
             }
-            paintWater(of: scene, on: stage, tone: isNight ? 0.75 : 1.05)
-            if scene.hasBirds {
+            if !isBare { paintWater(of: scene, on: stage, tone: isNight ? 0.75 : 1.05) }
+            if scene.hasBirds, !isBare {
                 let birds = InkScene.birds
                 if isNight { stage.paintVeil(x: birds.midX, y: birds.midY, radiusX: 190, radiusY: 80, amount: 0.35) }
                 let isFlock = scene.walk.talkMinutes > 30
@@ -87,28 +118,21 @@ extension InkPainter {
         let walk = scene.walk
         guard scene.hasWater else {
             // Only the way they went.
-            let steps = (0...90).map { step -> EmakiRiverPoint in
-                let t = Double(step) / 90, near = t * t
-                return EmakiRiverPoint(
-                    x: 470 + 330 * near + sin(t * 7 + Double(scene.seed % 7)) * EmakiMath.mix(20, 95, t) * (1 - near * 0.6),
-                    y: EmakiMath.mix(845, 1400, near), halfWidth: EmakiMath.mix(2.5, 20, near))
-            }
+            let steps = scene.trail
             let water = stage.ground.water
             stage.ground.water = EmakiPigment.ochre.blended(.slate, 0.4)
             stage.paintFlow(steps, tone: 0.8)
             stage.ground.water = water
             return
         }
-        let ys = walk.route.map { $0[1] }, xs = walk.route.map { $0[0] }
-        let across = (xs.max() ?? 0) - (xs.min() ?? 0), down = (ys.max() ?? 0) - (ys.min() ?? 0)
+        let place = scene.water, tilt = place.tilt
         guard walk.isLoop else {
-            stage.paintLake(walk, x: 500, y: 1110, width: 800, tilt: 0.62, depth: scene.visits < 3 ? 0.55 : 0.85, tone: tone)
+            stage.paintLake(walk, x: place.x, y: place.y, width: place.width, tilt: tilt, depth: scene.visits < 3 ? 0.55 : 0.85, tone: tone)
             return
         }
-        let tilt = EmakiMath.clamp(across > 0 ? down / across * 0.7 : 0.45, 0.2, 0.6)
         let lake = scene.visits < 3
-            ? stage.paintLake(walk, x: 480, y: 1110, width: 660, tilt: tilt, depth: 0.55, tone: tone)
-            : stage.paintReturningLake(walk, x: 480, y: 1110, width: 660, tilt: tilt, visits: scene.visits, tone: tone)
+            ? stage.paintLake(walk, x: place.x, y: place.y, width: place.width, tilt: tilt, depth: 0.55, tone: tone)
+            : stage.paintReturningLake(walk, x: place.x, y: place.y, width: place.width, tilt: tilt, visits: scene.visits, tone: tone)
         if walk.sitMinutes >= 5, scene.visits < 108 { stage.paintMoon(in: lake, scale: 660 / 760) }
     }
 
