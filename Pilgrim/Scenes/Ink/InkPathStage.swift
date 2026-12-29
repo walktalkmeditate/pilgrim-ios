@@ -89,16 +89,23 @@ final class InkWalkerView: UIView {
     /// They went `distance` further, on a page 1000 wide, less than nothing on the way home.
     func walk(_ distance: Double, isTurned: Bool) {
         guard frames.count > 1 else { return }
-        if isTurned != self.isTurned {
-            self.isTurned = isTurned
-            figure.transform = isTurned ? CGAffineTransform(scaleX: -1, y: 1) : .identity
-        }
+        turn(isTurned)
         // However fast the land goes by, nobody takes more than a step at a time.
         pace += min(abs(distance) / 15, 1)
         draw(1 + Int(pace) % (frames.count - 1))
     }
 
-    func rest() { draw(0) }
+    /// They look along the way they came from Path.
+    func rest() {
+        turn(false)
+        draw(0)
+    }
+
+    private func turn(_ isTurned: Bool) {
+        guard isTurned != self.isTurned else { return }
+        self.isTurned = isTurned
+        figure.transform = isTurned ? CGAffineTransform(scaleX: -1, y: 1) : .identity
+    }
 
     private func draw(_ number: Int) {
         guard frames.indices.contains(number) else { return }

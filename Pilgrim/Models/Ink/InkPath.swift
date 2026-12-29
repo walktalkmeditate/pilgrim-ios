@@ -6,7 +6,14 @@ import Combine
 /// Path with Ink on: what is chosen there, and its painting for the hour it is.
 @MainActor @Observable
 final class InkPath {
-    var mode = WalkMode.wander { didSet { if mode != oldValue { refresh() } } }
+    var mode = WalkMode.wander {
+        didSet {
+            guard mode != oldValue else { return }
+            quote = Self.quote(for: mode)
+            refresh()
+        }
+    }
+    private(set) var quote = quote(for: .wander)
     private(set) var today: InkToday?
     /// Windows from the top down, for each choice, all of them for the same land.
     private(set) var images: [WalkMode: [CGImage]] = [:]
@@ -30,6 +37,9 @@ final class InkPath {
             // It may show the water of the walk that is gone.
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.forget() } }
     }
+
+    /// The quotes are broken for the middle of a page. Beside the moon they find their own lines.
+    private static func quote(for mode: WalkMode) -> String { (mode.quotes.randomElement() ?? "").replacingOccurrences(of: "\n", with: " ") }
 
     private func forget() {
         images = [:]

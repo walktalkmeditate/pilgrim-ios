@@ -26,11 +26,7 @@ struct InkPathChoices: View {
     let onTop: (CGFloat) -> Void
     let onBegin: (WalkMode) -> Void
 
-    @State private var quote = Self.quote(for: .wander)
     @Environment(\.accessibilityReduceMotion) private var isStill
-
-    /// The quotes are broken for the middle of a page. Beside the moon they find their own lines.
-    private static func quote(for mode: WalkMode) -> String { (mode.quotes.randomElement() ?? "").replacingOccurrences(of: "\n", with: " ") }
 
     /// Until there is a sky the words stand on paper.
     private var isPainted: Bool { path.images[path.mode] != nil }
@@ -44,7 +40,7 @@ struct InkPathChoices: View {
         GeometryReader { screen in
             let insets = Self.insets
             ZStack(alignment: .topLeading) {
-                Text(quote)
+                Text(path.quote)
                     .font(.custom("CormorantGaramond-Regular", size: 27, relativeTo: .title))
                     .foregroundStyle(above)
                     .lineLimit(6)
@@ -60,7 +56,7 @@ struct InkPathChoices: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
         }
-        .animation(isStill ? nil : .easeInOut(duration: 0.4), value: quote)
+        .animation(isStill ? nil : .easeInOut(duration: 0.4), value: path.quote)
         .animation(isStill ? nil : .easeInOut(duration: 0.4), value: isDarkBelow)
         .animation(isStill ? nil : .easeInOut(duration: 0.4), value: above)
     }
@@ -97,7 +93,6 @@ struct InkPathChoices: View {
             guard !isChosen else { return }
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             path.mode = mode
-            quote = Self.quote(for: mode)
         } label: {
             Text(mode.buttonLabel)
                 .font(.custom(isChosen ? "CormorantGaramond-SemiBold" : "CormorantGaramond-Regular", size: 23, relativeTo: .title3))

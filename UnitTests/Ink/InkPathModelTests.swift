@@ -63,6 +63,14 @@ final class InkPathModelTests: XCTestCase {
         XCTAssertEqual(fakes.windows.count, 6, "all three were painted before")
     }
 
+    func testTheQuoteGoesWithTheChoice() {
+        let (path, _) = made()
+        for mode in [WalkMode.seek, .honor, .wander] {
+            path.mode = mode
+            XCTAssertTrue(mode.quotes.map { $0.replacingOccurrences(of: "\n", with: " ") }.contains(path.quote), path.quote)
+        }
+    }
+
     func testItIsPaintedAgainOnlyForAnotherLight() async throws {
         let (path, _) = try await opened()
         now += 60
