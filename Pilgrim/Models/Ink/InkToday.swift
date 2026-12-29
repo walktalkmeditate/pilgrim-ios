@@ -52,6 +52,10 @@ struct InkToday: Equatable, Sendable {
     var end: Double { landTop + 110 }
     var windowCount: Int { Int((end / EmakiCanvas.h).rounded(.up)) }
 
+    /// Where its water lies, and where what the walks left stands: beside the trail, near and far.
+    var waterPlace: (x: Double, y: Double, width: Double, tilt: Double) { (700, room.stand - 262, 340, water?.isLoop == true ? 0.24 : 0.36) }
+    static let spots = [(x: 878.0, down: -55.0, height: 235.0), (x: 140, down: -165, height: 215)]
+
     /// 1 at night, 0 by day.
     var night: Double { 1 - EmakiMath.smoothstep(-9, -3, sunElevation) }
     /// Where the sky is dark, words over it are light on every paper.

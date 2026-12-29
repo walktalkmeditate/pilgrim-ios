@@ -28,6 +28,14 @@ struct InkPage: Codable, Equatable {
         var visits = 1
         /// Whoever sat still beside it made it a mirror, and it holds the moon.
         var isMirror = false
+
+        /// A loop keeps the proportions it was walked in, a little flattened, as land is from a hill.
+        var tilt: Double {
+            guard walk.isLoop else { return 0.8 }
+            let ys = walk.route.map { $0[1] }, xs = walk.route.map { $0[0] }
+            let across = (xs.max() ?? 0) - (xs.min() ?? 0), down = (ys.max() ?? 0) - (ys.min() ?? 0)
+            return EmakiMath.clamp(across > 0 ? down / across * 0.8 : 0.5, 0.2, 0.75)
+        }
     }
 
     /// What a walk left beside its water, standing on `base`.
@@ -75,6 +83,12 @@ struct InkPage: Codable, Equatable {
             x = EmakiMath.mix(x, pass.x + 34 * sin(up / 74), exp(-pow((up - pass.up) / 250, 4)))
         }
         return x
+    }
+
+    /// The light of a stone lantern stands a little over half its height.
+    static func lantern(of mark: Mark) -> (x: Double, up: Double, radius: Double) {
+        let height = mark.height * 0.56
+        return (mark.x, mark.base + height * 0.64, height * 0.2)
     }
 
     /// Farther from a pass than this the trail does not feel it.

@@ -47,6 +47,8 @@ struct InkJournalView: View {
         }
         .toolbar(page == nil ? .automatic : .hidden, for: .navigationBar)
         .modifier(InkWorldReader(world: world))
+        // Nobody sees the land under an opened walk.
+        .onChange(of: page != nil) { world.controller.calm.isSeen = !$1 }
         .onAppear {
             world.controller.onOpenWalk = open
             world.controller.onOpenSeals = onOpenSeals

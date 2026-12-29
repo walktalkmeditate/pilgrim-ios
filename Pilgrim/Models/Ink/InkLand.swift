@@ -175,6 +175,31 @@ struct InkLand: Equatable, Sendable {
         return InkPage.Mark(x: x, base: foot, height: height, trace: trace, dayOfYear: dayOfYear, seed: Self.seed(of: place.walk))
     }
 
+    // MARK: - What moves
+
+    /// The water between two heights, as it is painted there.
+    func waters(from bottom: Double, to top: Double) -> [InkPage.Water] {
+        places.compactMap { place in
+            guard place.up >= bottom, place.up < top, let walk = painted[place.walk.id] else { return nil }
+            return .init(x: place.x, up: place.up, width: place.width, dayOfYear: 0, walk: walk)
+        }
+    }
+
+    /// Lanterns between two heights, with the middle of their light and how far it reaches.
+    func lanterns(from bottom: Double, to top: Double) -> [(x: Double, up: Double, radius: Double)] {
+        places.indices.compactMap { index in
+            guard places[index].up >= bottom, places[index].up < top, places[index].trace?.kind == .lantern, let mark = mark(of: index, dayOfYear: 0)
+            else { return nil }
+            return InkPage.lantern(of: mark)
+        }
+    }
+
+    /// The season at a height, as a day of the northern year.
+    func day(at up: Double) -> Double? { (moons.first { $0.top >= up } ?? moons.last)?.dayOfYear }
+
+    /// Heights of the walks that followed somebody.
+    var honored: [Double] { places.filter { $0.walk.isHonor && !$0.walk.isReleased }.map(\.up) }
+
     /// Only a real conversation puts birds in the air.
     private func birds(of index: Int) -> InkPage.Birds? {
         let place = places[index]

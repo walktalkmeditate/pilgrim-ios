@@ -88,11 +88,11 @@ final class InkWalkerView: UIView {
 
     /// They went `distance` further, on a page 1000 wide, less than nothing on the way home.
     func walk(_ distance: Double, isTurned: Bool) {
-        guard frames.count > 1 else { return }
+        guard frames.count > InkWalker.steps else { return }
         turn(isTurned)
         // However fast the land goes by, nobody takes more than a step at a time.
         pace += min(abs(distance) / 15, 1)
-        draw(1 + Int(pace) % (frames.count - 1))
+        draw(1 + Int(pace) % InkWalker.steps)
     }
 
     /// They look along the way they came from Path.
@@ -100,6 +100,18 @@ final class InkWalkerView: UIView {
         turn(false)
         draw(0)
     }
+
+    /// Standing at 0, and then further down to the ground.
+    func sit(_ picture: Int) { draw(picture == 0 ? 0 : InkWalker.steps + picture) }
+
+    /// The same step as somebody else, a little behind them.
+    func follow(_ other: InkWalkerView, behind: Int) {
+        turn(other.isTurned)
+        draw((1...InkWalker.steps).contains(other.shown) ? 1 + (other.shown - 1 + behind) % InkWalker.steps : other.shown)
+    }
+
+    /// `depth` from -1 to 1.
+    func breathe(_ depth: Double) { figure.layer.setAffineTransform(CGAffineTransform(scaleX: isTurned ? -1 : 1, y: 1 + 0.007 * depth)) }
 
     private func turn(_ isTurned: Bool) {
         guard isTurned != self.isTurned else { return }

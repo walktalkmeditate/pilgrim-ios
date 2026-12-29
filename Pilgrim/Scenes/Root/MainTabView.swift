@@ -215,6 +215,7 @@ private struct InkTabs: ViewModifier {
             .onReceive(UserPreferences.inkEnabled.publisher.receive(on: DispatchQueue.main)) { isInk = $0 }
             .onReceive(walks.$walks) { _ in renewals += 1 }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in InkSwitch.finish() }
+            .modifier(InkCalmReader(world: world))
             .onChange(of: tab) { before, now in world?.go(from: before, to: now) }
             .onChange(of: isWalking) { world?.walk($1) }
             // The painting has its own stars, and the app's would dim its words.

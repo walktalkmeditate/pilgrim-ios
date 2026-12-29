@@ -68,10 +68,7 @@ enum InkPainter {
     }
 
     private static func paint(_ water: InkPage.Water, of page: InkPage, on stage: EmakiStage, tone: Double) {
-        let ys = water.walk.route.map { $0[1] }, xs = water.walk.route.map { $0[0] }
-        let across = (xs.max() ?? 0) - (xs.min() ?? 0), down = (ys.max() ?? 0) - (ys.min() ?? 0)
-        // A loop keeps the proportions it was walked in, a little flattened, as land is from a hill.
-        let tilt = water.walk.isLoop ? EmakiMath.clamp(across > 0 ? down / across * 0.8 : 0.5, 0.2, 0.75) : 0.8
+        let tilt = water.tilt
         let y = page.top - water.up
         guard water.walk.isLoop else {
             stage.paintLake(water.walk, x: water.x, y: y, width: water.width, tilt: tilt, depth: water.visits < 3 ? 0.5 : 0.8, tone: tone)

@@ -91,14 +91,14 @@ extension InkPainter {
 
     private static func paintWater(of today: InkToday, on stage: EmakiStage, tone: Double) {
         guard let walk = today.water else { return }
-        let y = today.room.stand - 262 - stage.canvas.top
+        let place = today.waterPlace, y = place.y - stage.canvas.top
         guard y > -150, y < EmakiCanvas.h + 150 else { return }
-        stage.paintLake(walk, x: 700, y: y, width: 340, tilt: walk.isLoop ? 0.24 : 0.36, depth: 0.5, tone: tone)
+        stage.paintLake(walk, x: place.x, y: y, width: place.width, tilt: place.tilt, depth: 0.5, tone: tone)
     }
 
     private static func paintMarks(of today: InkToday, on stage: EmakiStage, land: EmakiPigment) {
         let isDark = today.paper != .light || today.night > 0.5
-        for (mark, place) in zip(today.marks, [(x: 878.0, down: -55.0, height: 235.0), (x: 140, down: -165, height: 215)]) {
+        for (mark, place) in zip(today.marks, InkToday.spots) {
             let y = today.room.stand + place.down - stage.canvas.top
             guard y > -60, y - place.height * 1.6 < EmakiCanvas.h else { continue }
             let mark = InkPage.Mark(x: place.x, base: 0, height: place.height, trace: mark.trace, dayOfYear: today.dayOfYear, seed: mark.seed)

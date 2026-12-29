@@ -206,4 +206,27 @@ final class InkLandControllerTests: XCTestCase {
         try await wait(0.5)
         XCTAssertTrue(controller.painting.subviews.isEmpty)
     }
+
+    /// A clock that runs on would empty the battery of somebody on a long way.
+    func testNothingMovesWhenNobodyLooks() async throws {
+        let (controller, _) = try await shown(EmakiWalks.moon(334, count: 8))
+        try await wait(0.3)
+        XCTAssertNotNil(controller.beat)
+        let changes: [(inout InkCalm) -> Void] = [
+            { $0.isWalking = true }, { $0.isInFront = false }, { $0.isStill = true }, { $0.isSaving = true }, { $0.lastTouch = CACurrentMediaTime() - 61 }
+        ]
+        for change in changes {
+            let before = controller.calm
+            change(&controller.calm)
+            try await wait(1.4)
+            XCTAssertNil(controller.beat)
+            controller.calm = before
+            controller.calm.lastTouch = CACurrentMediaTime()
+            XCTAssertNotNil(controller.beat, "and it goes on afterward")
+            try await wait(0.3)
+        }
+        window.rootViewController = nil
+        try await wait(1.4)
+        XCTAssertNil(controller.beat)
+    }
 }

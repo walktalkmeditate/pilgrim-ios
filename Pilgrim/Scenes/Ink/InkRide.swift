@@ -8,11 +8,12 @@ final class InkRide: NSObject {
     private let span: Double
     private let step: (Double) -> Void
 
-    init(for span: Double, _ step: @escaping (Double) -> Void) {
+    /// `rate` is how many pictures a second are enough.
+    init(for span: Double, rate: Float = 120, _ step: @escaping (Double) -> Void) {
         (self.span, self.step) = (span, step)
         super.init()
         let link = CADisplayLink(target: self, selector: #selector(tick))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: min(rate, 60), maximum: rate, preferred: rate)
         link.add(to: .main, forMode: .common)
         self.link = link
     }

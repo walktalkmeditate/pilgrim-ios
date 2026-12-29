@@ -40,6 +40,7 @@ final class InkWorld {
 
     /// Nothing is painted during a walk, and afterward there is one more.
     func walk(_ isOn: Bool) {
+        controller.calm.isWalking = isOn
         if isOn {
             journal.rest()
             path.shrink()
@@ -159,4 +160,25 @@ private struct PaperBehindTheBar: ViewModifier {
                 .toolbarBackground(.visible, for: .tabBar)
         }
     }
+}
+
+/// Tells the land when nothing should move on it.
+struct InkCalmReader: ViewModifier {
+    let world: InkWorld?
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: phase == .active, initial: true) { world?.controller.calm.isInFront = phase == .active }
+            .onChange(of: isStill, initial: true) { world?.controller.calm.isStill = isStill }
+            .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in save() }
+            .onChange(of: world == nil, initial: true) {
+                world?.controller.calm.isInFront = phase == .active
+                world?.controller.calm.isStill = isStill
+                save()
+            }
+    }
+
+    private func save() { world?.controller.calm.isSaving = ProcessInfo.processInfo.isLowPowerModeEnabled }
 }

@@ -104,7 +104,7 @@ final class InkTodayTests: XCTestCase {
 
     func testTheWalkerHasEveryStepAndNothingBehind() throws {
         let frames = try XCTUnwrap(InkWalker.paint(on: .light, isNight: false))
-        XCTAssertEqual(frames.count, 9)
+        XCTAssertEqual(frames.count, 12)
         for frame in frames { XCTAssertEqual(CGSize(width: frame.width, height: frame.height), InkWalker.frame) }
     }
 }
