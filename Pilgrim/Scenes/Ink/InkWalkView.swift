@@ -24,7 +24,9 @@ struct InkWalkView: View {
 
     private var ink: Color { Color(uiColor: InkColors.ink(scene.paper)) }
     private var quiet: Color { Color(uiColor: InkColors.quiet(scene.paper)) }
-    private var above: Color { Color(uiColor: InkColors.ink(scene.isDarkAbove ? .dark : .light)) }
+    /// Until there is a sky the words stand on paper.
+    private var isDarkAbove: Bool { image == nil ? scene.paper != .light : scene.isDarkAbove }
+    private var above: Color { Color(uiColor: InkColors.ink(isDarkAbove ? .dark : .light)) }
     private var intention: String? { walk.comment.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 } }
 
     var body: some View {
@@ -42,6 +44,7 @@ struct InkWalkView: View {
             .ignoresSafeArea()
         }
         .background(Color(uiColor: InkColors.paper(scene.paper)).ignoresSafeArea())
+        .overlay(alignment: .top) { if isDarkAbove, scene.paper == .light { mist } }
         .overlay(alignment: .topLeading) { back }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
@@ -56,6 +59,19 @@ struct InkWalkView: View {
         }
         .onAppear { isAtTop = true }
         .onDisappear { voices.stop() }
+    }
+
+    /// The clock stays dark in the light theme, so over a night sky a little mist lies behind it.
+    private var mist: some View {
+        GeometryReader { screen in
+            LinearGradient(
+                stops: [.init(color: .white.opacity(0.55), location: 0), .init(color: .white.opacity(0.42), location: 0.6), .init(color: .clear, location: 1)],
+                startPoint: .top, endPoint: .bottom)
+                .frame(height: screen.safeAreaInsets.top + 12)
+                .ignoresSafeArea(edges: .top)
+        }
+        .allowsHitTesting(false)
+        .transition(.opacity)
     }
 
     // MARK: - The painting, and the words in its sky
