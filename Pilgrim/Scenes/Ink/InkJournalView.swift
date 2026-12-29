@@ -49,6 +49,7 @@ struct InkJournalView: View {
             }
         }
         .toolbar(page == nil ? .automatic : .hidden, for: .navigationBar)
+        .modifier(PaperBehindTheBar(paper: paper))
         .onChange(of: paper, initial: true) { journal.use(paper, stretch: stretch) }
         .onChange(of: textSize) { journal.use(paper, stretch: stretch) }
         .task(id: renewals) { await journal.open() }
@@ -97,5 +98,20 @@ private struct InkLandView: UIViewControllerRepresentable {
         controller.onOpenWalk = onOpenWalk
         controller.onOpenSeals = onOpenSeals
         controller.hang(latestWalk)
+    }
+}
+
+/// Before iOS 26 the bar is clear until it notices something passing under it, which it does not here. Later it is glass.
+private struct PaperBehindTheBar: ViewModifier {
+    let paper: InkPaper
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content
+        } else {
+            content
+                .toolbarBackground(Color(uiColor: InkColors.paper(paper)), for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
+        }
     }
 }

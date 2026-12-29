@@ -82,7 +82,10 @@ final class InkPathTests: ScreenshotTestCase {
         capture("ink_3_further")
         openAWalk()
         capture("ink_a_opened")
-        app.buttons["ink_whole_walk"].tap()
+        let whole = app.buttons["ink_whole_walk"]
+        app.scrollViews.containing(.button, identifier: "ink_whole_walk").firstMatch.swipeUp()
+        XCTAssertLessThan(whole.frame.maxY, app.tabBars.firstMatch.frame.minY, "nothing ends behind the bar")
+        whole.tap()
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 10), "and the rest is one touch away")
         app.buttons["Done"].firstMatch.tap()
         app.buttons["ink_close_walk"].tap()
