@@ -53,10 +53,12 @@ Turning Ink on turns the Settings page into an ink page, in front of the walker:
 
 - A drop falls where the finger touched the switch. The ink runs out from there
   through the paper with a wet, uneven edge, once, in about a second and a half.
-- Behind the edge the page is the same page on ink paper: the grain, brushed
-  lines instead of drawn ones, and low hills in mist at the very bottom.
-- Rows, words and switches stay where they are and can be used all the while.
-  Nothing is painted behind the words, because this page is for reading.
+- Behind the edge is the Settings page of the study: today's mountains and sky at
+  the top, fading into paper with the season and the walks so far, and below it
+  the cards on the same paper. Light, Dark, Constellation and Auto are chosen by
+  their pictures.
+- Rows, words and switches can be used all the while. Below the top nothing is
+  painted behind the words, because this page is for reading.
 - Turning it off lets the ink dry: the same edge runs back to the switch.
 - With Reduce Motion, or animations off, the paper fades over instead.
 - The edge is the same effect as a finished walk painting itself in, and is
