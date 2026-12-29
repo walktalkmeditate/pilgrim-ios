@@ -146,6 +146,15 @@ final class InkLandTests: XCTestCase {
         XCTAssertLessThan(Double(land.pageCount - 1) * InkPage.height, land.height + InkLand.headroom)
     }
 
+    /// The branch keeps clear of them.
+    func testEveryWalkAndEveryMoonHasItsWords() {
+        let land = land(walks(3, of: moon - 2) + walks(2, of: moon))
+        XCTAssertEqual(land.words.count, land.places.count + land.moons.count)
+        for moon in land.moons where moon.hasSky && !moon.isMoonLeft {
+            XCTAssertTrue(land.words.contains { $0.top == moon.title && $0.right > InkBranch.reach })
+        }
+    }
+
     /// A ridge through a date makes it hard to read.
     func testNoRidgeRunsThroughTheWords() {
         for stretch in [1, 1.8] {
@@ -155,7 +164,9 @@ final class InkLandTests: XCTestCase {
                     walks + self.walks(9, of: moon), ledger: EmakiLedger(), wishes: EmakiWishes(), now: EmakiWalks.day(28, of: moon))
                 let land = InkLand(book, stretch: stretch), hills = (0..<land.pageCount).flatMap { land.page($0, on: .light).hills }
                 XCTAssertGreaterThan(hills.count, count / 2)
-                for words in land.words {
+                // A moon's name stands in its own sky, with mountains around it.
+                let inSky = land.moons.filter(\.hasSky).map(\.title)
+                for words in land.words where !inSky.contains(words.top) {
                     for hill in hills {
                         guard let crest = hill.crest(over: words.left...words.right) else { continue }
                         XCTAssertFalse(crest.overlaps(words.bottom...words.top), "\(count) walks, words at \(words.top), hill at \(hill.base)")

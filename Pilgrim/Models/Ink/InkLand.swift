@@ -76,8 +76,9 @@ struct InkLand: Equatable, Sendable {
                 sunElevation: leaf.decided.sun, isSouthern: leaf.decided.isSouthern))
         }
         words = places.map { Self.words(of: $0, trail: trail(at: $0.up), stretch: stretch) }
-        if let newest = moons.last {
-            words.append(Words(left: 72, right: 430, top: newest.title, bottom: newest.title - 120 * (1 + (stretch - 1) * 1.6)))
+        words += moons.map { moon in
+            let (left, right) = !moon.hasSky ? (72.0, 430.0) : (moon.isMoonLeft ? (278, 640) : (360, 720))
+            return Words(left: left, right: right, top: moon.title, bottom: moon.title - 120 * (1 + (stretch - 1) * 1.6))
         }
     }
 

@@ -91,6 +91,12 @@ final class InkBranchTests: XCTestCase {
         XCTAssertLessThan(InkBranch.leaves.lowerBound + lift, words.upperBound + 30)
     }
 
+    func testItDipsWhereThatIsTheShorterWay() throws {
+        let lift = try XCTUnwrap(InkBranch.lift(over: [InkBranch.leaves.upperBound - 20...InkBranch.leaves.upperBound + 25]))
+        XCTAssertLessThan(lift, -20)
+        XCTAssertGreaterThan(lift, -45)
+    }
+
     func testWhereNoHeightIsFreeItSaysSo() {
         let words = stride(from: 200.0, to: 900, by: 90).map { $0...$0 + 40 }
         XCTAssertNil(InkBranch.lift(over: words))

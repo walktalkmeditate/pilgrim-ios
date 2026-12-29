@@ -20,11 +20,11 @@ enum InkBranch {
     static let tag = CGPoint(886, 1330), tagRadius = 76.0
     /// How high above the lower edge the leaves are, and how far in they reach.
     static let leaves = 290.0...540.0, reach = 690.0
-    private static let mostLift = 250.0, air = 10.0
+    private static let mostLift = 250.0, mostDip = 60.0, air = 10.0
 
-    /// How far the branch must rise to leave these words free, or nil when it cannot.
+    /// How far the branch must rise to leave these words free, less than nothing when it must dip, or nil when neither helps.
     static func lift(over words: [ClosedRange<Double>]) -> Double? {
-        stride(from: 0, through: mostLift, by: 5).first { lift in
+        stride(from: 0, through: mostLift, by: 5).lazy.flatMap { [$0, -$0] }.filter { $0 >= -mostDip }.first { lift in
             let covered = leaves.lowerBound + lift - air...leaves.upperBound + lift + air
             return !words.contains { $0.overlaps(covered) }
         }
