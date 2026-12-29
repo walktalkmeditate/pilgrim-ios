@@ -3,6 +3,8 @@ import SwiftUI
 /// The Journal with Ink on.
 struct InkJournalView: View {
     let onOpenWalk: (UUID) -> Void
+    let onOpenSeals: () -> Void
+    let latestWalk: Walk?
     /// Goes up when a walk may have been added, changed or deleted.
     let renewals: Int
 
@@ -19,7 +21,7 @@ struct InkJournalView: View {
             Color(uiColor: InkColors.paper(paper)).ignoresSafeArea()
             switch journal.state {
             case .opening: EmptyView()
-            case .open: InkLandView(journal: journal, onOpenWalk: onOpenWalk).ignoresSafeArea()
+            case .open: InkLandView(journal: journal, latestWalk: latestWalk, onOpenWalk: onOpenWalk, onOpenSeals: onOpenSeals).ignoresSafeArea()
             case .empty: words("Your first walk will be painted here.")
             case .failed: words("The Journal could not be opened. Your walks are safe.")
             }
@@ -27,7 +29,12 @@ struct InkJournalView: View {
         .onChange(of: paper, initial: true) { journal.use(paper, stretch: stretch) }
         .onChange(of: textSize) { journal.use(paper, stretch: stretch) }
         .task(id: renewals) { await journal.open() }
-        .onDisappear { journal.rest() }
+        // The painting has its own stars, and the app's would dim its words.
+        .onAppear { appearance.isOverPainting = true }
+        .onDisappear {
+            appearance.isOverPainting = false
+            journal.rest()
+        }
     }
 
     private var stretch: Double {
@@ -52,9 +59,15 @@ struct InkJournalView: View {
 
 private struct InkLandView: UIViewControllerRepresentable {
     let journal: InkJournal
+    let latestWalk: Walk?
     let onOpenWalk: (UUID) -> Void
+    let onOpenSeals: () -> Void
 
     func makeUIViewController(context: Context) -> InkLandController { InkLandController(journal: journal) }
 
-    func updateUIViewController(_ controller: InkLandController, context: Context) { controller.onOpenWalk = onOpenWalk }
+    func updateUIViewController(_ controller: InkLandController, context: Context) {
+        controller.onOpenWalk = onOpenWalk
+        controller.onOpenSeals = onOpenSeals
+        controller.hang(latestWalk)
+    }
 }

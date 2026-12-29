@@ -9,7 +9,16 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     private let journal: InkJournal
     private var pages: [Int: UIImageView] = [:]
     private var signs: [Int: [UIView]] = [:]
+    private let branch = InkBranchView()
+    private var lastOffset: CGFloat = 0
     private var laid: (land: InkLand, width: CGFloat, paper: InkPaper, text: UIContentSizeCategory)?
+
+    var onOpenSeals: () -> Void {
+        get { branch.onOpenSeals }
+        set { branch.onOpenSeals = newValue }
+    }
+
+    func hang(_ walk: Walk?) { branch.hang(walk) }
 
     init(journal: InkJournal) {
         self.journal = journal
@@ -22,11 +31,13 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         super.viewDidLoad()
         scroll.delegate = self
         scroll.showsVerticalScrollIndicator = false
-        scroll.contentInsetAdjustmentBehavior = .always
+        // Below, the land goes on behind the bar.
+        scroll.contentInsetAdjustmentBehavior = .never
         scroll.frame = view.bounds
         scroll.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         scroll.accessibilityIdentifier = "ink_journal"
         view.addSubview(scroll)
+        view.addSubview(branch)
         watch()
     }
 
@@ -39,6 +50,13 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        branch.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: view.bounds.height - view.safeAreaInsets.bottom)
+        let top = view.safeAreaInsets.top
+        if scroll.contentInset.top != top {
+            let isAtTop = scroll.contentOffset.y <= 1 - scroll.contentInset.top
+            scroll.contentInset.top = top
+            if isAtTop { scroll.contentOffset.y = -top }
+        }
         update()
     }
 
@@ -47,7 +65,23 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         update()
     }
 
-    func scrollViewDidScroll(_ scrollView: UIScrollView) { lay() }
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        // Only the hand moves the branch, and not a walk that is added above.
+        if scale > 0, scroll.isTracking || scroll.isDecelerating { branch.push((scroll.contentOffset.y - lastOffset) / scale) }
+        lastOffset = scroll.contentOffset.y
+        lay()
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate: Bool) { if !willDecelerate { settle() } }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { settle() }
+    func scrollViewDidScrollToTop(_ scrollView: UIScrollView) { settle() }
+
+    /// Tells the branch which words it would cover here.
+    private func settle() {
+        guard let land = laid?.land, scale > 0 else { return }
+        let edge = land.height - (scroll.contentOffset.y + branch.bounds.height) / scale
+        branch.settle(over: land.words.filter { $0.right > InkBranch.reach }.map { $0.bottom - edge...$0.top - edge })
+    }
 
     // MARK: - Measures
 
@@ -68,13 +102,15 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         let text = traitCollection.preferredContentSizeCategory
         if laid.map({ $0.land != land || $0.width != view.bounds.width || $0.paper != paper || $0.text != text }) ?? true {
             // Counted from the first walk, the walker stays where they were when a walk is added above.
-            let place = laid.map { $0.land.height - (scroll.contentOffset.y + scroll.adjustedContentInset.top) / ($0.width / EmakiCanvas.w) }
-            let wasAtTop = laid == nil || scroll.contentOffset.y <= 1 - scroll.adjustedContentInset.top
+            let place = laid.map { $0.land.height - (scroll.contentOffset.y + scroll.contentInset.top) / ($0.width / EmakiCanvas.w) }
+            let wasAtTop = laid == nil || scroll.contentOffset.y <= 1 - scroll.contentInset.top
             laid = (land, view.bounds.width, paper, text)
             clear()
             scroll.contentSize = CGSize(width: view.bounds.width, height: y(0, land))
-            let top = -scroll.adjustedContentInset.top
+            let top = -scroll.contentInset.top
             scroll.contentOffset.y = wasAtTop ? top : max(top, y(place ?? 0, land) + top)
+            branch.dress(for: .init(on: Date(), isSouthern: land.moons.last?.isSouthern ?? false), isNight: paper != .light)
+            settle()
         }
         lay()
         for (number, page) in pages { page.image = images[number].map { UIImage(cgImage: $0) } }
@@ -96,7 +132,14 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
             signs.removeValue(forKey: number)?.forEach { $0.removeFromSuperview() }
         }
         for number in near where pages[number] == nil { add(number, of: land) }
+        fade()
         journal.show(seen)
+    }
+
+    /// Words are gone before they reach the clock.
+    private func fade() {
+        let edge = scroll.contentOffset.y + (view.window?.windowScene?.statusBarManager?.statusBarFrame.height ?? 0)
+        for case let sign as InkFading in signs.values.joined() { sign.show(max(0, min(1, (sign.frame.minY + sign.wordsTop - edge) / 16))) }
     }
 
     private func add(_ number: Int, of land: InkLand) {

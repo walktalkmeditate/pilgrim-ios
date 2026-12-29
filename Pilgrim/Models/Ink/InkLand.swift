@@ -27,8 +27,12 @@ struct InkLand: Equatable, Sendable {
         var pass: InkPage.Pass { .init(up: top - 240, x: isMoonLeft ? 742 : 262) }
     }
 
+    /// Where the words about a walk or a moon stand, as wide as they usually are.
+    struct Words: Equatable, Sendable { let left, right, top, bottom: Double }
+
     private enum Room {
-        static let foot = 180.0, water = 245.0, dot = 200.0
+        /// Under the first walk of all there is the bar.
+        static let first = 320.0, foot = 180.0, water = 245.0, dot = 200.0
         /// From the last walk up to the top of its moon.
         static let sky = 760.0, noSky = 300.0
         static let emptyMoon = 660.0
@@ -39,6 +43,7 @@ struct InkLand: Equatable, Sendable {
     /// Both oldest first.
     private(set) var moons: [Moon] = []
     private(set) var places: [Place] = []
+    private(set) var words: [Words] = []
     private var painted: [UUID: EmakiMonth.Walk] = [:]
 
     var height: Double { moons.last?.top ?? 0 }
@@ -52,7 +57,7 @@ struct InkLand: Equatable, Sendable {
         var up = max(0, Room.least - Self.height(of: book, stretch: stretch)), waters = 0, dots = 0
         for leaf in book.leaves {
             let foot = moons.isEmpty ? 0 : up, isNewest = leaf.moon == book.leaves.last?.moon, lunation = LunationCalendar.lunation(at: leaf.moon)
-            up += Room.foot
+            up += moons.isEmpty ? Room.first : Room.foot
             for walk in book.walks[leaf.range] {
                 let route = walk.isReleased ? nil : walk.line, room = (route == nil ? Room.dot : Room.water) * stretch
                 // Water takes turns with water, or a run of dots would push it all to one side.
@@ -70,6 +75,18 @@ struct InkLand: Equatable, Sendable {
                 dayOfYear: EmakiAlmanac.dayOfYear(lunation, isSouthern: leaf.decided.isSouthern),
                 sunElevation: leaf.decided.sun, isSouthern: leaf.decided.isSouthern))
         }
+        words = places.map { Self.words(of: $0, trail: trail(at: $0.up), stretch: stretch) }
+        if let newest = moons.last {
+            words.append(Words(left: 72, right: 430, top: newest.title, bottom: newest.title - 120 * (1 + (stretch - 1) * 1.6)))
+        }
+    }
+
+    private static func words(of place: Place, trail: Double, stretch: Double) -> Words {
+        // Large words stand on two lines.
+        let height = 46 + (stretch - 1) * 245
+        if place.hasWater { return Words(left: place.x - 150, right: place.x + 150, top: place.up - 92, bottom: place.up - 92 - height) }
+        let middle = place.x < 500 ? trail - 175 : trail + 175
+        return Words(left: middle - 130, right: middle + 130, top: place.up + height / 2, bottom: place.up - height / 2)
     }
 
     /// From the last walk of a moon up to its top. A name in large words needs more of it.
@@ -79,7 +96,7 @@ struct InkLand: Equatable, Sendable {
     }
 
     private static func height(of book: EmakiBook, stretch: Double) -> Double {
-        book.leaves.reduce(0) { height, leaf in
+        book.leaves.reduce(Room.first - Room.foot) { height, leaf in
             let walks = book.walks[leaf.range].reduce(0.0) { $0 + ($1.isReleased || $1.line == nil ? Room.dot : Room.water) * stretch }
             return height + Room.foot + walks + head(of: leaf, isNewest: leaf.moon == book.leaves.last?.moon, stretch: stretch)
         }
@@ -107,7 +124,7 @@ struct InkLand: Equatable, Sendable {
             skies: near.filter { $0.hasSky && shows($0.top, above: Self.moonlight.above, below: Self.moonlight.below) }.map {
                 .init(moon: $0.index, top: $0.top, dayOfYear: $0.dayOfYear, sunElevation: $0.sunElevation, isMoonLeft: $0.isMoonLeft)
             },
-            hills: near.flatMap { InkHills.of($0) }.filter { shows($0.base, above: $0.height * 1.5, below: $0.height * 0.6 + 40) },
+            hills: near.flatMap { InkHills.of($0, words: words) }.filter { shows($0.base, above: $0.height * 1.5, below: $0.height * 0.6 + 40) },
             waters: here.compactMap { place in
                 guard let walk = painted[place.walk.id], let day = days[place.moon] else { return nil }
                 return .init(x: place.x, up: place.up, width: place.width, dayOfYear: day, walk: walk)

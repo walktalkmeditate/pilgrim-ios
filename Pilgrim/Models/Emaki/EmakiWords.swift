@@ -20,8 +20,10 @@ enum EmakiWords {
     static func day(_ date: Date) -> String { date.formatted(.dateTime.weekday(.wide).month(.wide).day()) }
 
     static func distance(_ km: Double, in unit: UnitLength) -> String {
-        let isMiles = unit == .miles
-        return String(format: isMiles ? "%.1f mi" : "%.1f km", isMiles ? km / 1.609344 : km)
+        let isMiles = unit == .miles, length = isMiles ? km / 1.609344 : km
+        // "0.0" would say that nobody walked.
+        if length < 0.1 { return String(format: isMiles ? "%.0f ft" : "%.0f m", isMiles ? length * 5280 : length * 1000) }
+        return String(format: isMiles ? "%.1f mi" : "%.1f km", length)
     }
 
     // MARK: - Aloud

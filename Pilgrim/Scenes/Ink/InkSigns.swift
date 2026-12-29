@@ -32,8 +32,17 @@ private extension UILabel {
     func height(for width: CGFloat) -> CGFloat { sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height.rounded(.up) }
 }
 
+/// Words that can grow faint. How much depends on how far their own top is from the clock.
+protocol InkFading: UIView {
+    var wordsTop: CGFloat { get }
+    func show(_ amount: CGFloat)
+}
+
 /// A moon's name in its own sky.
-final class InkTitle: UIView {
+final class InkTitle: UIView, InkFading {
+    var wordsTop: CGFloat { 0 }
+    func show(_ amount: CGFloat) { alpha = amount }
+
     private let name, below: UILabel
 
     init(_ moon: InkLand.Moon, count: Int, paper: InkPaper) {
@@ -74,8 +83,12 @@ final class InkTitle: UIView {
 }
 
 /// One walk: its water, which is in the painting, and the words under it. All of it can be touched.
-final class InkWalkSign: UIControl {
+final class InkWalkSign: UIControl, InkFading {
     var waterHeight: CGFloat = 0
+    var wordsTop: CGFloat { waterHeight }
+    /// The water stays, and so does the touch.
+    func show(_ amount: CGFloat) { words.alpha = amount * strength }
+    private let strength: CGFloat
     private let words: UILabel
 
     init(_ place: InkLand.Place, paper: InkPaper, onOpen: @escaping (UUID) -> Void) {
@@ -85,7 +98,9 @@ final class InkWalkSign: UIControl {
         let isLarge = UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
         let text = isLarge ? "\(walk.start.formatted(.dateTime.month().day()))\n\(distance)" : "\(walk.start.formatted(.dateTime.month(.wide).day())) · \(distance)"
         words = .words(text, "Lato-Regular", 12, .caption1, InkColors.quiet(paper))
+        strength = walk.isReleased ? 0.75 : 1
         super.init(frame: .zero)
+        words.alpha = strength
         words.textAlignment = .center
         words.adjustsFontSizeToFitWidth = true
         words.minimumScaleFactor = 0.6
@@ -96,7 +111,6 @@ final class InkWalkSign: UIControl {
         accessibilityIdentifier = "ink_walk_\(walk.id.uuidString.prefix(8))"
         if walk.isReleased {
             isUserInteractionEnabled = false
-            words.alpha = 0.75
             accessibilityTraits = .staticText
         } else {
             accessibilityTraits = .button

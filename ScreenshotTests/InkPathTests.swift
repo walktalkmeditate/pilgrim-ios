@@ -19,9 +19,15 @@ final class InkPathTests: ScreenshotTestCase {
         handlePermissionAlerts()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15))
         tapTab("Journal")
-        app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["Seed 32 walks"].firstMatch.tap()
-        guard ink else { return }
+        // A touch on the menu is sometimes lost, and the walks with it.
+        let seeded = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ink_walk_' AND label CONTAINS '2.8 mi'")).firstMatch
+        for _ in 0..<3 where !(ink && seeded.exists) {
+            app.navigationBars.buttons.firstMatch.tap()
+            app.buttons["Seed 32 walks"].firstMatch.tap()
+            guard ink else { return }
+            if seeded.waitForExistence(timeout: 8) { break }
+        }
+        XCTAssertTrue(seeded.exists, "the made-up walks are there")
         XCTAssertTrue(app.scrollViews["ink_journal"].waitForExistence(timeout: 20))
         Thread.sleep(forTimeInterval: 8)
     }
@@ -80,5 +86,21 @@ final class InkPathTests: ScreenshotTestCase {
         for _ in 0..<4 { app.scrollViews["ink_journal"].swipeUp(velocity: .slow) }
         Thread.sleep(forTimeInterval: 2)
         capture("ink_7_stars_moon")
+    }
+
+    func testTheSealHangsFromABranchAndOpensTheBook() {
+        launch("light")
+        let journal = app.scrollViews["ink_journal"], seal = app.buttons["goshuin_fab"]
+        XCTAssertTrue(seal.waitForExistence(timeout: 5))
+        journal.swipeUp(velocity: .fast)
+        journal.swipeUp(velocity: .slow)
+        Thread.sleep(forTimeInterval: 3)
+        capture("ink_8_branch")
+        for _ in 0..<12 { journal.swipeUp(velocity: .fast) }
+        Thread.sleep(forTimeInterval: 2)
+        capture("ink_9_first_walk")
+        XCTAssertTrue(seal.isHittable)
+        seal.tap()
+        XCTAssertTrue(app.staticTexts["Goshuin"].firstMatch.waitForExistence(timeout: 10), "the seal opens its book")
     }
 }

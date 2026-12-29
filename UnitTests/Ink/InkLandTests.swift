@@ -61,6 +61,15 @@ final class InkLandTests: XCTestCase {
         }
     }
 
+    /// The land runs on behind the bar, and the words of the first walk must not.
+    func testTheFirstWalkStandsClearOfTheBar() {
+        for stretch in [1, 1.8] {
+            let long = InkLand(
+                EmakiBook(walks(20, of: moon), ledger: EmakiLedger(), wishes: EmakiWishes(), now: EmakiWalks.day(28, of: moon)), stretch: stretch)
+            XCTAssertGreaterThan(long.words.map(\.bottom).min() ?? 0, 240)
+        }
+    }
+
     func testLargerWordsHaveRoomUnderAMoonToo() {
         let book = EmakiBook(
             walks(2, of: moon - 1) + walks(2, of: moon), ledger: EmakiLedger(), wishes: EmakiWishes(), now: EmakiWalks.day(28, of: moon))
@@ -135,5 +144,24 @@ final class InkLandTests: XCTestCase {
         let land = land(walks(9, of: moon))
         XCTAssertGreaterThanOrEqual(Double(land.pageCount) * InkPage.height, land.height + InkLand.headroom)
         XCTAssertLessThan(Double(land.pageCount - 1) * InkPage.height, land.height + InkLand.headroom)
+    }
+
+    /// A ridge through a date makes it hard to read.
+    func testNoRidgeRunsThroughTheWords() {
+        for stretch in [1, 1.8] {
+            for count in [1, 6, 15, 28] {
+                let walks = EmakiWalks.moon(moon - 1, count: count) { walk, index in walk.line = index % 3 == 0 ? EmakiWalks.loop : nil }
+                let book = EmakiBook(
+                    walks + self.walks(9, of: moon), ledger: EmakiLedger(), wishes: EmakiWishes(), now: EmakiWalks.day(28, of: moon))
+                let land = InkLand(book, stretch: stretch), hills = (0..<land.pageCount).flatMap { land.page($0, on: .light).hills }
+                XCTAssertGreaterThan(hills.count, count / 2)
+                for words in land.words {
+                    for hill in hills {
+                        guard let crest = hill.crest(over: words.left...words.right) else { continue }
+                        XCTAssertFalse(crest.overlaps(words.bottom...words.top), "\(count) walks, words at \(words.top), hill at \(hill.base)")
+                    }
+                }
+            }
+        }
     }
 }

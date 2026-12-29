@@ -12,8 +12,11 @@ enum InkPainter {
 
     private static let nightTrail = EmakiPigment(0.52, 0.52, 0.48)
 
+    /// Bare paper with a brush.
+    static func stage() -> EmakiStage? { EmakiStage(month: blank, setting: bare) }
+
     static func paint(_ page: InkPage) -> CGImage? {
-        guard let stage = EmakiStage(month: blank, setting: bare) else { return nil }
+        guard let stage = stage() else { return nil }
         let canvas = stage.canvas
         canvas.paper = paper
         canvas.damp = 1

@@ -43,7 +43,7 @@ struct HomeView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .overlay(alignment: .bottomTrailing) {
-                if !viewModel.walks.isEmpty && !isWalkExpanded {
+                if !isInk && !viewModel.walks.isEmpty && !isWalkExpanded {
                     GoshuinFAB(
                         latestWalk: viewModel.walks.first,
                         action: { showGoshuin = true }
@@ -86,7 +86,9 @@ struct HomeView: View {
     @ViewBuilder
     private var journal: some View {
         if isInk {
-            InkJournalView(onOpenWalk: { selectedWalk = viewModel.walk(for: $0) }, renewals: renewals)
+            InkJournalView(
+                onOpenWalk: { selectedWalk = viewModel.walk(for: $0) }, onOpenSeals: { showGoshuin = true }, latestWalk: viewModel.walks.first,
+                renewals: renewals)
                 .id(unitKey)
                 .toolbarBackground(.hidden, for: .navigationBar)
         } else {
