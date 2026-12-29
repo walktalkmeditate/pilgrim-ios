@@ -22,7 +22,14 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     private(set) var ride: InkRide? { didSet { if oldValue !== ride { oldValue?.stop() } } }
     private var isLeaving = false, isCrossing = false
     /// What moves by itself, and whether it does now.
-    var calm = InkCalm() { didSet { if calm != oldValue { wake() } } }
+    var calm = InkCalm() {
+        didSet {
+            guard calm != oldValue else { return }
+            // Whoever comes back to the land is there, although nobody touched it yet.
+            if calm.isWanted, !oldValue.isWanted { calm.lastTouch = CACurrentMediaTime() }
+            wake()
+        }
+    }
     private(set) var beat: InkRide? { didSet { if oldValue !== beat { oldValue?.stop() } } }
     private var strength = 0.0, lastBeat = 0.0, sitting = InkRest(), printed = 0.0, isLeft = false
     /// Where on the land somebody was followed.
@@ -36,6 +43,8 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     let branch = InkBranchView()
     private var lastOffset: CGFloat = 0
     private var touched: Int?
+    /// The mode on Path. Choosing another is a touch, too.
+    private var chosen = WalkMode.wander
     private var laid: (land: InkLand?, size: CGSize, paper: InkPaper, text: UIContentSizeCategory, unit: UnitLength, clock: CGFloat)?
 
     var onOpenSeals: () -> Void {
@@ -80,13 +89,12 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        calm.lastTouch = CACurrentMediaTime()
-        calm.isSeen = true
+        calm.isOnScreen = true
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        calm.isSeen = false
+        calm.isOnScreen = false
     }
 
     /// Calls `update` whenever something it reads changes.
@@ -192,6 +200,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     /// `isSeen` when the walker looks on. From Settings there is nothing to see of the way.
     func go(to side: Side, isSeen: Bool) {
         self.side = side
+        calm.isOnPath = side == .path
         calm.lastTouch = CACurrentMediaTime()
         hide()
         // The mist opens wherever the walker wants to be by then.
@@ -211,7 +220,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         let start = position, span = InkWay.duration * max(0.45, min(1, abs(target - start) / way.journal))
         // Without this a throw would run on under the ride.
         scroll.setContentOffset(scroll.contentOffset, animated: false)
-        ride = InkRide(for: span) { [weak self] time in
+        ride = InkRide(for: span, of: self) { [weak self] time in
             guard let self else { return }
             // A touch takes the land out of the ride's hand at once.
             if isTouched() { return hold() }
@@ -225,13 +234,14 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
 
     /// Whoever touches the land and lets go again without a pull still gets where they were going.
     private func hold() {
-        ride = InkRide(for: .infinity) { [weak self] _ in
+        ride = InkRide(for: .infinity, of: self) { [weak self] _ in
             guard let self, !isTouched() else { return }
             stopRide()
             guard !scroll.isDragging, !scroll.isDecelerating, let way else { return }
             let nearer: Side = position < way.journal / 2 ? .path : .journal
             if nearer != side {
                 side = nearer
+                calm.isOnPath = nearer == .path
                 onArrive(nearer)
             }
             go(to: nearer, isSeen: true)
@@ -288,7 +298,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     private func wake() {
         guard beat == nil, calm.isAwake(at: CACurrentMediaTime()), isViewLoaded else { return }
         lastBeat = CACurrentMediaTime()
-        beat = InkRide(for: .infinity, rate: 20) { [weak self] _ in self?.live() }
+        beat = InkRide(for: .infinity, rate: 20, of: self) { [weak self] _ in self?.live() }
     }
 
     private func live() {
@@ -373,6 +383,10 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     private func update() {
         let paper = journal.paper, land = journal.state == .open ? journal.land : nil, images = journal.images
         // Another hour or choice is on its way, and the painting before stays until it is there. A walk that is gone takes it along.
+        if path.mode != chosen {
+            chosen = path.mode
+            calm.lastTouch = CACurrentMediaTime()
+        }
         let windows = path.images[path.mode] ?? (path.images.isEmpty ? [] : nil), today = path.today, figures = path.walker
         view.backgroundColor = InkColors.paper(paper)
         mist.backgroundColor = InkColors.paper(paper)
@@ -413,8 +427,8 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         if let figures { walker.dress(position < size.height / scale / 2 ? figures.here : figures.below) }
         if let figures { friend.dress(figures.below) }
         walker.isHidden = figures == nil || today == nil
-        life.waters[-1] = (path.shown ?? today).flatMap(Self.water).map { [$0] } ?? []
-        life.lanterns[-1] = (path.shown ?? today).map(Self.lanterns) ?? []
+        life.waters[-1] = path.shown.flatMap(Self.water).map { [$0] } ?? []
+        life.lanterns[-1] = path.shown.map(Self.lanterns) ?? []
         lay()
         for (number, page) in pages { page.image = images[number].map { UIImage(cgImage: $0) } }
     }

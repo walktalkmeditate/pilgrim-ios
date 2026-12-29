@@ -16,8 +16,8 @@ final class InkFinishingTests: XCTestCase {
     func testAFinishedWalkIsPaintedOnceBareAndOnceWhole() async throws {
         let finishing = InkFinishing(studio: fakes.studio())
         await finishing.paint(fakes.walks[2].id, on: .dark, now: EmakiWalks.day(20, of: 334))
-        guard case let .painted(_, _, scene) = finishing.state else { return XCTFail("it was found") }
-        XCTAssertEqual(scene.paper, .dark)
+        guard case let .painted(painted) = finishing.state else { return XCTFail("it was found") }
+        XCTAssertEqual(painted.scene.paper, .dark)
         XCTAssertEqual(fakes.scenes, [true, false])
     }
 
@@ -43,6 +43,14 @@ final class InkFinishingTests: XCTestCase {
         await journal.open(now: EmakiWalks.day(20, of: 334))
         await views.paint(.dark, of: journal, now: EmakiWalks.day(20, of: 334))
         XCTAssertEqual(fakes.windows.map(\.today.paper), [.dark, .light, .constellation])
+        XCTAssertEqual(views.images.count, 3)
+        await views.paint(.light, of: journal, now: EmakiWalks.day(20, of: 334).addingTimeInterval(60))
+        XCTAssertEqual(fakes.windows.count, 3, "they are all there")
+        await views.paint(.light, of: journal, now: EmakiWalks.day(20, of: 334).addingTimeInterval(3600))
+        XCTAssertEqual(fakes.windows.count, 6, "and an hour later the light is another")
+        views.forget()
+        XCTAssertTrue(views.images.isEmpty)
+        await views.paint(.light, of: journal, now: EmakiWalks.day(20, of: 334).addingTimeInterval(3600))
         XCTAssertEqual(views.images.count, 3)
     }
 }

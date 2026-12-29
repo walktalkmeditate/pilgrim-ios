@@ -45,7 +45,7 @@ struct MainTabView: View {
         }
         .modifier(InkTabs(
             isInk: $isInk, renewals: $renewals, tab: $selectedTab, keeper: keeper, world: world, walks: coordinator.homeViewModel,
-            isWalking: coordinator.activeWalkViewModel != nil, onBegin: begin))
+            isWalking: coordinator.activeWalkViewModel != nil, isCovered: isLandCovered, onBegin: begin))
         .fullScreenCover(item: $coordinator.activeWalkViewModel, onDismiss: {
             coordinator.handleActiveWalkDismiss()
         }) { vm in
@@ -57,7 +57,8 @@ struct MainTabView: View {
             coordinator.handleSummaryDismiss()
         }) { snapshot in
             WalkSummaryView(walk: snapshot, isNew: true)
-                .constellationDecorated(nebulae: false)
+                // The painting at its top has stars of its own.
+                .constellationDecorated(nebulae: false, isOn: !isInk)
         }
         .sheet(isPresented: $coordinator.honorWaysPresented, onDismiss: coordinator.promotePendingHonorWay) {
             HonorWaysSheet(
@@ -173,6 +174,11 @@ struct MainTabView: View {
         .tint(.stone)
     }
 
+    private var isLandCovered: Bool {
+        coordinator.completedSnapshot != nil || coordinator.honorWaysPresented || coordinator.honorOverviewWay != nil
+            || coordinator.honorRouteLink != nil || coordinator.showSealReveal
+    }
+
     private func begin(_ mode: WalkMode) {
         if mode == .honor {
             coordinator.chooseWay()
@@ -198,7 +204,7 @@ private struct InkTabs: ViewModifier {
     let keeper: InkWorldKeeper
     let world: InkWorld?
     let walks: HomeViewModel
-    let isWalking: Bool
+    let isWalking, isCovered: Bool
     let onBegin: (WalkMode) -> Void
     @EnvironmentObject private var appearance: AppearanceManager
 
@@ -218,6 +224,7 @@ private struct InkTabs: ViewModifier {
             .modifier(InkCalmReader(world: world))
             .onChange(of: tab) { before, now in world?.go(from: before, to: now) }
             .onChange(of: isWalking) { world?.walk($1) }
+            .onChange(of: isCovered) { world?.controller.calm.cover(.tabSheet, $1) }
             // The paintings have their own stars, and the app's would dim the words.
             .onChange(of: isInk, initial: true) { appearance.isOverPainting = $1 }
             .task(id: isInk ? renewals : -1) {

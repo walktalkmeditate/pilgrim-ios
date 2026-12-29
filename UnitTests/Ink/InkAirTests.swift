@@ -72,10 +72,10 @@ final class InkAirTests: XCTestCase {
     }
 
     func testItRestsWheneverNobodyLooksOrWantsIt() {
-        var calm = InkCalm(isSeen: true, lastTouch: 100)
+        var calm = InkCalm(isOnScreen: true, lastTouch: 100)
         XCTAssertTrue(calm.isAwake(at: 130))
         XCTAssertFalse(calm.isAwake(at: 161), "the phone was put down")
-        let changes: [(inout InkCalm) -> Void] = [{ $0.isSeen = false }, { $0.isInFront = false }, { $0.isWalking = true }, { $0.isStill = true }, { $0.isSaving = true }]
+        let changes: [(inout InkCalm) -> Void] = [{ $0.isOnScreen = false }, { $0.cover(.tabSheet, true) }, { $0.cover(.openedWalk, true) }, { $0.isInFront = false }, { $0.isWalking = true }, { $0.isStill = true }, { $0.isSaving = true }]
         for change in changes {
             var other = calm
             change(&other)
@@ -83,6 +83,16 @@ final class InkAirTests: XCTestCase {
         }
         calm.lastTouch = 161
         XCTAssertTrue(calm.isAwake(at: 162))
+    }
+
+    func testEachCoverIsLiftedByItsOwner() {
+        var calm = InkCalm(isOnScreen: true)
+        calm.cover(.openedWalk, true)
+        calm.cover(.journalSheet, true)
+        calm.cover(.journalSheet, false)
+        XCTAssertFalse(calm.isWanted, "the walk is still open")
+        calm.isOnPath = true
+        XCTAssertTrue(calm.isWanted, "but only in the Journal")
     }
 
     func testTheWalkerSitsDownAfterAWhileAndGetsUpAtOnce() {

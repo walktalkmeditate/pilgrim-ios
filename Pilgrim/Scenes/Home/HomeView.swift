@@ -68,6 +68,7 @@ struct HomeView: View {
                     }
                 )
             }
+            .onChange(of: selectedWalk != nil || showGoshuin) { world?.controller.calm.cover(.journalSheet, $1) }
             .onChange(of: selectedWalk) { old, new in
                 if old != nil && new == nil {
                     viewModel.loadWalks()

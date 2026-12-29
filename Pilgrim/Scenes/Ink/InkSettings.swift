@@ -7,6 +7,7 @@ final class InkViews {
     private(set) var images: [InkPaper: CGImage] = [:]
     private(set) var today: InkToday?
     @ObservationIgnored private let studio: EmakiStudio
+    @ObservationIgnored private var painted: (edition: Int, at: Date)?
 
     /// The land lies high here, because words come soon after it.
     static let room = InkToday.Room(stand: 1000, foot: 1500, clock: 90)
@@ -16,6 +17,9 @@ final class InkViews {
     /// The one that fills the page first.
     func paint(_ paper: InkPaper, of journal: InkJournal, now: Date = Date()) async {
         guard journal.state != .opening else { return }
+        let edition = journal.roll?.edition ?? -1
+        // Coming back from a page behind Settings is no reason to paint it all again.
+        if let painted, painted.edition == edition, abs(now.timeIntervalSince(painted.at)) < 600, images.count == InkPaper.allCases.count { return }
         let today = InkToday(of: journal.roll, on: journal.land, paper: paper, mode: .wander, room: Self.room, now: now)
         self.today = today
         for paper in [paper] + InkPaper.allCases.filter({ $0 != paper }) {
@@ -24,12 +28,21 @@ final class InkViews {
             guard !Task.isCancelled, let image = await studio.image(of: view, window: 0) else { return }
             images[paper] = image
         }
+        painted = (edition, now)
     }
+
+    /// Nobody sees it for as long as a walk takes, and it is large.
+    func forget() { (images, today, painted) = ([:], nil, nil) }
 }
+
+/// How far down Settings is. Only the painting follows it, and not the whole page.
+@Observable
+final class InkDepth { var down: CGFloat = 0 }
 
 /// Today's mountains and sky, fading into the paper.
 struct InkSettingsTop: View {
     let views: InkViews
+    let depth: InkDepth
     let paper: InkPaper
     /// What lies over it, the clock and the empty bar.
     let covered: CGFloat
@@ -54,7 +67,8 @@ struct InkSettingsTop: View {
             .frame(width: width, height: width * Self.height, alignment: .top)
             .clipped()
             .mask(LinearGradient(stops: [.init(color: .black, location: 0.5), .init(color: .clear, location: 0.94)], startPoint: .top, endPoint: .bottom))
-            .offset(y: -covered)
+            // Who pulls the page down takes the words along, and the sky stays where it is.
+            .offset(y: -covered + min(0, depth.down))
             .animation(isStill ? nil : .easeIn(duration: 0.5), value: views.images[paper] == nil)
         }
         .allowsHitTesting(false)
@@ -128,18 +142,13 @@ struct InkThemes: View {
 }
 
 /// Before iOS 26 a bar without a name in it stays clear, and the words would run on under the clock.
-struct InkPaperBehindTheClock: ViewModifier {
+struct InkPaperBehindTheClock: View {
+    let paper: InkPaper?
     let isNeeded: Bool
-    @Environment(\.inkPaper) private var paper
 
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
-            content
-        } else {
-            // One branch for both, or the page would be built anew under the finger that turned Ink on.
-            content
-                .toolbarBackground(paper.map { AnyShapeStyle(Color(uiColor: InkColors.paper($0))) } ?? AnyShapeStyle(.bar), for: .navigationBar)
-                .toolbarBackground(paper == nil ? .automatic : (isNeeded ? .visible : .hidden), for: .navigationBar)
+    var body: some View {
+        if #available(iOS 26, *) { EmptyView() } else if let paper, isNeeded {
+            Color.clear.frame(height: 0).frame(maxWidth: .infinity).background(Color(uiColor: InkColors.paper(paper)), ignoresSafeAreaEdges: .top)
         }
     }
 }

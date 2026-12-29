@@ -5,7 +5,7 @@ final class AppearanceManager: ObservableObject {
 
     @Published private(set) var resolvedScheme: ColorScheme?
     @Published private(set) var isConstellation: Bool
-    /// The painted Journal is on screen, with stars of its own.
+    /// Ink is on, and its pages have stars of their own.
     @Published var isOverPainting = false
 
     /// Bumps every time the appearance mode changes. Use as `.id(...)` key

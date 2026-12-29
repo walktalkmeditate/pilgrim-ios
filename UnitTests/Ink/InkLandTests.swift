@@ -146,7 +146,6 @@ final class InkLandTests: XCTestCase {
         XCTAssertLessThan(Double(land.pageCount - 1) * InkPage.height, land.height + InkLand.headroom)
     }
 
-    /// The branch keeps clear of them.
     /// Somebody who sits down at a walk must not hide its date.
     func testTheWordsAreClearOfTheWalkerAndOnThePage() {
         for count in 1...29 {
@@ -159,6 +158,7 @@ final class InkLandTests: XCTestCase {
         }
     }
 
+    /// The branch keeps clear of them.
     func testEveryWalkAndEveryMoonHasItsWords() {
         let land = land(walks(3, of: moon - 2) + walks(2, of: moon))
         XCTAssertEqual(land.words.count, land.places.count + land.moons.count)

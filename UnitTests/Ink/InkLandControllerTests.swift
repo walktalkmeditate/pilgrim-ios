@@ -223,12 +223,55 @@ final class InkLandControllerTests: XCTestCase {
             controller.branch.breeze()
             XCTAssertFalse(controller.branch.isMoving, "and there is no wind either")
             controller.calm = before
-            controller.calm.lastTouch = CACurrentMediaTime()
+            // Coming back is enough. Only a phone that was put down has to be touched.
+            if controller.beat == nil { controller.calm.lastTouch = CACurrentMediaTime() }
             XCTAssertNotNil(controller.beat, "and it goes on afterward")
             try await wait(0.3)
         }
         window.rootViewController = nil
         try await wait(1.4)
         XCTAssertNil(controller.beat)
+    }
+
+    func testWhoeverComesBackAfterAWhileFindsItMoving() async throws {
+        let (controller, _) = try await shown(EmakiWalks.moon(334, count: 8))
+        try await wait(0.3)
+        controller.calm.cover(.openedWalk, true)
+        try await wait(1.4)
+        controller.calm.lastTouch = CACurrentMediaTime() - 300
+        XCTAssertNil(controller.beat)
+        controller.calm.cover(.openedWalk, false)
+        XCTAssertNotNil(controller.beat)
+    }
+
+    func testARideEndsWithItsOwner() async throws {
+        var steps = 0
+        var owner: NSObject? = NSObject()
+        let ride = InkRide(for: .infinity, of: owner!) { _ in steps += 1 }
+        try await wait(0.2)
+        XCTAssertGreaterThan(steps, 0)
+        owner = nil
+        try await wait(0.1)
+        let last = steps
+        try await wait(0.2)
+        XCTAssertEqual(steps, last)
+        ride.stop()
+    }
+
+    /// Nothing may stay over the app, whatever happens while the ink runs.
+    func testTheInkOverThePageGoesAway() async throws {
+        let key = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first)
+        let usual = key.subviews.count
+        var changes = 0
+        InkSwitch.turn(isOn: true, at: CGPoint(x: 200, y: 300)) { changes += 1 }
+        XCTAssertEqual(key.subviews.count, usual + 1)
+        InkSwitch.turn(isOn: false, at: CGPoint(x: 200, y: 300)) { changes += 1 }
+        XCTAssertEqual(key.subviews.count, usual + 1, "the second takes the place of the first")
+        XCTAssertEqual(changes, 2)
+        try await wait(2)
+        XCTAssertEqual(key.subviews.count, usual)
+        InkSwitch.turn(isOn: true, at: .zero) {}
+        InkSwitch.finish()
+        XCTAssertEqual(key.subviews.count, usual)
     }
 }

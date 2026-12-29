@@ -4,7 +4,9 @@ import Observation
 /// What a walk that just ended needs to paint itself in.
 @MainActor @Observable
 final class InkFinishing {
-    enum State { case waiting, painted(land: CGImage, whole: CGImage, scene: InkScene), none }
+    /// `hills` is how the ink runs over the land, and `water` how it follows the way that was walked.
+    struct Painting { let land, whole: CGImage, scene: InkScene, hills, water: InkSpread }
+    enum State { case waiting, painted(Painting), none }
 
     private(set) var state = State.waiting
     @ObservationIgnored private let studio: EmakiStudio
@@ -18,7 +20,10 @@ final class InkFinishing {
         guard let scene = InkScene(of: walk, in: roll, on: land, paper: paper),
               let bare = await studio.image(of: scene, isBare: true), let whole = await studio.image(of: scene)
         else { return state = .none }
-        state = .painted(land: bare, whole: whole, scene: scene)
+        let (hills, water) = await Task.detached(priority: .userInitiated) {
+            (InkSpread(from: 174, 278, height: 300, seed: scene.seed), InkSpread(along: scene.way(in: 200), height: 300, seed: scene.seed))
+        }.value
+        state = .painted(Painting(land: bare, whole: whole, scene: scene, hills: hills, water: water))
     }
 }
 
@@ -55,19 +60,19 @@ struct InkFinishedWalk: View {
 
     @ViewBuilder
     private var painting: some View {
-        if case let .painted(land, whole, scene) = finishing.state {
+        if case let .painted(painted) = finishing.state {
             GeometryReader { page in
                 let size = CGSize(width: page.size.width, height: page.size.width * EmakiCanvas.h / EmakiCanvas.w)
                 ZStack(alignment: .topLeading) {
                     if isStill || isDone {
-                        Image(decorative: whole, scale: 1).resizable()
+                        Image(decorative: painted.whole, scale: 1).resizable()
                     } else {
-                        InkUncovering(image: land, spread: { InkSpread(from: 174, 278, height: 300, seed: scene.seed) }, delay: 0, seconds: 1.3)
-                        InkUncovering(image: whole, spread: { InkSpread(along: scene.way(in: 200), height: 300, seed: scene.seed) }, delay: 0.9, seconds: 2.8) {
+                        InkUncovering(image: painted.land, spread: painted.hills, delay: 0, seconds: 1.3)
+                        InkUncovering(image: painted.whole, spread: painted.water, delay: 0.9, seconds: 2.8) {
                             isDone = true
                         }
                     }
-                    words(above: scene.isDarkAbove).opacity(hasWords ? 1 : 0)
+                    words(above: painted.scene.isDarkAbove).opacity(hasWords ? 1 : 0)
                 }
                 .frame(width: size.width, height: size.height)
             }
@@ -98,12 +103,12 @@ struct InkFinishedWalk: View {
 /// A picture that ink uncovers.
 private struct InkUncovering: UIViewRepresentable {
     let image: CGImage
-    let spread: () -> InkSpread
+    let spread: InkSpread
     let delay, seconds: Double
     var then: () -> Void = {}
 
     func makeUIView(context: Context) -> InkSpreadView {
-        let view = InkSpreadView(UIImageView(image: UIImage(cgImage: image)), spread(), showing: .inside, frame: .zero)
+        let view = InkSpreadView(UIImageView(image: UIImage(cgImage: image)), spread, showing: .inside, frame: .zero)
         Task { [weak view] in
             try? await Task.sleep(for: .seconds(delay))
             view?.run(for: seconds, then: then)

@@ -5,12 +5,15 @@ import SwiftUI
 final class InkWorld {
     let journal: InkJournal
     let path: InkPath
+    /// For Settings.
+    let views: InkViews
     let controller: InkLandController
     var onBegin: (WalkMode) -> Void = { _ in }
 
     init(studio: EmakiStudio = .shared) {
         journal = InkJournal(studio: studio)
         path = InkPath(journal: journal, studio: studio)
+        views = InkViews(studio: studio)
         let relay = Relay()
         let choices = UIHostingController(rootView: InkPathChoices(path: path, onTop: { relay.world?.controller.choicesTop = $0 }, onBegin: { relay.world?.onBegin($0) }))
         // It fills the screen and knows by itself what lies over it.
@@ -44,6 +47,7 @@ final class InkWorld {
         if isOn {
             journal.rest()
             path.shrink()
+            views.forget()
         } else {
             Task {
                 await journal.open()

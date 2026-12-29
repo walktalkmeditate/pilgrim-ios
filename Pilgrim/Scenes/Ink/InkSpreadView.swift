@@ -41,7 +41,7 @@ final class InkSpreadView: UIView {
     /// `isDrying` runs the ink back to where it came from.
     func run(for seconds: Double, isDrying: Bool = false, then done: @escaping () -> Void = {}) {
         show(isDrying ? 1 : 0)
-        ride = InkRide(for: seconds) { [weak self] time in
+        ride = InkRide(for: seconds, of: self) { [weak self] time in
             guard let self else { return }
             show(isDrying ? 1 - pow(time, 1.3) : InkSpread.eased(time))
             if time >= 1 {
