@@ -86,7 +86,10 @@ final class InkBranchView: UIView {
         // Goes on from where it was when it left.
         start()
         breezes = Timer.scheduledTimer(withTimeInterval: 14, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.breeze() }
+            MainActor.assumeIsolated {
+                // On Path it is out of sight.
+                if self?.isHidden == false { self?.breeze() }
+            }
         }
         breezes?.tolerance = 4
     }

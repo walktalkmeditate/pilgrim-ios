@@ -20,6 +20,8 @@ final class EmakiStudioFakes: @unchecked Sendable {
     private(set) var readings = 0
     private(set) var painted: [EmakiComposition] = []
     private(set) var pages: [Int] = []
+    /// Windows of Path, in the order they were painted.
+    private(set) var windows: [(today: InkToday, window: Int)] = []
     private(set) var known: [Int] = []
 
     func studio() -> EmakiStudio {
@@ -45,6 +47,11 @@ final class EmakiStudioFakes: @unchecked Sendable {
             },
             paintPage: { [self] page in
                 pages.append(page.number)
+                whilePainting()
+                return EmakiWork.isWanted() ? EmakiSample.painting().image : nil
+            },
+            paintToday: { [self] today, window in
+                windows.append((today, window))
                 whilePainting()
                 return EmakiWork.isWanted() ? EmakiSample.painting().image : nil
             }))

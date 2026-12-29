@@ -83,14 +83,16 @@ extension EmakiStage {
 
     // MARK: - The walker
 
-    func paintPilgrim(x: Double, y: Double, height h: Double, facing: Double) {
+    func paintPilgrim(x: Double, y: Double, height h: Double, facing: Double, step: Double? = nil) {
+        let turn = (step ?? 0) * 2 * .pi, swing = sin(turn), rise = step == nil ? 0 : cos(turn)
+        func lift(_ amount: Double) -> Double { max(0, amount) * 0.045 }
         pilgrim = (x, y - h * 0.85, h * 0.5)
         let box = EmakiCanvas.Box(x0: x - h, y0: y - h * 1.4, x1: x + h, y1: y + h * 0.3)
         func at(_ a: Double, _ c: Double) -> CGPoint { CGPoint(x + a * h * facing, y - c * h) }
         let robe = CGMutablePath()
         robe.move(to: at(-0.05, 0.74))
-        robe.addQuadCurve(to: at(-0.21, 0.05), control: at(-0.24, 0.4))
-        robe.addLine(to: at(0.17, 0.05))
+        robe.addQuadCurve(to: at(-0.21 - 0.02 * swing, 0.05), control: at(-0.24 - 0.015 * swing, 0.4))
+        robe.addLine(to: at(0.17 + 0.012 * swing, 0.05))
         robe.addQuadCurve(to: at(0.08, 0.74), control: at(0.19, 0.45))
         robe.closeSubpath()
         brush.setAlpha(1)
@@ -100,10 +102,13 @@ extension EmakiStage {
         brush.addPath(robe)
         brush.setLineWidth(max(0.8, h * 0.028))
         brush.strokePath()
-        taper([at(-0.08, 0.1), at(-0.1, 0)], from: h * 0.07, to: h * 0.05)
-        taper([at(0.08, 0.1), at(0.11, 0)], from: h * 0.07, to: h * 0.05)
-        taper([at(0.02, 0.6), at(0.15, 0.46), at(0.27, 0.5)], from: h * 0.045, to: h * 0.03)
-        taper([at(0.29, 0.92), at(0.25, 0)], from: h * 0.028, to: h * 0.024)
+        let far = step == nil ? (x: -0.1, y: 0) : (x: -0.03 + 0.1 * swing, y: lift(rise))
+        let near = step == nil ? (x: 0.11, y: 0) : (x: 0.04 - 0.1 * swing, y: lift(-rise))
+        taper([at(far.x * 0.5 - 0.03, 0.1), at(far.x, far.y)], from: h * 0.07, to: h * 0.05)
+        taper([at(near.x * 0.5 + 0.025, 0.1), at(near.x, near.y)], from: h * 0.07, to: h * 0.05)
+        taper([at(0.02, 0.6), at(0.15 + 0.02 * swing, 0.46), at(0.27 + 0.03 * swing, 0.5)], from: h * 0.045, to: h * 0.03)
+        let staff = step == nil ? 0.25 : 0.26 + 0.09 * swing
+        taper([at(0.29 + 0.03 * swing, 0.92), at(staff, lift(rise) * 0.7)], from: h * 0.028, to: h * 0.024)
         canvas.press(.sumi, 1.5, box, grain: 0.25)
 
         let hat = CGMutablePath()

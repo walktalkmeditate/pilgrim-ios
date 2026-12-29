@@ -10,6 +10,10 @@ struct MainTabView: View {
     @State private var sealShareURL: URL?
     @StateObject private var coordinator = MainCoordinator()
     @EnvironmentObject private var appearanceManager: AppearanceManager
+    @State private var isInk = UserPreferences.inkEnabled.value
+    @StateObject private var world = InkWorld()
+    /// Goes up when a walk may have been added, changed or deleted.
+    @State private var renewals = 0
 
     var body: some View {
         // Touch themeID so the body re-evaluates on appearance flip and
@@ -19,18 +23,16 @@ struct MainTabView: View {
         _ = appearanceManager.themeID
         return TabView(selection: $selectedTab) {
             Tab("Path", systemImage: "figure.walk", value: .path) {
-                WalkStartView(onStartWalk: { mode in
-                    if mode == .honor {
-                        coordinator.chooseWay()
-                    } else {
-                        coordinator.startWalk(mode: mode)
-                    }
-                })
+                if isInk {
+                    InkPathView(world: world)
+                } else {
+                    WalkStartView(onStartWalk: begin)
+                }
             }
             .accessibilityIdentifier("tab_path")
 
             Tab("Journal", systemImage: "book", value: .journal) {
-                MainCoordinatorView(coordinator: coordinator)
+                MainCoordinatorView(coordinator: coordinator, world: world, renewals: renewals)
             }
             .accessibilityIdentifier("tab_journal")
 
@@ -39,6 +41,7 @@ struct MainTabView: View {
             }
             .accessibilityIdentifier("tab_settings")
         }
+        .modifier(InkTabs(isInk: $isInk, renewals: $renewals, tab: $selectedTab, world: world, walks: coordinator.homeViewModel, onBegin: begin))
         .fullScreenCover(item: $coordinator.activeWalkViewModel, onDismiss: {
             coordinator.handleActiveWalkDismiss()
         }) { vm in
@@ -166,12 +169,49 @@ struct MainTabView: View {
         .tint(.stone)
     }
 
+    private func begin(_ mode: WalkMode) {
+        if mode == .honor {
+            coordinator.chooseWay()
+        } else {
+            coordinator.startWalk(mode: mode)
+        }
+    }
+
     /// Mid-walk the coordinator refuses and says so with a toast, so the tab
     /// must not switch out from under the walker for a link that is about to
     /// go nowhere. A link this build can't read goes nowhere either.
     private func open(_ link: HonorLinkDestination) {
         if coordinator.activeWalkViewModel == nil, link != .unrecognised { selectedTab = .path }
         coordinator.open(link)
+    }
+}
+
+/// Keeps the painted land and the tabs together while Ink is on.
+private struct InkTabs: ViewModifier {
+    @Binding var isInk: Bool
+    @Binding var renewals: Int
+    @Binding var tab: MainTab
+    let world: InkWorld
+    let walks: HomeViewModel
+    let onBegin: (WalkMode) -> Void
+    @EnvironmentObject private var appearance: AppearanceManager
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                world.onBegin = onBegin
+                world.controller.onArrive = { tab = $0 == .path ? .path : .journal }
+            }
+            .onReceive(UserPreferences.inkEnabled.publisher.receive(on: DispatchQueue.main)) { isInk = $0 }
+            .onReceive(walks.$walks) { _ in renewals += 1 }
+            .onChange(of: tab) { before, now in if isInk { world.go(from: before, to: now) } }
+            // The painting has its own stars, and the app's would dim its words.
+            .onChange(of: isInk && tab != .settings, initial: true) { appearance.isOverPainting = $1 }
+            .task(id: isInk ? renewals : -1) {
+                guard isInk else { return world.rest() }
+                await world.journal.open()
+                world.path.refresh()
+            }
     }
 }
 

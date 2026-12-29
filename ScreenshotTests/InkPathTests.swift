@@ -130,4 +130,56 @@ final class InkPathTests: ScreenshotTestCase {
         seal.tap()
         XCTAssertTrue(app.staticTexts["Goshuin"].firstMatch.waitForExistence(timeout: 10), "the seal opens its book")
     }
+
+    private func isSelected(_ tab: String) -> Bool { app.tabBars.buttons[tab].isSelected }
+
+    func testPathAndTheWayToTheJournal() {
+        launch("light")
+        tapTab("Path")
+        Thread.sleep(forTimeInterval: 3)
+        capture("path_1_wander")
+        app.buttons["honor"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        capture("path_2_honor")
+        app.buttons["seek"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        capture("path_3_seek")
+        app.buttons["wander"].tap()
+        tapTab("Journal")
+        Thread.sleep(forTimeInterval: 2)
+        capture("path_4_journal")
+        // By hand there and back, and the tab goes along.
+        let land = app.scrollViews["ink_journal"]
+        land.swipeDown()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(isSelected("Path"))
+        XCTAssertTrue(app.buttons["start_walk_button"].isHittable)
+        land.swipeUp()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(isSelected("Journal"))
+        // From far down.
+        for _ in 0..<4 { land.swipeUp(velocity: .fast) }
+        tapTab("Path")
+        Thread.sleep(forTimeInterval: 2)
+        capture("path_5_home")
+        XCTAssertTrue(app.buttons["start_walk_button"].isHittable)
+    }
+
+    func testPathInOtherLights() {
+        launch("dark")
+        tapTab("Path")
+        Thread.sleep(forTimeInterval: 3)
+        capture("path_6_dark")
+        app.buttons["honor"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        capture("path_7_dark_honor")
+    }
+
+    func testPathInTheLargestText() {
+        launch("constellation", textSize: "AccessibilityXXXL")
+        tapTab("Path")
+        Thread.sleep(forTimeInterval: 3)
+        capture("path_8_stars_large")
+        XCTAssertTrue(app.buttons["start_walk_button"].isHittable)
+    }
 }

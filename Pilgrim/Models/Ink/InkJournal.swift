@@ -21,7 +21,7 @@ final class InkJournal {
     @ObservationIgnored private var colors: [String: [[Double]]] = [:]
     @ObservationIgnored private var photosFrom: Int? = 0
     @ObservationIgnored private var seen: [String: [[Double]]] = [:]
-    @ObservationIgnored private var roll: EmakiRoll?
+    @ObservationIgnored private(set) var roll: EmakiRoll?
     /// Nil until the screen has said what it shows. Before that the wrong end of the land would be painted first.
     @ObservationIgnored private var shown: ClosedRange<Int>?
     @ObservationIgnored private var work: Task<Void, Never>?

@@ -521,12 +521,16 @@ class MainCoordinator: ObservableObject {
 struct MainCoordinatorView: View {
 
     @ObservedObject var coordinator: MainCoordinator
+    let world: InkWorld
+    let renewals: Int
 
     var body: some View {
         HomeView(
             viewModel: coordinator.homeViewModel,
             onWalkAgain: coordinator.walkAgain,
-            onSummaryDismiss: coordinator.promotePendingHonorWay
+            onSummaryDismiss: coordinator.promotePendingHonorWay,
+            world: world,
+            renewals: renewals
         )
     }
 }

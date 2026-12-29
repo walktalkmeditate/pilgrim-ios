@@ -10,7 +10,7 @@ enum InkPainter {
     /// Water at night holds more light than the land around it.
     static let nightWater = EmakiPigment(0.52, 0.6, 0.7)
 
-    private static let nightTrail = EmakiPigment(0.52, 0.52, 0.48)
+    static let nightTrail = EmakiPigment(0.52, 0.52, 0.48)
 
     /// Bare paper with a brush.
     static func stage() -> EmakiStage? { EmakiStage(month: blank, setting: bare) }

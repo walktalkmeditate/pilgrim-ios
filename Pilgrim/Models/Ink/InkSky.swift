@@ -48,7 +48,7 @@ extension EmakiCanvas {
 
     /// The same land by moonlight. Moons and their skies keep more of their light.
     func dim(_ page: InkPage) {
-        let shade = page.paper == .constellation ? EmakiPigment(1.55, 1.5, 0.95) : EmakiPigment(1.12, 1.08, 1.04)
+        let shade = Self.shade(of: page.paper)
         let noise = EmakiNoise.shared, top = self.top, moons = page.skies.map { InkMoon($0, start: page.top - $0.top) }
         rows(0..<Self.height) { row in
             let y = Double(row)
@@ -73,6 +73,10 @@ extension EmakiCanvas {
             paintDot(x: r() * Self.w, y: 4 + r() * (Self.h - 8), radius: 0.5 + r() * r() * r() * 2.6, amount: 0.2 + r() * 0.5,
                      color: EmakiPigment(0.93, 0.9, 1))
         }
+    }
+
+    static func shade(of paper: InkPaper) -> EmakiPigment {
+        paper == .constellation ? EmakiPigment(1.55, 1.5, 0.95) : EmakiPigment(1.12, 1.08, 1.04)
     }
 
     func fill(_ color: EmakiPigment) {

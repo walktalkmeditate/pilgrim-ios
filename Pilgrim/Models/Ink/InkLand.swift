@@ -60,6 +60,8 @@ struct InkLand: Equatable, Sendable {
     var pageCount: Int { moons.isEmpty ? 0 : Int(((height + Self.headroom) / InkPage.height).rounded(.up)) }
     static let headroom = 600.0
     private var passes: [InkPage.Pass] { moons.filter(\.hasSky).map(\.pass) }
+    /// The one the trail above the land may still feel.
+    var lastPasses: [InkPage.Pass] { passes.filter { $0.up > height - InkPage.passReach - 200 } }
 
     /// `shared` are the walks with a page that can still be opened, and `colors` two colors for each photo that is still there.
     /// `stretch` makes room for larger words: twice the text needs more land, not smaller walks.

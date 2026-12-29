@@ -38,6 +38,7 @@ actor EmakiStudio {
         var paint: @Sendable (EmakiComposition) -> EmakiPainting?
         var paintPage: @Sendable (InkPage) -> CGImage? = { InkPainter.paint($0) }
         var paintScene: @Sendable (InkScene) -> CGImage? = { InkPainter.paint($0) }
+        var paintToday: @Sendable (InkToday, Int) -> CGImage? = { InkPainter.paint($0, window: $1) }
         var isShared: @Sendable (UUID) -> Bool = { ShareService.cachedShare(for: $0).map { !$0.isExpired } ?? false }
 
         static let standard = Sources(
@@ -137,6 +138,13 @@ actor EmakiStudio {
     func image(of scene: InkScene) -> CGImage? {
         EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? sources.paintScene(scene) : nil }
     }
+
+    /// One window of Path. Nil when it is no longer wanted. It is not kept: in an hour the light is another.
+    func image(of today: InkToday, window: Int) -> CGImage? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? sources.paintToday(today, window) : nil }
+    }
+
+    func walker(on paper: InkPaper, isNight: Bool) -> [CGImage]? { InkWalker.paint(on: paper, isNight: isNight) }
 
     /// Paints a page for later. False when there was nothing to do.
     func prepare(_ page: InkPage, edition: Int) -> Bool {

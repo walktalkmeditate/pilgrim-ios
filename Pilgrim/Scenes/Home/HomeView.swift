@@ -14,9 +14,9 @@ struct HomeView: View {
     @State private var unitKey: String = UserPreferences.distanceMeasurementType.safeValue.symbol
     @State private var isWalkExpanded = false
     @State private var isInk = UserPreferences.inkEnabled.value
-    @State private var isShown = false
-    @EnvironmentObject private var appearance: AppearanceManager
-    @State private var renewals = 0
+    let world: InkWorld
+    /// Goes up when a walk may have been added, changed or deleted.
+    let renewals: Int
 
     var body: some View {
         NavigationStack {
@@ -77,13 +77,7 @@ struct HomeView: View {
                 // The view that would close its card is about to go.
                 isWalkExpanded = false
             }
-            .onReceive(viewModel.$walks) { _ in renewals += 1 }
-            // The painting has its own stars, and the app's would dim its words. Told from here, because the painted Journal
-            // may be built anew, and then the old one leaves after the new one came.
-            .onChange(of: isInk && isShown) { appearance.isOverPainting = $1 }
-            .onDisappear { isShown = false }
             .onAppear {
-                isShown = true
                 unitKey = UserPreferences.distanceMeasurementType.safeValue.symbol
                 viewModel.loadWalks()
             }
@@ -95,8 +89,7 @@ struct HomeView: View {
         if isInk {
             InkJournalView(
                 walk: { viewModel.walk(for: $0) }, onOpenWalk: { selectedWalk = viewModel.walk(for: $0) }, onOpenSeals: { showGoshuin = true }, latestWalk: viewModel.walks.first,
-                renewals: renewals)
-                .id(unitKey)
+                renewals: renewals, world: world)
                 .toolbarBackground(.hidden, for: .navigationBar)
         } else {
             InkScrollView(

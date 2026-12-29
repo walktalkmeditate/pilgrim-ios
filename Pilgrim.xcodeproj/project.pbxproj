@@ -449,6 +449,12 @@
 		9B18D53603FF9029B92FD94F /* EmakiAnimal+Visitors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8242CAE45D10E33F6C51DEA9 /* EmakiAnimal+Visitors.swift */; };
 		9B1B9DD7B7AC75B3186445CB /* InkSky.swift in Sources */ = {isa = PBXBuildFile; fileRef = A56ACEE86F10DDAD3F9F057E /* InkSky.swift */; };
 		E78FB060E8221362CDE6DC99 /* InkScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA23087C8222C6CF2703A394 /* InkScene.swift */; };
+		782B0C6528DE07C1592BB5E1 /* InkPainter+Today.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE16057B25A668BDDA20E049 /* InkPainter+Today.swift */; };
+		6A6E6725731420D4FE5B5530 /* InkPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = F89C077684DB146522639531 /* InkPath.swift */; };
+		2406612C59DD72244B3384F8 /* InkCutOut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16DFD8527D2A0277650C93EF /* InkCutOut.swift */; };
+		589BCF6333C26D916E0FF0EA /* InkWalker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1D4C6143A26F1BEE2A7858 /* InkWalker.swift */; };
+		E689482F6F56497E707804A6 /* InkWay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E0D8E8A55E8328C18B7D121 /* InkWay.swift */; };
+		50E21C98859729EA2B5B9201 /* InkToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = C412808912DAD6E1714A038A /* InkToday.swift */; };
 		19AAAB65C61082B714AD4134 /* InkPainter+Traces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 928AB7AB37DD8DEC7266CFBA /* InkPainter+Traces.swift */; };
 		20C041F2949A612803D04A9C /* InkTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3463682E3FFA5B1F470AC669 /* InkTrace.swift */; };
 		D8A215B5FFE32DE4E5A3F436 /* InkBranch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B665F1EAD926A892F6E592C /* InkBranch.swift */; };
@@ -458,6 +464,10 @@
 		9B891E0C2D486BF2017E6420 /* InkSigns.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2880B206E806F8CDBC1F303 /* InkSigns.swift */; };
 		CBE155822D47AC92DBEA10E8 /* InkVoices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E39FA095C51BAC78608A7BD /* InkVoices.swift */; };
 		701D11D9FB72160C1A9664B9 /* InkWalkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C117D107E57C2CCCEEAE655 /* InkWalkView.swift */; };
+		D6DB7764813B06E85811F8D8 /* InkPathView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A43AB68DE2BAC5564529E07B /* InkPathView.swift */; };
+		4EF01A1AA4C1299087647E21 /* InkWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = 498CEE419EBE83A82A992245 /* InkWorld.swift */; };
+		BC589A586C87981331008485 /* InkRide.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE13769FEE6BA58E05AD7650 /* InkRide.swift */; };
+		1F4DE5A20D013AE8399A07E5 /* InkPathStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79457A4D633A70F0FA70CB4 /* InkPathStage.swift */; };
 		084466235FFC01569BC3B9DE /* InkBranchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A79092D300AB4D7299375195 /* InkBranchView.swift */; };
 		9C3309EA59D57A4224524F68 /* WhisperManifestService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841E96DB07AF435E7D911B50 /* WhisperManifestService.swift */; };
 		9D37770B86FE7D5F96CFF660 /* SeekSetupFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41D1577001FA4F5C5BEE2D27 /* SeekSetupFlowTests.swift */; };
@@ -526,6 +536,9 @@
 		AB6C123EC742FB0A3C585FE9 /* InkLandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE8B42FDA733A81FFC511139 /* InkLandTests.swift */; };
 		1A96A58BD1C41602FFA61BAB /* InkVoicesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03022C3A77E94CAB892A3E1 /* InkVoicesTests.swift */; };
 		61353CBB916D00CFEE651F54 /* InkSceneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1875A1985471F19F7D7A914E /* InkSceneTests.swift */; };
+		738BFEA53BCD5F7C2EB64599 /* InkPathModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0ADBB1CC81CB98AAD7F0239 /* InkPathModelTests.swift */; };
+		E5594FF468820EE16965F5E7 /* InkTodayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B94733220ACB71031AC3071 /* InkTodayTests.swift */; };
+		A13417EBB17C2B686F4D733E /* InkWayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A4E934D68F56CB2561578F6 /* InkWayTests.swift */; };
 		A380F5D86B2DE39986F768C1 /* InkTraceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A771A0D03A4F83CA7658BF9 /* InkTraceTests.swift */; };
 		C442C970E18ABD448D290C01 /* InkLandControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6850913300F096B3B799AC /* InkLandControllerTests.swift */; };
 		A4ED26ECF0BC07294D707380 /* InkBranchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58F93172087E702DA6490808 /* InkBranchTests.swift */; };
@@ -1357,6 +1370,10 @@
 		A2880B206E806F8CDBC1F303 /* InkSigns.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkSigns.swift; sourceTree = "<group>"; };
 		2E39FA095C51BAC78608A7BD /* InkVoices.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkVoices.swift; sourceTree = "<group>"; };
 		7C117D107E57C2CCCEEAE655 /* InkWalkView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkWalkView.swift; sourceTree = "<group>"; };
+		A43AB68DE2BAC5564529E07B /* InkPathView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkPathView.swift; sourceTree = "<group>"; };
+		498CEE419EBE83A82A992245 /* InkWorld.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkWorld.swift; sourceTree = "<group>"; };
+		DE13769FEE6BA58E05AD7650 /* InkRide.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkRide.swift; sourceTree = "<group>"; };
+		D79457A4D633A70F0FA70CB4 /* InkPathStage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkPathStage.swift; sourceTree = "<group>"; };
 		A79092D300AB4D7299375195 /* InkBranchView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkBranchView.swift; sourceTree = "<group>"; };
 		A3EB7BA940E2B0BF931F7472 /* EmakiUnrolling.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EmakiUnrolling.swift; sourceTree = "<group>"; };
 		A41669AA4344EC19BDFCBBF1 /* MapboxTelemetryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MapboxTelemetryTests.swift; sourceTree = "<group>"; };
@@ -1364,6 +1381,12 @@
 		A4C5E2D7D058435DA3A5730A /* WayMomentPreview.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WayMomentPreview.swift; sourceTree = "<group>"; };
 		A56ACEE86F10DDAD3F9F057E /* InkSky.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkSky.swift; sourceTree = "<group>"; };
 		FA23087C8222C6CF2703A394 /* InkScene.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkScene.swift; sourceTree = "<group>"; };
+		CE16057B25A668BDDA20E049 /* InkPainter+Today.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "InkPainter+Today.swift"; sourceTree = "<group>"; };
+		F89C077684DB146522639531 /* InkPath.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkPath.swift; sourceTree = "<group>"; };
+		16DFD8527D2A0277650C93EF /* InkCutOut.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkCutOut.swift; sourceTree = "<group>"; };
+		0D1D4C6143A26F1BEE2A7858 /* InkWalker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkWalker.swift; sourceTree = "<group>"; };
+		8E0D8E8A55E8328C18B7D121 /* InkWay.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkWay.swift; sourceTree = "<group>"; };
+		C412808912DAD6E1714A038A /* InkToday.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkToday.swift; sourceTree = "<group>"; };
 		928AB7AB37DD8DEC7266CFBA /* InkPainter+Traces.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "InkPainter+Traces.swift"; sourceTree = "<group>"; };
 		3463682E3FFA5B1F470AC669 /* InkTrace.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkTrace.swift; sourceTree = "<group>"; };
 		5B665F1EAD926A892F6E592C /* InkBranch.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkBranch.swift; sourceTree = "<group>"; };
@@ -1659,6 +1682,9 @@
 		FE8B42FDA733A81FFC511139 /* InkLandTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkLandTests.swift; sourceTree = "<group>"; };
 		A03022C3A77E94CAB892A3E1 /* InkVoicesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkVoicesTests.swift; sourceTree = "<group>"; };
 		1875A1985471F19F7D7A914E /* InkSceneTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkSceneTests.swift; sourceTree = "<group>"; };
+		B0ADBB1CC81CB98AAD7F0239 /* InkPathModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkPathModelTests.swift; sourceTree = "<group>"; };
+		5B94733220ACB71031AC3071 /* InkTodayTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkTodayTests.swift; sourceTree = "<group>"; };
+		6A4E934D68F56CB2561578F6 /* InkWayTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkWayTests.swift; sourceTree = "<group>"; };
 		1A771A0D03A4F83CA7658BF9 /* InkTraceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkTraceTests.swift; sourceTree = "<group>"; };
 		AA6850913300F096B3B799AC /* InkLandControllerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkLandControllerTests.swift; sourceTree = "<group>"; };
 		58F93172087E702DA6490808 /* InkBranchTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkBranchTests.swift; sourceTree = "<group>"; };
@@ -3199,6 +3225,12 @@
 				501327F66B200DCE50A097F4 /* InkPainter.swift */,
 				A56ACEE86F10DDAD3F9F057E /* InkSky.swift */,
 				FA23087C8222C6CF2703A394 /* InkScene.swift */,
+				CE16057B25A668BDDA20E049 /* InkPainter+Today.swift */,
+				F89C077684DB146522639531 /* InkPath.swift */,
+				16DFD8527D2A0277650C93EF /* InkCutOut.swift */,
+				0D1D4C6143A26F1BEE2A7858 /* InkWalker.swift */,
+				8E0D8E8A55E8328C18B7D121 /* InkWay.swift */,
+				C412808912DAD6E1714A038A /* InkToday.swift */,
 				928AB7AB37DD8DEC7266CFBA /* InkPainter+Traces.swift */,
 				3463682E3FFA5B1F470AC669 /* InkTrace.swift */,
 				5B665F1EAD926A892F6E592C /* InkBranch.swift */,
@@ -3216,6 +3248,10 @@
 				A2880B206E806F8CDBC1F303 /* InkSigns.swift */,
 				2E39FA095C51BAC78608A7BD /* InkVoices.swift */,
 				7C117D107E57C2CCCEEAE655 /* InkWalkView.swift */,
+				A43AB68DE2BAC5564529E07B /* InkPathView.swift */,
+				498CEE419EBE83A82A992245 /* InkWorld.swift */,
+				DE13769FEE6BA58E05AD7650 /* InkRide.swift */,
+				D79457A4D633A70F0FA70CB4 /* InkPathStage.swift */,
 				A79092D300AB4D7299375195 /* InkBranchView.swift */,
 				33998EFF8316FECB4C9189AD /* InkJournalView.swift */,
 			);
@@ -3293,6 +3329,9 @@
 				FE8B42FDA733A81FFC511139 /* InkLandTests.swift */,
 				A03022C3A77E94CAB892A3E1 /* InkVoicesTests.swift */,
 				1875A1985471F19F7D7A914E /* InkSceneTests.swift */,
+				B0ADBB1CC81CB98AAD7F0239 /* InkPathModelTests.swift */,
+				5B94733220ACB71031AC3071 /* InkTodayTests.swift */,
+				6A4E934D68F56CB2561578F6 /* InkWayTests.swift */,
 				1A771A0D03A4F83CA7658BF9 /* InkTraceTests.swift */,
 				AA6850913300F096B3B799AC /* InkLandControllerTests.swift */,
 				58F93172087E702DA6490808 /* InkBranchTests.swift */,
@@ -4186,6 +4225,12 @@
 				A1DEDAFA7452B2D109824003 /* InkPainter.swift in Sources */,
 				9B1B9DD7B7AC75B3186445CB /* InkSky.swift in Sources */,
 				E78FB060E8221362CDE6DC99 /* InkScene.swift in Sources */,
+				782B0C6528DE07C1592BB5E1 /* InkPainter+Today.swift in Sources */,
+				6A6E6725731420D4FE5B5530 /* InkPath.swift in Sources */,
+				2406612C59DD72244B3384F8 /* InkCutOut.swift in Sources */,
+				589BCF6333C26D916E0FF0EA /* InkWalker.swift in Sources */,
+				E689482F6F56497E707804A6 /* InkWay.swift in Sources */,
+				50E21C98859729EA2B5B9201 /* InkToday.swift in Sources */,
 				19AAAB65C61082B714AD4134 /* InkPainter+Traces.swift in Sources */,
 				20C041F2949A612803D04A9C /* InkTrace.swift in Sources */,
 				D8A215B5FFE32DE4E5A3F436 /* InkBranch.swift in Sources */,
@@ -4195,6 +4240,10 @@
 				9B891E0C2D486BF2017E6420 /* InkSigns.swift in Sources */,
 				CBE155822D47AC92DBEA10E8 /* InkVoices.swift in Sources */,
 				701D11D9FB72160C1A9664B9 /* InkWalkView.swift in Sources */,
+				D6DB7764813B06E85811F8D8 /* InkPathView.swift in Sources */,
+				4EF01A1AA4C1299087647E21 /* InkWorld.swift in Sources */,
+				BC589A586C87981331008485 /* InkRide.swift in Sources */,
+				1F4DE5A20D013AE8399A07E5 /* InkPathStage.swift in Sources */,
 				084466235FFC01569BC3B9DE /* InkBranchView.swift in Sources */,
 				0BDDB939ED134A8F4245CA01 /* InkJournalView.swift in Sources */,
 			);
@@ -4438,6 +4487,9 @@
 				AB6C123EC742FB0A3C585FE9 /* InkLandTests.swift in Sources */,
 				1A96A58BD1C41602FFA61BAB /* InkVoicesTests.swift in Sources */,
 				61353CBB916D00CFEE651F54 /* InkSceneTests.swift in Sources */,
+				738BFEA53BCD5F7C2EB64599 /* InkPathModelTests.swift in Sources */,
+				E5594FF468820EE16965F5E7 /* InkTodayTests.swift in Sources */,
+				A13417EBB17C2B686F4D733E /* InkWayTests.swift in Sources */,
 				A380F5D86B2DE39986F768C1 /* InkTraceTests.swift in Sources */,
 				C442C970E18ABD448D290C01 /* InkLandControllerTests.swift in Sources */,
 				A4ED26ECF0BC07294D707380 /* InkBranchTests.swift in Sources */,
