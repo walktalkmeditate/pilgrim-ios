@@ -41,8 +41,12 @@ final class InkYearTests: XCTestCase {
 
     /// Whatever leaves the phone must not show where a released walk went.
     func testAReleasedWalkHasNoWater() throws {
-        let roll = roll([walk(date(2026, 3, 1), isReleased: true), walk(date(2026, 3, 3), isReleased: true)])
-        let year = try XCTUnwrap(InkYear(2026, in: roll, colors: [:], calendar: calendar))
+        // As if its route had been left behind by mistake.
+        var released = walk(date(2026, 3, 1), km: 30, isReleased: true)
+        released.line = EmakiWalks.loop
+        let both = try XCTUnwrap(InkYear(2026, in: roll([released, walk(date(2026, 3, 3), km: 2)]), colors: [:], calendar: calendar))
+        XCTAssertEqual(both.moons[0].water?.km, 2)
+        let year = try XCTUnwrap(InkYear(2026, in: roll([released, walk(date(2026, 3, 3), isReleased: true)]), colors: [:], calendar: calendar))
         XCTAssertNil(year.moons[0].water)
         XCTAssertTrue(year.pages(on: .light).allSatisfy(\.waters.isEmpty))
         XCTAssertEqual(year.walkCount, 2)
@@ -76,6 +80,24 @@ final class InkYearTests: XCTestCase {
         XCTAssertFalse(fakes.shelf.hasPage(year.pages(on: .light)[0], key: EmakiShelf.key(year.pages(on: .light)[0]) ?? ""), "or it would push a page of the Journal out")
         let old = await studio.passingImage(of: year.pages(on: .light)[0], edition: roll.edition - 1)
         XCTAssertNil(old, "a walk may be gone since then")
+    }
+
+    /// A walk was deleted while they were open.
+    func testTheYearsAreReadAgainWhenAWalkIsGone() async throws {
+        fakes.walks = [walk(date(2025, 6, 10)), walk(date(2026, 6, 10))]
+        let studio = fakes.studio(), journal = InkJournal(studio: studio)
+        await journal.open(now: date(2026, 12, 20))
+        let years = InkYears(journal: journal, studio: studio), before = years.reading
+        await years.look(at: 2026, on: .light)
+        XCTAssertEqual(years.finished, [2026])
+        fakes.shelf.forget(walksFrom: [fakes.walks[0].start])
+        fakes.walks.removeFirst()
+        // The journal hears of it and reads by itself.
+        for _ in 0..<300 where years.reading == before { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertNotEqual(years.reading, before)
+        await years.look(at: 2026, on: .light)
+        XCTAssertEqual(years.all, [2026])
+        XCTAssertEqual(years.finished, [2026])
     }
 
     func testItIsSharedWithoutWordsUnlessTheyAreWanted() throws {

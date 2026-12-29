@@ -28,6 +28,12 @@ final class InkFinishingTests: XCTestCase {
         guard case .none = finishing.state else { return XCTFail("nothing is known of it") }
     }
 
+    func testTheInvitationCarriesASmallPicture() async {
+        let stamp = await InkFinishing.stamp(of: fakes.walks[1].id, on: .light, studio: fakes.studio(), now: EmakiWalks.day(20, of: 334))
+        XCTAssertEqual(stamp?.width, 186)
+        XCTAssertEqual(fakes.scenes, [false])
+    }
+
     func testTheJournalInvitesOnlyOnceAndNotTooEarly() {
         XCTAssertTrue(InkInvitation.isDue(walks: 3, isOn: false, wasInvited: false))
         XCTAssertFalse(InkInvitation.isDue(walks: 2, isOn: false, wasInvited: false))

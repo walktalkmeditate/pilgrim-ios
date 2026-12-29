@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The years as tall pictures, one beside the other, each seen whole at first and larger after a touch.
 struct InkYearsView: View {
-    let paper: InkPaper
+    /// As it was when they were opened, or the light picture would hang on the dark paper of the evening.
+    @State private var paper: InkPaper
     let onClose: () -> Void
 
     @State private var years: InkYears
@@ -15,7 +16,8 @@ struct InkYearsView: View {
 
     init(journal: InkJournal, year: Int, onClose: @escaping () -> Void) {
         let years = InkYears(journal: journal)
-        (paper, self.onClose) = (journal.paper, onClose)
+        self.onClose = onClose
+        _paper = State(initialValue: journal.paper)
         _years = State(initialValue: years)
         _chosen = State(initialValue: years.all.contains(year) ? year : years.all.last ?? year)
     }
@@ -28,7 +30,7 @@ struct InkYearsView: View {
             header
             TabView(selection: $chosen) {
                 ForEach(years.all, id: \.self) { year in
-                    page(year).tag(year).task(id: chosen) { if chosen == year { await years.look(at: year, on: paper) } }
+                    page(year).tag(year).task(id: [chosen, years.reading]) { if chosen == year { await years.look(at: year, on: paper) } }
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))

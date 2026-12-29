@@ -96,6 +96,10 @@ final class InkAirTests: XCTestCase {
         XCTAssertFalse(calm.isWanted, "the walk is still open")
         calm.isOnPath = true
         XCTAssertTrue(calm.isWanted, "but only in the Journal")
+        calm.cover(.pathWalk, true)
+        XCTAssertFalse(calm.isWanted)
+        (calm.isOnPath, calm.covers) = (false, [.pathWalk])
+        XCTAssertTrue(calm.isWanted, "and one opened on Path is not in the way there")
     }
 
     func testTheWalkerSitsDownAfterAWhileAndGetsUpAtOnce() {

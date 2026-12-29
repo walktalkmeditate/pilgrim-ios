@@ -70,6 +70,15 @@ final class InkPathModelTests: XCTestCase {
         XCTAssertFalse(path.isSomeoneOut)
         path.look(for: own.addingTimeInterval(-1500))
         XCTAssertTrue(path.isSomeoneOut)
+        // They have just come home, and the land does not know it yet.
+        now = own.addingTimeInterval(7200)
+        path.look(for: own.addingTimeInterval(7100), own: own.addingTimeInterval(7090))
+        XCTAssertFalse(path.isSomeoneOut)
+        path.look(for: own.addingTimeInterval(4000))
+        XCTAssertTrue(path.isSomeoneOut)
+        now = own
+        path.look(for: own.addingTimeInterval(-1500))
+        XCTAssertTrue(path.isSomeoneOut)
         // The next look at the clock puts it out.
         now = own.addingTimeInterval(4000)
         path.refresh()

@@ -28,9 +28,29 @@ final class InkPainterTests: XCTestCase {
         }
     }
 
+    /// Years, rare moons and the house, laid across an edge.
+    func testTimeAndRareMoonsHaveNoEdgeEither() throws {
+        let land = land()
+        for paper in [InkPaper.light, .dark] {
+            for rule in [EmakiRule.blueMoon, .eclipse, nil] {
+                func page(_ number: Int) -> InkPage {
+                    var page = land.page(number, on: paper)
+                    if let rule { page.rares = [.init(rule: rule, foot: InkPage.height - 700, top: InkPage.height + 60)] }
+                    (page.years, page.turns) = (1, [InkPage.height + 90])
+                    page.door = .init(x: 400, up: InkPage.height - 60, dayOfYear: 100)
+                    (page.trailFrom, page.trailTo) = (InkPage.height - 50, InkPage.height + 1600)
+                    return page
+                }
+                let upper = try Rows(XCTUnwrap(InkPainter.paint(page(1)))), lower = try Rows(XCTUnwrap(InkPainter.paint(page(0))))
+                let inside = (1380..<1499).map { upper.difference($0, to: upper, $0 + 1) } + (0..<40).map { lower.difference($0, to: lower, $0 + 1) }
+                XCTAssertLessThanOrEqual(upper.difference(1499, to: lower, 0), (inside.max() ?? 0) * 1.1 + 0.1, "\(String(describing: rule)) on \(paper)")
+            }
+        }
+    }
+
     /// Moonlight reaches beyond the moon's own sky, onto a page that has none of it.
     func testMoonlightHasNoEdgeEither() throws {
-        let lands = (1...12).map { count in
+        let lands = (1...28).map { count in
             InkLand(EmakiBook(
                 EmakiWalks.moon(moon - 1, count: count) + EmakiWalks.moon(moon, count: 4), ledger: EmakiLedger(), wishes: EmakiWishes(),
                 now: EmakiWalks.day(28, of: moon)))

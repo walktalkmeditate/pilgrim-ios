@@ -204,6 +204,10 @@ final class InkPathTests: ScreenshotTestCase {
         for _ in 0..<30 where !app.buttons["ink_years_share"].isEnabled { Thread.sleep(forTimeInterval: 1) }
         capture("path_7_year_next")
         app.buttons["ink_years_close"].tap()
+        XCTAssertTrue(house.waitForExistence(timeout: 5))
+        land.pinch(withScale: 0.4, velocity: -1.5)
+        XCTAssertTrue(app.buttons["ink_years_close"].waitForExistence(timeout: 5), "two fingers that come together show the year, too")
+        app.buttons["ink_years_close"].tap()
         tapTab("Path")
         let remembered = app.buttons["ink_remembered"]
         XCTAssertTrue(remembered.waitForExistence(timeout: 20))

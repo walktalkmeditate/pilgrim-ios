@@ -13,12 +13,29 @@ final class InkYears {
     @ObservationIgnored private let journal: InkJournal
     @ObservationIgnored private let studio: EmakiStudio
 
+    @ObservationIgnored private var edition: Int?
+
     init(journal: InkJournal, studio: EmakiStudio = .shared) {
         (self.journal, self.studio) = (journal, studio)
+        renew()
+    }
+
+    /// Goes up when the walks were read again because one is gone.
+    var reading: Int {
+        // The roll says nothing when it changes, but the land comes with it.
+        _ = journal.land
+        return journal.roll?.edition ?? 0
+    }
+
+    private func renew() {
+        guard edition != reading else { return }
+        edition = reading
         all = (journal.roll?.book).map { InkYear.years(in: $0) } ?? []
+        (years, pictures, finished) = ([:], [:], [])
     }
 
     func look(at number: Int, on paper: InkPaper) async {
+        renew()
         guard !finished.contains(number), let roll = journal.roll else { return }
         let colors = journal.colors
         let year = await Task.detached(priority: .userInitiated) { InkYear(number, in: roll, colors: colors) }.value

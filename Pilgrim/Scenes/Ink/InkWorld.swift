@@ -11,6 +11,14 @@ final class InkWorld {
     var onBegin: (WalkMode) -> Void = { _ in }
     /// The lantern of another year was touched.
     var onRemember: (UUID) -> Void = { _ in }
+    /// The years, or a summary opened from Path. Nothing else can open until it is gone.
+    private(set) var hasSheet = false
+    var onSheetGone: () -> Void = {}
+
+    func open(sheet isOpen: Bool) {
+        hasSheet = isOpen
+        if !isOpen { onSheetGone() }
+    }
 
     init(studio: EmakiStudio = .shared) {
         journal = InkJournal(studio: studio)
@@ -64,6 +72,7 @@ final class InkWorld {
         rest()
         onBegin = { _ in }
         onRemember = { _ in }
+        onSheetGone = {}
         controller.onArrive = { _ in }
         controller.onOpenWalk = { _ in }
         controller.onOpenYears = { _ in }
@@ -74,7 +83,7 @@ final class InkWorld {
 /// Has a world only while Ink is on. Otherwise nothing of it is kept, read or painted.
 @MainActor
 final class InkWorldKeeper: ObservableObject {
-    private var made: InkWorld?
+    private(set) var made: InkWorld?
 
     var world: InkWorld {
         if let made { return made }

@@ -7,7 +7,7 @@ struct InkInvitation: ViewModifier {
     let walks: [Walk]
     let isHidden: Bool
 
-    @State private var finishing = InkFinishing()
+    @State private var stamp: CGImage?
     @State private var isShown = false
     /// Where the finger will touch, in the window.
     @State private var door = CGRect.zero
@@ -33,10 +33,13 @@ struct InkInvitation: ViewModifier {
     }
 
     private func invite() async {
-        guard Self.isAllowed, !isShown, Self.isDue(walks: walks.count) else { return }
-        if let walk = walks.first(where: { !$0.routeData.isEmpty })?.uuid { await finishing.paint(walk, on: InkPaper(appearance, scheme)) }
+        guard Self.isAllowed, Self.isDue(walks: walks.count) else { return }
+        if !isShown, let walk = walks.first(where: { !$0.routeData.isEmpty })?.uuid {
+            stamp = await InkFinishing.stamp(of: walk, on: InkPaper(appearance, scheme))
+        }
         guard !Task.isCancelled, Self.isDue(walks: walks.count) else { return }
         withAnimation(isStill ? nil : .easeIn(duration: 0.8)) { isShown = true }
+        // Whoever left before that has not seen it, and the glance begins anew.
         try? await Task.sleep(for: .seconds(Self.glance))
         if !Task.isCancelled { UserPreferences.inkInvited.value = true }
     }
@@ -56,8 +59,8 @@ struct InkInvitation: ViewModifier {
 
     private var card: some View {
         HStack(spacing: 12) {
-            if case let .painted(painted) = finishing.state {
-                Image(decorative: painted.whole, scale: 1).resizable().scaledToFill()
+            if let stamp {
+                Image(decorative: stamp, scale: 1).resizable().scaledToFill()
                     .frame(width: 62, height: 88)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             }

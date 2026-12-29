@@ -1,3 +1,4 @@
+import CoreStore
 import SwiftUI
 
 /// Path with Ink on: the top of the land, with tonight's sky over it.
@@ -21,6 +22,10 @@ struct InkPathView: View {
         return (scene, walk)
     }
 
+    private func lastOwn() -> Date? {
+        (try? DataManager.dataStack.fetchOne(From<Pilgrim.Walk>().orderBy(.descending(\._startDate))))?.endDate
+    }
+
     var body: some View {
         InkWorldView(world: world)
             .ignoresSafeArea()
@@ -33,10 +38,16 @@ struct InkPathView: View {
                     .transition(isStill ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
                 }
             }
-            .sheet(item: $summary, onDismiss: onSummaryDismiss) { WalkSummaryView(walk: $0, onWalkAgain: onWalkAgain) }
+            .sheet(item: $summary, onDismiss: {
+                onSummaryDismiss()
+                world.open(sheet: false)
+            }) { WalkSummaryView(walk: $0, onWalkAgain: onWalkAgain) }
+            .onChange(of: summary != nil) { if $1 { world.open(sheet: true) } }
+            // A link leads to a screen of its own.
+            .onReceive(NotificationCenter.default.publisher(for: .pilgrimOpenWay)) { _ in (summary, opened) = (nil, nil) }
             .onChange(of: page != nil || summary != nil) { world.controller.calm.cover(.pathWalk, $1) }
             .onAppear { world.onRemember = { walk in withAnimation(.easeOut(duration: 0.45)) { opened = walk } } }
-            .onReceive(others.$stats) { world.path.look(for: $0?.lastWalkDate) }
+            .onReceive(others.$stats) { world.path.look(for: $0?.lastWalkDate, own: lastOwn()) }
             .modifier(InkWorldReader(world: world))
             .task {
                 // The sun moves on while somebody looks.

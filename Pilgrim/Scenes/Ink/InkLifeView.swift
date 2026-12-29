@@ -9,6 +9,13 @@ final class InkLifeView: UIView {
     /// By page, in thousandths of the page's width from the top of Path.
     var waters: [Int: [Water]] = [:], lanterns: [Int: [Lantern]] = [:]
     var isDark = false { didSet { if isDark != oldValue { undress() } } }
+    /// Rain falls before the sky of Path, which is dark at night on every paper.
+    var isRainLight = false {
+        didSet {
+            guard isRainLight != oldValue else { return }
+            motes.removeValue(forKey: .rain)?.forEach { $0.removeFromSuperlayer() }
+        }
+    }
 
     private var motes: [InkAir: [CALayer]] = [:], strengths: [InkAir: Double] = [:]
     private var glints: [CALayer] = [], glows: [CALayer] = [], prints: [CALayer] = [], nextPrint = 0
@@ -81,7 +88,7 @@ final class InkLifeView: UIView {
 
     private func layers(of air: InkAir) -> [CALayer] {
         if let made = motes[air] { return made }
-        let image = Self.picture(of: air, isDark: isDark), layers = (0..<air.count).map { _ in made(image) }
+        let image = Self.picture(of: air, isDark: air == .rain ? isRainLight : isDark), layers = (0..<air.count).map { _ in made(image) }
         layers.forEach { $0.bounds.size = image.size }
         motes[air] = layers
         return layers

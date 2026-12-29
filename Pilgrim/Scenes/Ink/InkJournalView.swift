@@ -52,10 +52,14 @@ struct InkJournalView: View {
         .toolbar(page == nil ? .automatic : .hidden, for: .navigationBar)
         .modifier(InkWorldReader(world: world))
         .onChange(of: page != nil) { world.controller.calm.cover(.openedWalk, $1) }
-        .onChange(of: year != nil) { world.controller.calm.cover(.years, $1) }
-        .fullScreenCover(item: $year) { InkYearsView(journal: journal, year: $0.id) { year = nil } }
+        .onChange(of: year != nil) {
+            world.controller.calm.cover(.years, $1)
+            if $1 { world.open(sheet: true) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .pilgrimOpenWay)) { _ in year = nil }
+        .fullScreenCover(item: $year, onDismiss: { world.open(sheet: false) }) { InkYearsView(journal: journal, year: $0.id) { year = nil } }
         .onAppear {
-            world.controller.onOpenYears = { year = Year(id: Calendar.current.component(.year, from: $0)) }
+            world.controller.onOpenYears = { year = Year(id: InkYear.calendar.component(.year, from: $0)) }
             world.controller.onOpenWalk = open
             world.controller.onOpenSeals = onOpenSeals
         }

@@ -102,7 +102,8 @@ final class InkLandTests: XCTestCase {
         let land = land((0..<80).flatMap { EmakiWalks.moon(moon - 79 + $0, count: 1) })
         for number in 1..<land.pageCount {
             let edge = Double(number) * InkPage.height
-            for up in stride(from: edge - 300, through: edge + 300, by: 100) {
+            // The ragged border reaches 150 beyond its page.
+            for up in stride(from: edge - 200, through: edge + 200, by: 50) {
                 XCTAssertEqual(land.page(number, on: .light).age(at: up), land.page(number - 1, on: .light).age(at: up), accuracy: 0.001)
             }
         }

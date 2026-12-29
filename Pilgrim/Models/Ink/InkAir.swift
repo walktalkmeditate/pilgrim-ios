@@ -111,14 +111,14 @@ struct InkCalm: Equatable {
     /// What can lie over the land. Each has its own owner, so none of them can lift another.
     enum Cover { case openedWalk, tabSheet, journalSheet, pathWalk, years }
 
-    /// `isOnPath` because an opened walk covers only the Journal.
+    /// `isOnPath` because an opened walk covers only the side it was opened on.
     var isOnScreen = false, isOnPath = false, covers: Set<Cover> = [], isInFront = true, isWalking = false
     /// Reduce Motion, and Low Power Mode.
     var isStill = false, isSaving = false
     var lastTouch = 0.0
 
     var isWanted: Bool {
-        isOnScreen && covers.subtracting(isOnPath ? [.openedWalk] : []).isEmpty && isInFront && !isWalking && !isStill && !isSaving
+        isOnScreen && covers.subtracting([isOnPath ? .openedWalk : .pathWalk]).isEmpty && isInFront && !isWalking && !isStill && !isSaving
     }
 
     func isAwake(at time: Double) -> Bool { isWanted && time - lastTouch < Self.patience }

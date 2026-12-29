@@ -51,7 +51,8 @@ struct InkYear: Equatable, Sendable {
             page.rares = moons.indices.compactMap { index in
                 guard let rule = moons[index].rule, rule != .noWalks else { return nil }
                 let foot = bottom(of: index)
-                return InkPage.Rare(rule: rule, foot: foot, top: index == moons.count - 1 ? height : foot + Self.band)
+                // The last one ends far above the picture, or its ink would fade toward the upper edge.
+                return InkPage.Rare(rule: rule, foot: foot, top: index == moons.count - 1 ? height + 400 : foot + Self.band)
             }
             return page
         }
@@ -108,12 +109,19 @@ struct InkYear: Equatable, Sendable {
 }
 
 extension InkYear {
+    /// Years are numbered alike whatever calendar the phone shows. In the Japanese one they begin anew with each emperor.
+    static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar
+    }
+
     /// The years somebody walked in, from the first to the last.
-    static func years(in book: EmakiBook, calendar: Calendar = .current) -> [Int] {
+    static func years(in book: EmakiBook, calendar: Calendar = InkYear.calendar) -> [Int] {
         Set(book.walks.map { calendar.component(.year, from: $0.start) }).sorted()
     }
 
-    init?(_ year: Int, in roll: EmakiRoll, colors: [String: [[Double]]], calendar: Calendar = .current) {
+    init?(_ year: Int, in roll: EmakiRoll, colors: [String: [[Double]]], calendar: Calendar = InkYear.calendar) {
         let book = roll.book, traces = InkTraces.all(in: book, shared: roll.shared, colors: colors)
         var moons: [Moon] = [], suns: [Double] = [], walked: [EmakiWalk] = []
         for leaf in book.leaves {

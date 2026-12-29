@@ -2,7 +2,7 @@ import UIKit
 
 /// The painted land as one scroll view, with Path as its first screen. SwiftUI would build its own scroll view anew whenever the
 /// land moves from one tab to another, and lose the place; this one is kept.
-final class InkLandController: UIViewController, UIScrollViewDelegate {
+final class InkLandController: UIViewController, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     enum Side { case path, journal }
 
     let scroll = UIScrollView()
@@ -88,6 +88,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         mist.frame = view.bounds
         mist.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(mist)
+        pinch.delegate = self
         view.addGestureRecognizer(pinch)
         watch()
     }
@@ -191,6 +192,9 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         let edge = up(at: scroll.contentOffset.y + branch.bounds.height, land)
         branch.settle(over: land.words.filter { $0.right > InkBranch.reach }.map { $0.bottom - edge...$0.top - edge })
     }
+
+    /// The first of two fingers moves the land already.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { gesture === pinch }
 
     /// Whoever steps back far enough sees the whole year.
     @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
@@ -458,6 +462,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         walker.isHidden = figures == nil || today == nil
         life.waters[-1] = path.shown.flatMap(Self.water).map { [$0] } ?? []
         life.lanterns[-1] = path.shown.map(Self.lanterns) ?? []
+        life.isRainLight = path.shown?.isDarkAbove ?? (paper != .light)
         let lantern = path.remembered == nil ? nil : path.lantern
         // Not before there is water that it could float on.
         if let shown = path.shown { lights.show(shown, isSomeoneOut: path.isSomeoneOut, lantern: lantern, scale: scale) }

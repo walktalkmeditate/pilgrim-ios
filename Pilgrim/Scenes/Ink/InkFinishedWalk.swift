@@ -27,6 +27,19 @@ final class InkFinishing {
     }
 }
 
+extension InkFinishing {
+    /// As small as a stamp, for the invitation. Nil when it cannot be painted.
+    static func stamp(of walk: UUID, on paper: InkPaper, studio: EmakiStudio = .shared, now: Date = Date()) async -> CGImage? {
+        guard let roll = try? await studio.open(now: now), let scene = InkScene(of: walk, in: roll, on: InkLand(roll.book, shared: roll.shared), paper: paper),
+              let whole = await studio.image(of: scene), let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
+                  data: nil, width: 186, height: 279, bitsPerComponent: 8, bytesPerRow: 186 * 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
+        context.interpolationQuality = .high
+        context.draw(whole, in: CGRect(x: 0, y: 0, width: 186, height: 279))
+        return context.makeImage()
+    }
+}
+
 /// The walk that just ended, at the top of the screen after it. The hills come first, then the water runs along the way that was
 /// walked, and then the words. Once, and afterward it is a picture.
 struct InkFinishedWalk: View {

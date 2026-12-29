@@ -27,7 +27,7 @@ struct MainTabView: View {
                 if let world {
                     InkPathView(
                         world: world, walk: { coordinator.homeViewModel.walk(for: $0) }, onWalkAgain: coordinator.walkAgain,
-                        onSummaryDismiss: coordinator.promotePendingHonorWay, renewals: renewals)
+                        onSummaryDismiss: coordinator.homeViewModel.loadWalks, renewals: renewals)
                 } else {
                     WalkStartView(onStartWalk: begin)
                 }
@@ -47,7 +47,9 @@ struct MainTabView: View {
         }
         .modifier(InkTabs(
             isInk: $isInk, renewals: $renewals, tab: $selectedTab, keeper: keeper, world: world, walks: coordinator.homeViewModel,
-            isWalking: coordinator.activeWalkViewModel != nil, isCovered: isLandCovered, onBegin: begin))
+            isWalking: coordinator.activeWalkViewModel != nil, isCovered: isLandCovered, onBegin: begin,
+            onSheetGone: coordinator.promotePendingHonorWay))
+        .onAppear { coordinator.hasInkSheet = { [weak keeper] in keeper?.made?.hasSheet ?? false } }
         .fullScreenCover(item: $coordinator.activeWalkViewModel, onDismiss: {
             coordinator.handleActiveWalkDismiss()
         }) { vm in
@@ -208,6 +210,7 @@ private struct InkTabs: ViewModifier {
     let walks: HomeViewModel
     let isWalking, isCovered: Bool
     let onBegin: (WalkMode) -> Void
+    let onSheetGone: () -> Void
     @EnvironmentObject private var appearance: AppearanceManager
 
     func body(content: Content) -> some View {
@@ -215,6 +218,7 @@ private struct InkTabs: ViewModifier {
             .onChange(of: isInk, initial: true) {
                 guard let world else { return keeper.close() }
                 world.onBegin = onBegin
+                world.onSheetGone = onSheetGone
                 // Ink can be turned on in the Journal, by its invitation.
                 if tab == .journal { world.controller.go(to: .journal, isSeen: false) }
                 world.controller.onArrive = {

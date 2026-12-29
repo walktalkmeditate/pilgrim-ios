@@ -40,6 +40,7 @@ final class InkPath {
     private let studio: EmakiStudio
     private let now: () -> Date
     @ObservationIgnored private var lastElsewhere: Date?
+    @ObservationIgnored private var lastOwn: Date?
 
     init(journal: InkJournal, studio: EmakiStudio = .shared, now: @escaping () -> Date = Date.init) {
         (self.journal, self.studio, self.now) = (journal, studio, now)
@@ -104,14 +105,17 @@ final class InkPath {
         var same = painted
         same?.mode = mode
         // After a walk only one choice is left, and the others are painted again.
-        if same == today, work != nil || images.count == WalkMode.allCases.count { return }
+        let isLanternDue = remembered != nil && lantern == nil
+        if same == today, work != nil || images.count == WalkMode.allCases.count && !isLanternDue { return }
         paint(today, isSame: same == today)
     }
 
-    /// `walkedAt` is when anybody walked last, as the app hears it. The walker's own last walk is no company.
-    func look(for walkedAt: Date?) {
+    /// `walkedAt` is when anybody walked last, as the app hears it. The walker's own last walk is no company, and the app hears
+    /// of it before the land has it, so `own` may say when it ended.
+    func look(for walkedAt: Date?, own: Date? = nil) {
         lastElsewhere = walkedAt
-        let own = journal.roll?.book.walks.last?.end
+        lastOwn = [lastOwn, own, journal.roll?.book.walks.last?.end].compactMap(\.self).max()
+        let own = lastOwn
         isSomeoneOut = walkedAt.map { there in
             let ago = now().timeIntervalSince(there)
             return ago > -600 && ago < 3600 && own.map { abs(there.timeIntervalSince($0)) > 600 } ?? true
@@ -152,7 +156,11 @@ final class InkPath {
                 self?.images[mode] = windows
                 if mode == self?.mode { self?.look() }
             }
-            if self?.remembered != nil, self?.lantern == nil { self?.lantern = await self?.studio.lantern(isDark: today.isDarkBelow) }
+            if self?.remembered != nil, self?.lantern == nil {
+                let lantern = await self?.studio.lantern(isDark: today.isDarkBelow)
+                guard !Task.isCancelled else { return }
+                self?.lantern = lantern
+            }
             self?.work = nil
         }
     }
@@ -232,7 +240,7 @@ struct InkRemembered: Equatable {
     let intention: String?
 
     /// The latest year, and on that day the walk with words, or else the longest.
-    init?(_ walks: [EmakiWalk], on now: Date, calendar: Calendar = .current) {
+    init?(_ walks: [EmakiWalk], on now: Date, calendar: Calendar = InkYear.calendar) {
         let today = calendar.dateComponents([.year, .month, .day], from: now)
         guard let year = today.year else { return nil }
         // In most years there is no 29 February, and the walks of that day are remembered on the last one.

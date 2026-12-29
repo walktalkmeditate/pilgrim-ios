@@ -52,7 +52,7 @@ extension EmakiStage {
         ellipse(x, y + h * 0.05, h * 0.2, h * 0.055)
         canvas.wipe(EmakiPigment(1, 0.87, 0.6), 0.8, box)
         for u in [-0.44, -0.1, 0.11, 0.44] { taper([at(u, 0), at(u, 0.46)], from: h * 0.024, to: h * 0.024) }
-        for u in [0.28] { taper([at(u, 0.16), at(u, 0.31)], from: h * 0.014, to: h * 0.014) }
+        taper([at(0.28, 0.16), at(0.28, 0.31)], from: h * 0.014, to: h * 0.014)
         taper([at(0.2, 0.235), at(0.36, 0.235)], from: h * 0.014, to: h * 0.014)
         taper([at(-0.1, 0.36), at(0.11, 0.36)], from: h * 0.018, to: h * 0.018)
         taper([at(-0.5, 0.005), at(-0.1, 0.005)], from: h * 0.04, to: h * 0.04)
