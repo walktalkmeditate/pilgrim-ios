@@ -32,27 +32,30 @@ extension EmakiStage {
         _ walk: EmakiMonth.Walk, x: Double, y: Double, width: Double, tilt: Double = 0.36, depth: Double = 0.5, tone: Double = 1
     ) -> EmakiLake {
         let scale = width / 420, halfWidth = walk.isLoop ? nil : width * 0.06
-        let outline = halfWidth.map { middleLine(of: walk.route, x: x, y: y, width: width - 2 * $0, tilt: tilt) }
-            ?? shore(of: walk.route, x: x, y: y, width: width, tilt: tilt)
+        let outline = halfWidth.map { Self.middleLine(of: walk.route, x: x, y: y, width: width - 2 * $0, tilt: tilt) }
+            ?? Self.shore(of: walk.route, x: x, y: y, width: width, tilt: tilt)
         let frame = CGRect(x: x - width / 2, y: y - width * tilt / 2, width: width, height: width * tilt)
         let line = measureShore(outline, halfWidth: halfWidth, within: frame, scale: scale)
         let canvas = self.canvas, noise = EmakiNoise.shared, paper = canvas.paper, water = ground.water, bank = ground.land
-        let top = line.rows.lowerBound, tall = Double(line.rows.count)
+        let start = canvas.top, margin = 30 * scale + 8
+        // From the lake itself and not from the rows on this sheet, which may show only half of it.
+        let first = canvas.isWindow ? frame.minY - margin : Double(line.rows.lowerBound)
+        let tall = canvas.isWindow ? frame.height + 2 * margin : Double(line.rows.count)
         canvas.rows(line.rows) { row in
-            let py = Double(row), nearness = Double(row - top) / tall
+            let py = Double(row), nearness = (Double(row) - first) / tall
             for column in line.columns {
                 let place = line.place(column, row), index = row * EmakiCanvas.width + column, px = Double(column)
                 let signed = Double(line.distance.values[place]) * (line.isWater[place] ? -1 : 1)
-                let edge = signed / scale + (noise.fractal(px * 0.03, py * 0.08, 3) - 0.5) * 9
+                let edge = signed / scale + (noise.fractal(px * 0.03, (py + start) * 0.08, 3) - 0.5) * 9
                 if edge > 22 { continue }
                 let inside = 1 - EmakiMath.smoothstep(-1.2, 1.2, edge)
                 if inside < 1 {
-                    let broken = EmakiMath.smoothstep(0.3, 0.75, noise(px * 0.04 + 7, py * 0.12))
+                    let broken = EmakiMath.smoothstep(0.3, 0.75, noise(px * 0.04 + 7, (py + start) * 0.12))
                     let stroke = 0.16 * exp(-edge / 7) + 0.42 * exp(-edge / 1.6) * broken
                     canvas.ink(index, (1 - inside) * tone * stroke, bank)
                 }
                 if inside > 0 {
-                    let ripple = EmakiMath.smoothstep(0.58, 0.76, noise.fractal(px * 0.007, py * 0.15, 3))
+                    let ripple = EmakiMath.smoothstep(0.58, 0.76, noise.fractal(px * 0.007, (py + start) * 0.15, 3))
                     let calm = ripple * EmakiMath.smoothstep(4, 16, -edge) * 0.2 * (0.5 + depth)
                     let body = 0.4 * exp(edge / 15) + EmakiMath.mix(0.12, 0.34, EmakiMath.clamp(nearness)) * depth * 1.6
                     canvas.lift(index, inside * 0.9, paper)
@@ -64,6 +67,12 @@ extension EmakiStage {
             let column = Int(px), row = Int(py)
             return line.columns.contains(column) && line.rows.contains(row) && line.isWater[line.place(column, row)]
         }
+        if canvas.isWindow {
+            // This sheet may show only half of it, and what floats on it must float on both halves alike.
+            return EmakiLake(outline: outline, x: x, y: y, width: width, tilt: tilt, scale: scale) { px, py in
+                Self.floats(CGPoint(px, py), on: outline, halfWidth: halfWidth, from: 9 * scale)
+            }
+        }
         return EmakiLake(outline: outline, x: x, y: y, width: width, tilt: tilt, scale: scale) { px, py in
             let column = Int(px), row = Int(py)
             guard px > Double(line.columns.lowerBound), px < Double(line.columns.upperBound),
@@ -73,7 +82,21 @@ extension EmakiStage {
         }
     }
 
-    private func shore(of route: [[Double]], x: Double, y: Double, width: Double, tilt: Double) -> [CGPoint] {
+    /// Whether a point is on the water and at least this far from its shore.
+    private static func floats(_ point: CGPoint, on outline: [CGPoint], halfWidth: Double?, from shore: Double) -> Bool {
+        var nearest = Double.infinity, isInside = false
+        for index in outline.indices {
+            let next = halfWidth == nil ? (index + 1) % outline.count : min(index + 1, outline.count - 1)
+            let a = outline[index], b = outline[next], dx = b.x - a.x, dy = b.y - a.y, length = dx * dx + dy * dy
+            let t = length == 0 ? 0 : EmakiMath.clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / length)
+            nearest = min(nearest, hypot(point.x - a.x - t * dx, point.y - a.y - t * dy))
+            if (a.y > point.y) != (b.y > point.y), point.x < a.x + (point.y - a.y) / (b.y - a.y) * dx { isInside.toggle() }
+        }
+        if let halfWidth { return nearest < halfWidth - shore }
+        return isInside && nearest > shore
+    }
+
+    static func shore(of route: [[Double]], x: Double, y: Double, width: Double, tilt: Double) -> [CGPoint] {
         let xs = route.map { $0[0] }, ys = route.map { $0[1] }
         let left = xs.min() ?? 0, top = ys.min() ?? 0
         // A route that only runs one way has no width to divide by.
@@ -85,7 +108,7 @@ extension EmakiStage {
     }
 
     /// Keeps the line's proportions, and lays its longer side across the page.
-    private func middleLine(of route: [[Double]], x: Double, y: Double, width: Double, tilt: Double) -> [CGPoint] {
+    static func middleLine(of route: [[Double]], x: Double, y: Double, width: Double, tilt: Double) -> [CGPoint] {
         let xs = route.map { $0[0] }, ys = route.map { $0[1] }
         guard let left = xs.min(), let right = xs.max(), let top = ys.min(), let bottom = ys.max() else { return [] }
         let isTall = bottom - top > right - left, longest = max(right - left, bottom - top), span = longest == 0 ? 1 : longest

@@ -2,7 +2,18 @@ import SwiftUI
 import CoreStore
 
 struct SettingsView: View {
+    /// Nil while Ink is off.
+    var world: InkWorld?
 
+    @Environment(\.inkPaper) private var inkPaper
+    /// The size of the page, and what the clock and the bar take of it.
+    @State private var page: (width: CGFloat, covered: CGFloat) = (0, 0)
+    @State private var place = ScrollPosition()
+    @State private var depth = InkDepth()
+    /// The painting at the top is still behind the clock.
+    @State private var isUnderSky = true
+    /// How high the land at the top lies when Ink is on.
+    private var landHeight: CGFloat { max(0, page.width * InkSettingsTop.words - page.covered) }
     @StateObject private var permissionVM = PermissionStatusViewModel()
     @EnvironmentObject private var appearanceManager: AppearanceManager
     @State private var walkCount = 0
@@ -25,9 +36,10 @@ struct SettingsView: View {
                         firstWalkDate: firstWalkDate
                     )
                     .cardEntrance(hasAppeared: hasAppeared, delay: 0.0, reduceMotion: reduceMotion)
+                    .padding(.top, inkPaper == nil ? 0 : landHeight)
                     PracticeCard()
                         .cardEntrance(hasAppeared: hasAppeared, delay: 0.1, reduceMotion: reduceMotion)
-                    AtmosphereCard()
+                    AtmosphereCard(inkViews: world?.views)
                         .cardEntrance(hasAppeared: hasAppeared, delay: 0.2, reduceMotion: reduceMotion)
                     VoiceCard()
                         .cardEntrance(hasAppeared: hasAppeared, delay: 0.3, reduceMotion: reduceMotion)
@@ -42,6 +54,7 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, Constants.UI.Padding.normal)
                 .padding(.bottom, Constants.UI.Padding.breathingRoom)
+                .background(alignment: .top) { if let inkPaper, let world { InkSettingsTop(views: world.views, depth: depth, paper: inkPaper, covered: page.covered) } }
                 // Force the card stack to rebuild on appearance flip — each
                 // card uses Color.parchmentSecondary etc that don't observe
                 // the theme themselves. .id() inside the ScrollView keeps
@@ -49,13 +62,28 @@ struct SettingsView: View {
                 .id(appearanceManager.themeID)
             }
             .coordinateSpace(name: "scroll")
+            .scrollPosition($place)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: {
+                depth.down = $1
+                isUnderSky = $1 <= page.width * InkSettingsTop.height - page.covered * 2
+            }
+            // The land comes and goes above, and the switch stays under the finger.
+            .onChange(of: inkPaper == nil) { place.scrollTo(y: max(0, depth.down + ($1 ? -landHeight : landHeight))) }
+            .onGeometryChange(for: [CGFloat].self) { [$0.size.width, $0.safeAreaInsets.top] } action: { page = ($0[0], $0[1]) }
+            .task(id: InkLook(paper: inkPaper, land: world?.journal.land?.height, edition: world?.journal.roll?.edition, isRead: world?.journal.state != .opening)) {
+                if let world, let inkPaper { await world.views.paint(inkPaper, of: world.journal) }
+            }
+            .overlay(alignment: .top) { InkPaperBehindTheClock(paper: inkPaper, isNeeded: !isUnderSky) }
             .canvasBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Settings")
-                        .font(Constants.Typography.heading)
-                        .foregroundColor(.ink)
+                    // The sky needs no name over it, and the tab below has it.
+                    if inkPaper == nil {
+                        Text("Settings")
+                            .font(Constants.Typography.heading)
+                            .foregroundColor(.ink)
+                    }
                 }
             }
             .onAppear {
@@ -89,7 +117,7 @@ struct SettingsView: View {
                 Text("Every walk is a small pilgrimage.")
                     .font(Constants.Typography.caption)
                     .italic()
-                    .foregroundColor(.fog)
+                    .foregroundColor(inkPaper.map { Color(uiColor: InkColors.ink(world?.views.today?.isDarkAbove == true ? .dark : $0)) } ?? .fog)
                     .opacity(min(Double(offset - 40) / 60, 1.0))
                     .frame(maxWidth: .infinity)
             }
@@ -142,6 +170,14 @@ struct SettingsView: View {
             firstWalkDate = nil
         }
     }
+}
+
+/// What the painting at the top depends on.
+private struct InkLook: Equatable {
+    let paper: InkPaper?
+    let land: Double?
+    let edition: Int?
+    let isRead: Bool
 }
 
 // MARK: - Card Entrance Animation

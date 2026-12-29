@@ -5,6 +5,8 @@ final class AppearanceManager: ObservableObject {
 
     @Published private(set) var resolvedScheme: ColorScheme?
     @Published private(set) var isConstellation: Bool
+    /// Ink is on, and its pages have stars of their own.
+    @Published var isOverPainting = false
 
     /// Bumps every time the appearance mode changes. Use as `.id(...)` key
     /// on view-tree roots so SwiftUI rebuilds children that don't directly

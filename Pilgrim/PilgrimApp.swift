@@ -38,7 +38,7 @@ struct PilgrimApp: App {
         WindowGroup {
             ZStack {
                 RootCoordinatorView(viewModel: rootViewModel)
-                if appearanceManager.isConstellation {
+                if appearanceManager.isConstellation && !appearanceManager.isOverPainting {
                     ConstellationOverlay()
                 }
             }

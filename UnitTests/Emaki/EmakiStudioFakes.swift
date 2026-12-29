@@ -14,9 +14,16 @@ final class EmakiStudioFakes: @unchecked Sendable {
     /// The reading stops once it has read this many.
     var interruption: Int?
     var whileReading: @Sendable () -> Void = {}
+    /// How long each reading takes, by its number. The database lets another begin in the meantime.
+    var readingTimes: [Int: Duration] = [:]
     var whilePainting: @Sendable () -> Void = {}
     private(set) var readings = 0
     private(set) var painted: [EmakiComposition] = []
+    private(set) var pages: [Int] = []
+    /// Windows of Path, in the order they were painted.
+    private(set) var windows: [(today: InkToday, window: Int)] = []
+    /// Single walks, and whether they were painted without what they brought.
+    private(set) var scenes: [Bool] = []
     private(set) var known: [Int] = []
 
     func studio() -> EmakiStudio {
@@ -24,7 +31,8 @@ final class EmakiStudioFakes: @unchecked Sendable {
             walks: { [self] _, before, keep in
                 readings += 1
                 known.append(before.count)
-                let read = walks
+                let read = walks, time = readingTimes[readings]
+                if let time { try await Task.sleep(for: time) }
                 whileReading()
                 read.prefix(interruption ?? 0).forEach(keep)
                 if interruption != nil { throw CancellationError() }
@@ -38,6 +46,20 @@ final class EmakiStudioFakes: @unchecked Sendable {
                 painted.append(composition)
                 whilePainting()
                 return EmakiWork.isWanted() ? EmakiSample.painting() : nil
+            },
+            paintPage: { [self] page in
+                pages.append(page.number)
+                whilePainting()
+                return EmakiWork.isWanted() ? EmakiSample.painting().image : nil
+            },
+            paintScene: { [self] _, isBare in
+                scenes.append(isBare)
+                return EmakiWork.isWanted() ? EmakiSample.painting().image : nil
+            },
+            paintToday: { [self] today, window in
+                windows.append((today, window))
+                whilePainting()
+                return EmakiWork.isWanted() ? EmakiSample.painting().image : nil
             }))
     }
 }

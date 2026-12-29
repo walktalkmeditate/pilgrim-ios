@@ -8,8 +8,16 @@ extension View {
     /// system gray, which clashes with constellation indigo and the
     /// Pilgrim parchment palette in light + dark.
     func pilgrimListRow() -> some View {
-        self
-            .listRowBackground(Color.parchmentSecondary)
+        modifier(PilgrimListRow())
+    }
+}
+
+private struct PilgrimListRow: ViewModifier {
+    @Environment(\.inkPaper) private var inkPaper
+
+    func body(content: Content) -> some View {
+        content
+            .listRowBackground(inkPaper.map { Color(uiColor: InkColors.card($0)) } ?? Color.parchmentSecondary)
             .listRowSeparatorTint(Color.fog.opacity(0.2))
     }
 }

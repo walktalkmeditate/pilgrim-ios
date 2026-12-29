@@ -10,6 +10,8 @@ struct EmakiSetting {
     var moonX: Double?
     var moonY = 0.15, moonRadius = 0.085
     var paleMoon = false
+    /// Paper only. Where a sheet is part of a longer painting its sky is painted by whoever knows the whole.
+    var isBare = false
     /// Replaces the season's land, foot and water where a scene has its own.
     var land, foot, water: EmakiPigment?
 }
@@ -21,7 +23,7 @@ final class EmakiStage {
 
     let month: EmakiMonth
     let canvas: EmakiCanvas
-    let ground: EmakiGround
+    var ground: EmakiGround
     let marks: EmakiMarks
     let moon: EmakiMoonDisc
     let horizon: Double
@@ -88,6 +90,7 @@ final class EmakiStage {
         horizon = setting.horizon
         let isWindy = month.walks.contains { $0.condition == .wind }
         lean = isWindy ? (isLeft ? 0.35 : -0.35) : 0
+        if setting.isBare { return }
         canvas.paintSky(sky, moon: moon)
         if light.stars > 0 { paintStars(light.stars * setting.stars) }
         paintSign()

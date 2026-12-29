@@ -92,6 +92,7 @@ struct WalkSummaryView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Constants.UI.Padding.normal) {
+                    if isNew, UserPreferences.inkEnabled.value { InkFinishedWalk(walk: walk) }
                     mapSection
                     PhotoReliquarySection(
                         walk: walk,

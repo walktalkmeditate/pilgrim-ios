@@ -63,6 +63,22 @@ struct EmakiBook: Sendable {
         }
     }
 
+    /// Whether the sun was well under the horizon halfway through.
+    func isDark(_ index: Int) -> Bool { suns[index] < EmakiAlmanac.night }
+
+    /// How high the sun stood halfway through.
+    func sun(of index: Int) -> Double { suns[index] }
+
+    /// For each walk, how often its place had been walked by then, itself included.
+    var visitsSoFar: [Int] {
+        var counts: [Int: Int] = [:]
+        return places.map { place in
+            guard let place else { return 1 }
+            counts[place, default: 0] += 1
+            return counts[place] ?? 1
+        }
+    }
+
     /// Everything about a moon that could look different once some of its walks, or of the walks before it, are archived.
     private func decision(_ scene: EmakiSceneKind, _ range: Range<Int>, _ lunation: Lunation) -> EmakiLedger.Entry {
         let until = ..<range.upperBound, sun = Self.sun(Array(suns[range]), in: scene).rounded(.down)
@@ -156,7 +172,7 @@ struct EmakiBook: Sendable {
             seats: seats.count, places: (seats.compactMap(\.place).max() ?? -1) + 1)
     }
 
-    private static func painted(
+    static func painted(
         _ walk: EmakiWalk, at index: Int, sun: Double, colors: (String) -> [[Double]]?
     ) -> EmakiMonth.Walk {
         let condition: EmakiWeather = switch walk.condition {

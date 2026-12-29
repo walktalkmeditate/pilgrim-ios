@@ -34,7 +34,7 @@ enum DebugDataSeeder {
         WalkSpec(daysAgo: 390, hour: 11, distanceMeters: 1800, durationMinutes: 40, latitude: 35.6762, longitude: 139.6503, meditateMinutes: 10),
 
         // Spring — March/April
-        WalkSpec(daysAgo: 370, hour: 7, distanceMeters: 4500, durationMinutes: 70, latitude: 35.0116, longitude: 135.7681, talkMinutes: 12, meditateMinutes: 8),
+        WalkSpec(daysAgo: 365, hour: 7, distanceMeters: 4500, durationMinutes: 70, latitude: 35.0116, longitude: 135.7681, talkMinutes: 12, meditateMinutes: 8),
         WalkSpec(daysAgo: 355, hour: 9, distanceMeters: 5200, durationMinutes: 80, latitude: 35.0116, longitude: 135.7681),
         WalkSpec(daysAgo: 345, hour: 6, distanceMeters: 8000, durationMinutes: 120, latitude: 35.0116, longitude: 135.7681, talkMinutes: 15, meditateMinutes: 10, favicon: .star),
         WalkSpec(daysAgo: 335, hour: 8, distanceMeters: 3800, durationMinutes: 60, latitude: 35.0116, longitude: 135.7681, meditateMinutes: 15),
@@ -69,7 +69,8 @@ enum DebugDataSeeder {
         WalkSpec(daysAgo: 10, hour: 8, distanceMeters: 6200, durationMinutes: 95, latitude: 34.6937, longitude: 135.5023, talkMinutes: 12),
         WalkSpec(daysAgo: 5, hour: 7, distanceMeters: 8500, durationMinutes: 130, latitude: 34.6937, longitude: 135.5023, meditateMinutes: 20, favicon: .star),
         WalkSpec(daysAgo: 2, hour: 9, distanceMeters: 3200, durationMinutes: 55, latitude: 34.6937, longitude: 135.5023, talkMinutes: 6),
-        WalkSpec(daysAgo: 1, hour: 10, distanceMeters: 4500, durationMinutes: 70, latitude: 34.6937, longitude: 135.5023, talkMinutes: 10, meditateMinutes: 8),
+        // Late enough that its rain is still in the air whenever somebody looks.
+        WalkSpec(daysAgo: 1, hour: 23, distanceMeters: 4500, durationMinutes: 70, latitude: 34.6937, longitude: 135.5023, talkMinutes: 10, meditateMinutes: 8),
     ]
 
     /// A shape for each walk: two of three go around, the others wander one way.
@@ -86,6 +87,10 @@ enum DebugDataSeeder {
                 horizontalAccuracy: 5, verticalAccuracy: 3, speed: spec.distanceMeters / (spec.durationMinutes * 60), direction: 0)
         }
     }
+
+    private static let intentions = [
+        "Slowly, before the year ends", "For my grandmother", "Listen more than I speak", "Follow the water", "Begin again"
+    ]
 
     static func seed(completion: @escaping (Int) -> Void) {
         let calendar = Calendar.current
@@ -113,7 +118,7 @@ enum DebugDataSeeder {
                     endDate: talkEnd,
                     duration: spec.talkMinutes * 60,
                     fileRelativePath: "debug/talk-\(spec.daysAgo).m4a",
-                    transcription: nil
+                    transcription: "She would have stopped at every gate to say hello."
                 ))
             }
 
@@ -136,7 +141,7 @@ enum DebugDataSeeder {
                 startDate: adjustedStart,
                 endDate: endDate,
                 isRace: false,
-                comment: nil,
+                comment: spec.daysAgo % 3 == 0 ? nil : intentions[spec.daysAgo % intentions.count],
                 isUserModified: false,
                 finishedRecording: true,
                 heartRates: [],
@@ -144,7 +149,8 @@ enum DebugDataSeeder {
                 pauses: [],
                 workoutEvents: [],
                 voiceRecordings: voiceRecordings,
-                activityIntervals: activityIntervals
+                activityIntervals: activityIntervals,
+                weatherCondition: spec.daysAgo == 1 ? WeatherCondition.lightRain.rawValue : nil
             )
             walk.favicon = spec.favicon?.rawValue
 

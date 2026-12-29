@@ -49,13 +49,13 @@ extension EmakiStage {
 
     @discardableResult
     func paintReturningLake(
-        _ walk: EmakiMonth.Walk, x: Double, y: Double, width: Double, tilt: Double = 0.42
+        _ walk: EmakiMonth.Walk, x: Double, y: Double, width: Double, tilt: Double = 0.42, visits: Int? = nil, tone: Double = 1
     ) -> EmakiLake {
-        let stage = EmakiLakeStage(visits: month.visits), s = width / 760
+        let stage = EmakiLakeStage(visits: visits ?? month.visits), s = width / 760
         // Seeded by the place and not the moon, so its leaves stay where they were.
         let landmark = walk.route.indices.contains(40) ? walk.route[40][0] : walk.route.last?[0] ?? 0
         let r = EmakiRandom(Int(((landmark + 9) * 1000 + 0.5).rounded(.down)) + 77)
-        let lake = paintLake(walk, x: x, y: y, width: width, tilt: tilt, depth: stage.depth, tone: stage.tone)
+        let lake = paintLake(walk, x: x, y: y, width: width, tilt: tilt, depth: stage.depth, tone: stage.tone * tone)
         let box = EmakiCanvas.Box(x0: x - width * 0.6, y0: y - width * 0.5, x1: x + width * 0.6, y1: y + width * 0.4)
         if stage >= .moonlit { paintMoon(in: lake, scale: s) }
         if stage >= .lotus {
@@ -82,19 +82,19 @@ extension EmakiStage {
     }
 
     /// The moon lies in it, whatever the hour.
-    private func paintMoon(in lake: EmakiLake, scale s: Double) {
+    func paintMoon(in lake: EmakiLake, scale s: Double) {
         let radius = 58 * s, mx = lake.x + lake.width * 0.1, my = lake.y + lake.width * 0.02
-        let canvas = self.canvas, noise = EmakiNoise.shared
+        let canvas = self.canvas, noise = EmakiNoise.shared, top = canvas.top
         let columns = EmakiMath.span(mx - radius * 1.5, mx + radius * 1.5, limit: EmakiCanvas.width)
         canvas.rows(EmakiMath.span(my - radius, my + radius * 3, limit: EmakiCanvas.height)) { row in
             let y = Double(row), v = (y - my) / radius
             for column in columns where lake.contains(Double(column), y) {
-                let x = Double(column), dx = x - mx + (noise(x * 0.02, y * 0.35) - 0.5) * 14 * s, dy = (y - my) / 0.62
+                let x = Double(column), dx = x - mx + (noise(x * 0.02, (y + top) * 0.35) - 0.5) * 14 * s, dy = (y - my) / 0.62
                 let disc = 1 - EmakiMath.smoothstep(radius - 2, radius + 2, (dx * dx + dy * dy).squareRoot())
                 var trail = 0.0
                 if v > 0.5 {
-                    let broken = EmakiMath.smoothstep(0.52, 0.66, noise(3, y * 0.22 / s))
-                    let ragged = abs(x - mx) / radius + (noise(x * 0.05, y * 0.3) - 0.5) * 0.5
+                    let broken = EmakiMath.smoothstep(0.52, 0.66, noise(3, (y + top) * 0.22 / s))
+                    let ragged = abs(x - mx) / radius + (noise(x * 0.05, (y + top) * 0.3) - 0.5) * 0.5
                     let narrow = 1 - EmakiMath.smoothstep(0.3, 0.9, ragged)
                     trail = broken * narrow * (1 - EmakiMath.smoothstep(0.8, 2.6, v)) * 0.75
                 }
@@ -134,7 +134,7 @@ extension EmakiStage {
         leaves.forEach(fill)
         canvas.wipe(canvas.paper, 0.8, box)
         for leaf in leaves {
-            brush.setAlpha(0.55 + 0.4 * EmakiNoise.shared(leaf.x, leaf.y))
+            brush.setAlpha(0.55 + 0.4 * EmakiNoise.shared(leaf.x, leaf.y + canvas.top))
             fill(leaf)
         }
         canvas.press(.moss.blended(.matsu, 0.5), 1, box, grain: 0.4)

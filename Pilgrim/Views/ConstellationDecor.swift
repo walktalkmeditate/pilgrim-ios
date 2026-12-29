@@ -8,13 +8,13 @@ import SwiftUI
 /// from `PilgrimApp`. Apply this modifier inside cover/sheet content so
 /// stars render there too.
 struct ConstellationDecor: ViewModifier {
-    let includesNebulae: Bool
+    let includesNebulae, isOn: Bool
 
     @EnvironmentObject private var appearanceManager: AppearanceManager
 
     func body(content: Content) -> some View {
         content.overlay {
-            if appearanceManager.isConstellation {
+            if isOn, appearanceManager.isConstellation {
                 ConstellationOverlay(includesNebulae: includesNebulae)
             }
         }
@@ -26,7 +26,7 @@ extension View {
     /// Pass `nebulae: false` for screens with dense / opaque content (e.g. the
     /// active-walk Mapbox map and the post-walk summary) where the soft purple
     /// nebula clouds clash with the foreground rather than feeling cosmic.
-    func constellationDecorated(nebulae: Bool = true) -> some View {
-        modifier(ConstellationDecor(includesNebulae: nebulae))
+    func constellationDecorated(nebulae: Bool = true, isOn: Bool = true) -> some View {
+        modifier(ConstellationDecor(includesNebulae: nebulae, isOn: isOn))
     }
 }

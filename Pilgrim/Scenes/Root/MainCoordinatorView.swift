@@ -18,6 +18,8 @@ class MainCoordinator: ObservableObject {
     @Published var showLocationDenied = false
     @Published var recoveredWalkDate: Date?
     @Published var honorWaysPresented = false
+    /// The painted land has something open. It closes for a link by itself and promotes what was parked.
+    var hasInkSheet: () -> Bool = { false }
     @Published var honorOverviewWay: Way?
     @Published var honorImportState: HonorImportState = .idle
     /// The only feedback a link has when no Honor sheet is open to carry it.
@@ -340,7 +342,7 @@ class MainCoordinator: ObservableObject {
         // replaces whatever the other slot holds.
         let sheetClosing = pendingHonorWay != nil || pendingRouteLink != nil
         pendingHonorWay = nil
-        if honorWaysPresented || completedSnapshot != nil || honorOverviewWay != nil || sheetClosing {
+        if honorWaysPresented || completedSnapshot != nil || honorOverviewWay != nil || hasInkSheet() || sheetClosing {
             pendingRouteLink = link
             honorWaysPresented = false
             honorOverviewWay = nil
@@ -361,7 +363,7 @@ class MainCoordinator: ObservableObject {
         // replaces whatever the other slot holds.
         let sheetClosing = pendingHonorWay != nil || pendingRouteLink != nil
         pendingRouteLink = nil
-        if honorWaysPresented || honorRouteLink != nil || completedSnapshot != nil || sheetClosing {
+        if honorWaysPresented || honorRouteLink != nil || completedSnapshot != nil || hasInkSheet() || sheetClosing {
             pendingHonorWay = way
             honorWaysPresented = false
             honorRouteLink = nil
@@ -521,12 +523,16 @@ class MainCoordinator: ObservableObject {
 struct MainCoordinatorView: View {
 
     @ObservedObject var coordinator: MainCoordinator
+    let world: InkWorld?
+    let renewals: Int
 
     var body: some View {
         HomeView(
             viewModel: coordinator.homeViewModel,
             onWalkAgain: coordinator.walkAgain,
-            onSummaryDismiss: coordinator.promotePendingHonorWay
+            onSummaryDismiss: coordinator.promotePendingHonorWay,
+            world: world,
+            renewals: renewals
         )
     }
 }

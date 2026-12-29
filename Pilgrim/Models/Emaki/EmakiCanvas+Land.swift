@@ -75,7 +75,7 @@ extension EmakiCanvas {
 
     /// Dark crest, washed body with fold marks, foot lost in mist.
     func paintRidge(_ ridge: EmakiRidge) {
-        let noise = EmakiNoise.shared, seed = ridge.seed, h = ridge.height, paper = self.paper
+        let noise = EmakiNoise.shared, seed = ridge.seed, h = ridge.height, paper = self.paper, top = self.top
         let mist = ridge.mist * damp
         let x0 = max(0, Int(ridge.x - ridge.width)), x1 = min(Self.width - 1, Int(ridge.x + ridge.width))
         guard x1 >= x0 else { return }
@@ -96,15 +96,15 @@ extension EmakiCanvas {
                 let hasSlope = column > x0 + 6 && column < x1 - 6
                 let slope = hasSlope ? (peaks[place + 6] - peaks[place - 6]) / 12 : 0
                 let f = EmakiMath.clamp(v / max(30, h * 1.02)), whole = foot - crestY, q = v / whole
-                let drift = noise.fractal(x * 0.0045 + seed, y * 0.013, 3)
+                let drift = noise.fractal(x * 0.0045 + seed, (y + top) * 0.013, 3)
                 let fade = 1 - EmakiMath.smoothstep(0.2 + 0.42 * drift, 0.6 + 0.52 * drift, f * mist)
                 let gone = 1 - EmakiMath.smoothstep(0.92, 1 + tail / whole, q + (drift - 0.5) * 0.5)
                 self.lift(index, cover * gone, paper)
                 if q >= 1 { continue }
-                let sx = x + v * slope * 0.55 + (noise.fractal(x * 0.02, y * 0.012, 2) - 0.5) * 34
+                let sx = x + v * slope * 0.55 + (noise.fractal(x * 0.02, (y + top) * 0.012, 2) - 0.5) * 34
                 let crease = 1 - abs(2 * noise.fractal(sx * 0.021 + seed * 5, v * 0.0055 + seed) - 1)
                 let stroke = EmakiMath.smoothstep(0.7, 0.97, crease) * (0.35 + 0.65 * noise(sx * 0.16, v * 0.035))
-                let dry = 0.72 + 0.56 * noise(x * 0.33, y * 0.11 + seed)
+                let dry = 0.72 + 0.56 * noise(x * 0.33, (y + top) * 0.11 + seed)
                 let lit = EmakiMath.clamp(0.62 + slope * 0.55, 0.22, 1.15)
                 var crest = exp(-v / (2.2 + h * 0.01)) * (0.45 + 0.8 * noise(x * 0.035 + seed, 3))
                 var body = (0.2 + 0.3 * lit) * exp(-v / (h * 0.55)) + stroke * 0.62 * lit
@@ -128,12 +128,12 @@ extension EmakiCanvas {
     }
 
     func paintMist(at y: Double, height: Double, amount: Double, seed: Double = 0) {
-        let noise = EmakiNoise.shared, paper = self.paper
+        let noise = EmakiNoise.shared, paper = self.paper, top = self.top
         let from = max(0, Int(y - height * 2.4)), to = min(Self.height, Int((y + height * 2.4).rounded(.up)))
         guard to > from else { return }
         rows(from..<to) { row in
             for column in 0..<Self.width {
-                let drift = noise.fractal(Double(column) * 0.004 + seed, Double(row) * 0.011, 3) - 0.5
+                let drift = noise.fractal(Double(column) * 0.004 + seed, (Double(row) + top) * 0.011, 3) - 0.5
                 let q = (Double(row) - y) / height + drift * 1.7
                 self.lift(row * Self.width + column, amount * exp(-q * q * 1.5), paper)
             }

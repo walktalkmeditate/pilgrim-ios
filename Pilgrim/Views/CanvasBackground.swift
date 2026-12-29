@@ -2,13 +2,13 @@ import SwiftUI
 
 struct CanvasBackground: ViewModifier {
     @EnvironmentObject private var appearanceManager: AppearanceManager
+    @Environment(\.inkPaper) private var inkPaper
 
-    func body(content: Content) -> some View {
-        content.background(
-            appearanceManager.isConstellation
-                ? Color(red: 0.039, green: 0.039, blue: 0.071)
-                : Color.parchment
-        )
+    func body(content: Content) -> some View { content.background(color) }
+
+    private var color: Color {
+        if let inkPaper { return Color(uiColor: InkColors.paper(inkPaper)) }
+        return appearanceManager.isConstellation ? Color(red: 0.039, green: 0.039, blue: 0.071) : Color.parchment
     }
 }
 

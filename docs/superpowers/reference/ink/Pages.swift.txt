@@ -1,0 +1,162 @@
+import SwiftUI
+import ImageIO
+import UniformTypeIdentifiers
+
+/// One walk in the long painting. `y` counts from the top of the whole Journal.
+struct Place { let x, y, width: Double; let route: EmakiMonth.Walk; let line: [CGPoint]; let isLoop: Bool; let words, day: String }
+
+/// The Journal is one painting, and a page is a window onto it. Whatever crosses the edge is painted on both pages with
+/// the same chance and the same noise, so the two sides are the same strokes.
+enum Pages {
+    static let height = 1500.0, moonHeight = 1900.0, moons = 80
+    static var count: Int { Int((Double(moons) * moonHeight / height).rounded(.down)) }
+    static let folder = URL.cachesDirectory.appending(path: "pages2")
+
+    // MARK: - The land
+
+    static func side(_ moon: Int) -> Double { moon % 2 == 1 ? 742 : 262 }
+    static func trail(_ y: Double) -> Double {
+        var x = 500 + 92 * sin(y / 170 + 0.7) + 60 * sin(y / 97 + 2) + 22 * sin(y / 41)
+        let moon = Int(y / moonHeight)
+        for m in max(1, moon)...(max(1, moon) + 1) {
+            let near = exp(-pow((y - Double(m) * moonHeight - 240) / 250, 4))
+            x += (side(m) + 34 * sin(y / 74) - x) * near
+        }
+        return x
+    }
+
+    static func route(_ seed: Int, loop: Bool) -> [[Double]] {
+        let n = EmakiNoise.shared, k = Double(seed) * 3.7
+        return (0...180).map { i in
+            let t = Double(i) / 180, end = loop ? sin(t * .pi) : 1
+            let wx = (n.fractal(t * 9 + k, 3, 3) - 0.5) * 0.9 * end, wy = (n.fractal(t * 9 + k, 9, 3) - 0.5) * 0.9 * end
+            return loop ? [cos(t * 6.2) * (1 + wx), sin(t * 6.2) * 0.65 + wy] : [t * 2 - 1 + wx * 0.3, wy + 0.3 * sin(t * 7 + k)]
+        }
+    }
+
+    static let words = ["Slowly, before the year ends", "For my grandmother", "", "Listen more than I speak", "To the top and no further", "Give thanks out loud", "Follow the water", "Let the argument go", "One breath, one step", "Begin again"]
+    static let places: [Place] = (0..<moons * 4).map { i in
+        let moon = i / 4, seat = i % 4, x = (i + moon) % 2 == 0 ? 235.0 : 765, y = Double(moon) * moonHeight + 880 + Double(seat) * 245, loop = (i * 7) % 5 < 3
+        let walk = EmakiMonth.Walk(index: seat, km: 5, climb: 20, sitMinutes: 5, talkMinutes: 12, photos: [], condition: .clear, windSpeed: 1, sunElevation: 10,
+                                   dwell: Array(repeating: 1, count: 161), route: route(i, loop: loop), profile: nil, mark: nil, seekArrivals: 0,
+                                   honorArrival: false, waypoints: 0, place: nil, seat: nil)
+        let xs = walk.route.map { $0[0] }, left = xs.min()!, span = xs.max()! - left, mid = (walk.route.map { $0[1] }.min()! + walk.route.map { $0[1] }.max()!) / 2
+        let line = walk.route.map { CGPoint(x: x + (($0[0] - left) / span - 0.5) * 220, y: ($0[1] - mid) / span * 150) }
+        return Place(x: x, y: y, width: 240, route: walk, line: line, isLoop: walk.isLoop, words: words[(i * 3) % words.count], day: "\(28 - seat * 6) · \(String(format: "%.1f", 1.6 + Double(i * 37 % 70) / 10)) mi")
+    }
+
+    private static let days = [358.0, 328, 299, 269, 240, 210, 181, 151, 122, 92, 63, 33], suns = [0.0, -14, 9, 3, 34, -5, 20, 6, -16, 12, -3, 4]
+
+    // MARK: - One window
+
+    static func paint(_ page: Int) -> CGImage? {
+        let top = Double(page) * height, bottom = top + height
+        let blank = EmakiMonth(id: 300, dayOfYear: 358, sunElevation: 0, temperature: 8, humidity: 60, visits: 0, returningWalk: nil, rule: nil, visitor: nil,
+                               visitorWalk: nil, meteors: false, supermoon: false, winterSolstice: false, turningPigment: nil, element: nil, sign: nil, tree: nil,
+                               walks: [], released: [], seats: nil, places: nil)
+        var bare = EmakiSetting(horizon: 0.3); bare.skyDensity = 0; bare.glow = 0; bare.stars = 0; bare.moonY = -9
+        guard let stage = EmakiStage(month: blank, setting: bare) else { return nil }
+        let canvas = stage.canvas; canvas.top = top
+        let near = max(0, Int((top - 700) / moonHeight))...min(moons - 1, Int((bottom + 700) / moonHeight))
+        for moon in near { sky(moon, on: canvas, top) }
+        for moon in near { stage.ground = .on(day: days[moon % 12]); hills(moon, on: stage, top) }
+        let water = stage.ground.water
+        stage.ground.water = EmakiPigment.ochre.blended(.slate, 0.4)
+        let first = (max(600, top - 90) / 9).rounded(.down) * 9
+        stage.paintFlow(stride(from: first, through: bottom + 90, by: 9).map { EmakiRiverPoint(x: trail($0), y: $0 - top, halfWidth: 8) }, tone: 0.8)
+        stage.ground.water = water
+        for moon in near {
+            stage.ground = .on(day: days[moon % 12])
+            for seat in 0..<4 {
+                let index = moon * 4 + seat, place = places[index], y = place.y - top
+                let across = place.x < 500 ? 880.0 : 120, foot = y + 168, r = EmakiRandom(index + 5)
+                if foot > -40, foot < height + 330, seat != 0 {
+                    canvas.paintRidge(EmakiRidge(x: across, width: 150, height: 34, base: foot + 6, seed: Double(index), tone: 0.95, pigment: stage.ground.land, foot: stage.ground.foot, rough: 1.8, sharp: 0.1, mist: 0.6))
+                    switch index % 5 {
+                    case 0: stage.paintGate(x: across, y: foot, height: 180, tone: 0.9)
+                    case 1, 3: stage.paintBlossom(x: across, y: foot, height: 200, r, pigment: index % 2 == 0 ? .rust : .rose)
+                    case 2: stage.paintLantern(x: across, y: foot - 40, radius: 24)
+                    default: break
+                    }
+                }
+                if y > -160, y < height + 160 { stage.paintLake(place.route, x: place.x, y: y, width: place.width, tilt: 0.62, depth: 0.5, tone: 1.1) }
+            }
+        }
+        return canvas.image()
+    }
+
+    private static func sky(_ moon: Int, on canvas: EmakiCanvas, _ top: Double) {
+        let from = Double(moon) * moonHeight - top, reach = moon == 0 ? 600.0 : 520
+        let rows = EmakiMath.span(from, from + reach * 1.3, limit: EmakiCanvas.height); guard !rows.isEmpty else { return }
+        let sun = suns[moon % 12], light = EmakiLight.at(sun: sun), ground = EmakiGround.on(day: days[moon % 12]), n = EmakiNoise.shared
+        let day = EmakiMath.smoothstep(-12, -2, sun), high = light.high.blended(ground.high, 0.45 * day), low = EmakiInk.clean(light.low.blended(ground.air, 0.5 * day + 0.1))
+        let pass = side(moon), mx = moon == 0 ? 735.0 : (pass > 500 ? 178 : 822), my = from + (moon == 0 ? 330 : 250), radius = 88.0
+        canvas.rows(rows) { row in
+            let y = Double(row), world = y + top, t = y - from
+            for column in 0..<EmakiCanvas.width {
+                let x = Double(column), index = row * EmakiCanvas.width + column
+                let at = t / reach + (n.fractal(x * 0.0024, world * 0.0065) - 0.5) * 0.24, streak = 0.86 + 0.28 * n(x * 0.005, world * 0.045)
+                let up = moon == 0 ? 1 : EmakiMath.smoothstep(0, 0.32, at)
+                var wash = light.density * up * pow(1 - EmakiMath.smoothstep(moon == 0 ? 0 : 0.25, 1.02, at), 1.25) * streak
+                var glow = light.glow * 0.5 * exp(-pow((at - 0.8) / 0.17, 2))
+                if moon > 0 {
+                    let out = pass > 500 ? pass - x : x - pass
+                    let open = EmakiMath.smoothstep(-20, 210, out + (n.fractal(x * 0.0045, world * 0.006) - 0.5) * 330 - 90 * cos(t / 95)) * EmakiMath.smoothstep(0, 170, t - 30 + (n.fractal(x * 0.005 + 9, world * 0.004, 3) - 0.5) * 190)
+                    wash *= open; glow *= open
+                }
+                let away = hypot(x - mx, y - my), halo = exp(-max(0, away - radius) / (radius * 1.1)) * 0.5, inside = 1 - EmakiMath.smoothstep(radius - 1.4, radius + 1.4, away)
+                wash *= 1 - halo; glow *= 1 - halo * 0.4
+                if inside > 0 { wash = EmakiMath.mix(wash, 0.015 + EmakiMath.smoothstep(0.46, 0.72, n.fractal(x * 0.02 + 3, world * 0.02 + 9)) * 0.085, inside); glow *= 1 - inside }
+                canvas.ink(index, wash, high); if glow > 0.002 { canvas.ink(index, glow, low) }
+            }
+        }
+        guard sun < -8 else { return }
+        let r = EmakiRandom(moon + 5)
+        for _ in 0..<170 {
+            let x = r() * 1000, y = from + 90 + pow(r(), 1.3) * 370, size = 0.5 + r() * r() * r() * 2.6, amount = 0.35 + r() * 0.6
+            if hypot(x - mx, y - my) > radius * 1.4, (pass > 500 ? pass - x : x - pass) > 200 { canvas.paintDot(x: x, y: y, radius: size, amount: amount, color: EmakiStage.starlight) }
+        }
+    }
+
+    private static func hills(_ moon: Int, on stage: EmakiStage, _ top: Double) {
+        let from = Double(moon) * moonHeight - top, first = moon == 0, flip = moon % 2 == 1, snow = days[moon % 12] > 335 || days[moon % 12] < 60 ? 0.7 : 0
+        var n = Double(moon) * 17
+        func hill(_ x: Double, _ w: Double, _ h: Double, _ y: Double, _ tone: Double, _ sharp: Double, mirrored: Bool = true, mist: Double = 1.1) {
+            n += 7.3; let base = from + y
+            guard base + h * 0.6 + 40 > 0, base - h * 1.5 < height else { return }
+            stage.canvas.paintRidge(EmakiRidge(x: mirrored && flip ? 1000 - x : x, width: w, height: h, base: base, seed: n, tone: tone, pigment: stage.ground.land, foot: stage.ground.foot, snow: sharp > 1 ? snow : snow * 0.5, sharp: sharp, mist: mist))
+        }
+        let b = first ? 660.0 : 520
+        if !first { for (i, s) in [(210.0, 380.0, 170.0, 60.0, 1.5), (60, 300, 90, 165, 0.5), (250, 430, 200, 300, 1.2), (20, 330, 100, 395, 0.6)].enumerated() { hill(262 - s.0, s.1, s.2, s.3, 0.38 + Double(i) * 0.05, s.4) } }
+        hill(860, 350, 240, b, 0.4, 1.3); hill(150, 360, 270, b + 6, 0.44, 1.7); hill(500, 300, 120, b + 14, 0.42, 1.3); hill(970, 300, 150, b + 80, 0.66, 1.3); hill(20, 300, 170, b + 90, 0.66, 1.3)
+        for (x, w, h, y, tone) in [(60.0, 380.0, 120.0, 1000.0, 0.5), (960, 400, 150, 1140, 0.55), (430, 420, 60, 1230, 0.34), (20, 360, 130, 1380, 0.55), (900, 420, 110, 1510, 0.5), (180, 420, 90, 1670, 0.45), (760, 420, 70, 1800, 0.4)] { hill(x, w, h, y, tone, 0.45, mist: 1.05) }
+    }
+
+    // MARK: - Keeping
+
+    static func file(_ page: Int) -> URL { folder.appending(path: "\(page).jpg") }
+
+    static func save(_ image: CGImage, _ page: Int) -> Int {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = file(page)
+        guard let out = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return 0 }
+        CGImageDestinationAddImage(out, image, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
+        CGImageDestinationFinalize(out)
+        return (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+    }
+
+    static func load(_ page: Int, width: CGFloat) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) {
+            guard let source = CGImageSourceCreateWithURL(file(page) as CFURL, nil) else { return nil }
+            let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: width * 1.5] as CFDictionary
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, options).map(UIImage.init(cgImage:))
+        }.value
+    }
+
+    /// How different the rows on two sides of a page edge are, against two neighboring rows in the middle of a page.
+    static func seam(_ page: Int) -> (edge: Double, inside: Double)? {
+        guard let a = paint(page), let b = paint(page + 1), let pa = a.dataProvider?.data, let pb = b.dataProvider?.data, let x = CFDataGetBytePtr(pa), let y = CFDataGetBytePtr(pb) else { return nil }
+        func row(_ p: UnsafePointer<UInt8>, _ r: Int, _ q: UnsafePointer<UInt8>, _ s: Int) -> Double { (0..<4000).reduce(0.0) { $0 + abs(Double(p[r * 4000 + $1]) - Double(q[s * 4000 + $1])) } / 3000 }
+        return (row(x, 1499, y, 0), (1400..<1499).reduce(0.0) { $0 + row(x, $1, x, $1 + 1) } / 99)
+    }
+}

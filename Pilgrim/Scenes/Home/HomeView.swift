@@ -13,23 +13,22 @@ struct HomeView: View {
     @State private var showGoshuin = false
     @State private var unitKey: String = UserPreferences.distanceMeasurementType.safeValue.symbol
     @State private var isWalkExpanded = false
+    @State private var isInk = UserPreferences.inkEnabled.value
+    /// Nil while Ink is off.
+    let world: InkWorld?
+    /// Goes up when a walk may have been added, changed or deleted.
+    let renewals: Int
 
     var body: some View {
         NavigationStack {
-            InkScrollView(
-                snapshots: viewModel.walkSnapshots,
-                onTapWalk: { id in
-                    selectedWalk = viewModel.walk(for: id)
-                },
-                onExpandedChange: { isWalkExpanded = $0 }
-            )
-            .id(unitKey)
-            .canvasBackground()
+            journal
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Pilgrim Log")
-                        .font(Constants.Typography.heading)
-                        .foregroundColor(.ink)
+                    if !isInk {
+                        Text("Pilgrim Log")
+                            .font(Constants.Typography.heading)
+                            .foregroundColor(.ink)
+                    }
                 }
                 #if DEBUG
                 if !CommandLine.arguments.contains("--store-screenshots") {
@@ -47,7 +46,7 @@ struct HomeView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .overlay(alignment: .bottomTrailing) {
-                if !viewModel.walks.isEmpty && !isWalkExpanded {
+                if !isInk && !viewModel.walks.isEmpty && !isWalkExpanded {
                     GoshuinFAB(
                         latestWalk: viewModel.walks.first,
                         action: { showGoshuin = true }
@@ -69,15 +68,42 @@ struct HomeView: View {
                     }
                 )
             }
+            .onChange(of: selectedWalk != nil || showGoshuin) { world?.controller.calm.cover(.journalSheet, $1) }
             .onChange(of: selectedWalk) { old, new in
                 if old != nil && new == nil {
                     viewModel.loadWalks()
                 }
             }
+            .onReceive(UserPreferences.inkEnabled.publisher.receive(on: DispatchQueue.main)) { newValue in
+                isInk = newValue
+                // The view that would close its card is about to go.
+                isWalkExpanded = false
+            }
             .onAppear {
                 unitKey = UserPreferences.distanceMeasurementType.safeValue.symbol
                 viewModel.loadWalks()
             }
+        }
+    }
+
+    @ViewBuilder
+    private var journal: some View {
+        if let world {
+            InkJournalView(
+                walk: { viewModel.walk(for: $0) }, onOpenWalk: { selectedWalk = viewModel.walk(for: $0) }, onOpenSeals: { showGoshuin = true }, latestWalk: viewModel.walks.first,
+                renewals: renewals, world: world)
+                .toolbarBackground(.hidden, for: .navigationBar)
+        } else {
+            InkScrollView(
+                snapshots: viewModel.walkSnapshots,
+                onTapWalk: { id in
+                    selectedWalk = viewModel.walk(for: id)
+                },
+                onExpandedChange: { isWalkExpanded = $0 }
+            )
+            .id(unitKey)
+            .canvasBackground()
+            .modifier(InkInvitation(walks: viewModel.walks, isHidden: isWalkExpanded))
         }
     }
 

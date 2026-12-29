@@ -19,6 +19,10 @@ final class EmakiCanvas {
     /// What mist and water lift toward. Night scenes change it part way.
     var paper: EmakiPigment
     var damp = 1.0
+    /// Where this sheet begins in a longer painting. What crosses the edge between two sheets then has the same noise on both.
+    var top = 0.0
+    /// One sheet of a longer painting has no edges of its own to shade.
+    var isWindow = false
     var owners = EmakiOwnerMap()
     /// Whose marks are being painted right now.
     var claimants: [EmakiOwner] = []
@@ -130,9 +134,9 @@ final class EmakiCanvas {
 
     /// Stamps the scratch sheet as pigment. `grain` is how much the paper breaks it up.
     func press(_ pigment: EmakiPigment, _ strength: Double, _ box: Box = .page, grain: Double = 0.5) {
-        let noise = self.noise
+        let noise = self.noise, top = self.top
         consume(box) { index, x, y, alpha in
-            let speckle = 1 - grain + 2 * grain * noise(Double(x) * 0.4, Double(y) * 0.4)
+            let speckle = 1 - grain + 2 * grain * noise(Double(x) * 0.4, (Double(y) + top) * 0.4)
             self.ink(index, alpha * strength * speckle, pigment)
         }
     }
@@ -144,12 +148,13 @@ final class EmakiCanvas {
 
     /// Like `press`, with the ink pooling, so a flat silhouette reads as one loaded brush.
     func pool(_ pigment: EmakiPigment, _ strength: Double, _ box: Box) {
-        let x0 = Double(max(0, Int(box.x0))), y0 = Double(max(0, Int(box.y0)))
-        let scale = 110 / (box.y1 - box.y0), noise = self.noise
+        // One sheet of a longer painting may show only the lower half of a shape, which pools as the whole does.
+        let x0 = Double(max(0, Int(box.x0))), y0 = isWindow ? box.y0.rounded(.down) : Double(max(0, Int(box.y0)))
+        let scale = 110 / (box.y1 - box.y0), noise = self.noise, top = self.top
         consume(box) { index, x, y, alpha in
             let lx = Double(x) - x0, ly = Double(y) - y0
             let pooled = 0.55 + 0.95 * noise.fractal(lx * 0.07 * scale * 1.4 + 3, ly * 0.10 * scale * 1.4, 3)
-            let speckle = 0.86 + 0.28 * noise(Double(x) * 0.4, Double(y) * 0.4)
+            let speckle = 0.86 + 0.28 * noise(Double(x) * 0.4, (Double(y) + top) * 0.4)
             self.ink(index, alpha * strength * pooled * speckle, pigment)
         }
     }
@@ -159,17 +164,19 @@ final class EmakiCanvas {
     func image() -> CGImage? {
         let bytesPerRow = Self.width * 4
         var bytes = [UInt8](repeating: 255, count: bytesPerRow * Self.height)
-        let paperGrain = EmakiPaper.shared.grain, pixels = self.pixels
+        let paperGrain = EmakiPaper.shared.grain, pixels = self.pixels, isWindow = self.isWindow
+        // Every other sheet has its paper upside down, so the grain runs on across the edge.
+        let isTurned = isWindow && !Int((top / Self.h).rounded()).isMultiple(of: 2)
         bytes.withUnsafeMutableBufferPointer { out in
             let base = out.baseAddress!
             rows(0..<Self.height) { y in
                 for x in 0..<Self.width {
                     let index = y * Self.width + x
                     let dx = (Double(x) - Self.w / 2) / Self.w, dy = (Double(y) - Self.h / 2) / Self.h
-                    let vignette = 1 - 0.055 * pow((dx * dx + dy * dy).squareRoot() * 1.45, 3)
+                    let vignette = isWindow ? 1 : 1 - 0.055 * pow((dx * dx + dy * dy).squareRoot() * 1.45, 3)
                     for channel in 0..<3 {
                         let value = Double(pixels[index * 3 + channel])
-                        let lit = value * vignette + Double(paperGrain[index]) * (0.45 + 0.75 * value)
+                        let lit = value * vignette + Double(paperGrain[isTurned ? (Self.height - 1 - y) * Self.width + x : index]) * (0.45 + 0.75 * value)
                         base[index * 4 + channel] = UInt8((255 * EmakiMath.clamp(lit)).rounded(.toNearestOrEven))
                     }
                 }

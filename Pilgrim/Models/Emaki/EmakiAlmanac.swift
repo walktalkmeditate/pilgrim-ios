@@ -34,13 +34,18 @@ enum EmakiAlmanac {
         }
     }
 
+    /// About how high the sun is where nobody knows the place.
+    static func sunByClock(at date: Date) -> Double {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        let hour = Double(parts.hour ?? 12) + Double(parts.minute ?? 0) / 60
+        return 45 * sin((hour - 6) / 12 * .pi)
+    }
+
     /// Height of the sun halfway through each walk.
     static func sunHeights(_ walks: [EmakiWalk]) -> [Double] {
         placed(walks).map { walk in
             guard let latitude = walk.latitude, let longitude = walk.longitude else {
-                let parts = Calendar.current.dateComponents([.hour, .minute], from: walk.middle)
-                let hour = Double(parts.hour ?? 12) + Double(parts.minute ?? 0) / 60
-                return 45 * sin((hour - 6) / 12 * .pi)
+                return sunByClock(at: walk.middle)
             }
             return SolarHorizon.solarAltitude(date: walk.middle, latitude: latitude, longitude: longitude)
         }

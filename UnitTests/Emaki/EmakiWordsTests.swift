@@ -43,5 +43,13 @@ final class EmakiWordsTests: XCTestCase {
         XCTAssertEqual(EmakiWords.distance(4.2, in: .miles), "2.6 mi")
     }
 
+    func testAVeryShortDistance_isNotNothing() {
+        XCTAssertEqual(EmakiWords.distance(0.059, in: .miles), "194 ft")
+        XCTAssertEqual(EmakiWords.distance(0.059, in: .kilometers), "59 m")
+        XCTAssertEqual(EmakiWords.distance(0, in: .kilometers), "0 m")
+        XCTAssertEqual(EmakiWords.distance(0.1, in: .kilometers), "0.1 km")
+        XCTAssertEqual(EmakiWords.distance(0.17, in: .miles), "0.1 mi")
+    }
+
     func testCounts() { XCTAssertEqual([0, 1, 21].map(EmakiWords.count), ["no walks", "one walk", "21 walks"]) }
 }
