@@ -91,6 +91,48 @@ final class InkTitle: UIView, InkFading {
     }
 }
 
+/// Under the house: when it all began. Touching the house opens the years.
+final class InkDoorSign: UIControl, InkFading {
+    var houseHeight: CGFloat = 0
+    var wordsTop: CGFloat { houseHeight }
+    private let name, day: UILabel
+
+    func show(_ amount: CGFloat) { [name, day].forEach { $0.alpha = amount } }
+
+    init(_ start: Date, paper: InkPaper, onOpen: @escaping () -> Void) {
+        name = .words("Where it began", "CormorantGaramond-SemiBold", 20, .title3, InkColors.ink(paper))
+        day = .words(start.formatted(.dateTime.month(.wide).day().year()), "Lato-Regular", 12, .caption1, InkColors.quiet(paper))
+        super.init(frame: .zero)
+        for label in [name, day] {
+            label.textAlignment = .center
+            label.numberOfLines = 1
+            label.adjustsFontSizeToFitWidth = true
+            label.minimumScaleFactor = 0.4
+            addSubview(label)
+        }
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+        accessibilityLabel = "Where it began, \(day.text ?? "")"
+        accessibilityHint = "Shows your years as pictures"
+        accessibilityIdentifier = "ink_doorstep"
+        addAction(UIAction { _ in
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onOpen()
+        }, for: .touchUpInside)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func wordsHeight(for width: CGFloat) -> CGFloat { name.height(for: width) + 2 + day.height(for: width) }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let first = name.height(for: bounds.width)
+        name.frame = CGRect(x: 0, y: houseHeight, width: bounds.width, height: first)
+        day.frame = CGRect(x: 0, y: houseHeight + first + 2, width: bounds.width, height: day.height(for: bounds.width))
+    }
+}
+
 /// One walk: its water, which is in the painting, and the words under it: why they set out, when and how far. All of it can be
 /// touched, and the water answers with a ring.
 final class InkWalkSign: UIControl, InkFading {

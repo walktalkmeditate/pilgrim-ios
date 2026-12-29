@@ -25,6 +25,9 @@ struct InkToday: Equatable, Sendable {
         var seed: Int
     }
 
+    /// What the last walk was made in. It stays for a day.
+    enum Weather: Equatable, Sendable { case rain, snow, mist }
+
     var paper: InkPaper
     var mode: WalkMode
     var room: Room
@@ -37,6 +40,7 @@ struct InkToday: Equatable, Sendable {
     /// How high the land is, and where its trail goes beside the last moons.
     var landHeight: Double
     var passes: [InkPage.Pass]
+    var weather: Weather?
 
     // MARK: - Where things are
 
@@ -55,6 +59,11 @@ struct InkToday: Equatable, Sendable {
     /// Where its water lies, and where what the walks left stands: beside the trail, near and far.
     var waterPlace: (x: Double, y: Double, width: Double, tilt: Double) { (700, room.stand - 262, 340, water?.isLoop == true ? 0.24 : 0.36) }
     static let spots = [(x: 878.0, down: -55.0, height: 235.0), (x: 140, down: -165, height: 215)]
+
+    /// Where the trail comes into sight, and whoever is on it now.
+    var farthest: (x: Double, y: Double) { (trail(at: trailStart), trailStart - 5) }
+    /// The lantern for a walk on this day in another year, afloat on the water, or beside the trail where there is none.
+    var floating: (x: Double, y: Double) { (650, room.stand - 250) }
 
     /// 1 at night, 0 by day.
     var night: Double { 1 - EmakiMath.smoothstep(-9, -3, sunElevation) }

@@ -43,7 +43,7 @@ extension EmakiStage {
     }
 
     /// Clears the paper under a shape and paints it as one loaded brush, with an edge.
-    private func paintSolid(_ path: CGPath, _ pigment: EmakiPigment, _ strength: Double, edge: Double, _ box: EmakiCanvas.Box) {
+    func paintSolid(_ path: CGPath, _ pigment: EmakiPigment, _ strength: Double, edge: Double, _ box: EmakiCanvas.Box) {
         brush.setAlpha(1)
         brush.addPath(path)
         brush.fillPath()

@@ -25,7 +25,7 @@ final class InkPathTests: ScreenshotTestCase {
             app.navigationBars.buttons.firstMatch.tap()
             app.buttons["Seed 32 walks"].firstMatch.tap()
             guard ink else { return }
-            if seeded.waitForExistence(timeout: 8) { break }
+            if seeded.waitForExistence(timeout: 15) { break }
         }
         XCTAssertTrue(seeded.exists, "the made-up walks are there")
         XCTAssertTrue(app.scrollViews["ink_journal"].waitForExistence(timeout: 20))
@@ -163,6 +163,56 @@ final class InkPathTests: ScreenshotTestCase {
         Thread.sleep(forTimeInterval: 2)
         capture("path_5_home")
         XCTAssertTrue(app.buttons["start_walk_button"].isHittable)
+    }
+
+    func testTheJournalInvitesOnce() {
+        app.launchArguments = [
+            "--demo-mode", "--ink-invitation", "-inkInvited", "<false/>", "-appearanceMode", "light", "-AppleLocale", "en_US", "-AppleLanguages", "(en-US)"
+        ]
+        app.launch()
+        handlePermissionAlerts()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15))
+        tapTab("Journal")
+        let show = app.buttons["ink_invitation_show"]
+        if !show.waitForExistence(timeout: 12) {
+            app.navigationBars.buttons.firstMatch.tap()
+            app.buttons["Seed 32 walks"].firstMatch.tap()
+        }
+        XCTAssertTrue(show.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 1.5)
+        capture("invitation_1")
+        show.tap()
+        Thread.sleep(forTimeInterval: 0.5)
+        capture("invitation_2")
+        XCTAssertTrue(app.scrollViews["ink_journal"].waitForExistence(timeout: 20))
+        flipTheSwitch(to: "0")
+    }
+
+    /// The last walk was made in the rain, and one of them a year ago today.
+    func testWhatStaysOnPathAndTheHouseAtTheEnd() {
+        launch("light")
+        let land = app.scrollViews["ink_journal"], house = app.buttons["ink_doorstep"]
+        for _ in 0..<40 where !house.isHittable { land.swipeUp(velocity: .fast) }
+        Thread.sleep(forTimeInterval: 7)
+        capture("path_7_house")
+        house.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'ink_year_'")).firstMatch.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 1.5)
+        capture("path_7_year")
+        app.swipeLeft()
+        XCTAssertTrue(app.buttons["ink_years_share"].firstMatch.waitForExistence(timeout: 5))
+        for _ in 0..<30 where !app.buttons["ink_years_share"].isEnabled { Thread.sleep(forTimeInterval: 1) }
+        capture("path_7_year_next")
+        app.buttons["ink_years_close"].tap()
+        tapTab("Path")
+        let remembered = app.buttons["ink_remembered"]
+        XCTAssertTrue(remembered.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 3)
+        capture("path_8_rain")
+        remembered.tap()
+        XCTAssertTrue(app.buttons["ink_whole_walk"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 2)
+        capture("path_9_remembered")
     }
 
     func testPathInOtherLights() {

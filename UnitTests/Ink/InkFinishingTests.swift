@@ -28,6 +28,13 @@ final class InkFinishingTests: XCTestCase {
         guard case .none = finishing.state else { return XCTFail("nothing is known of it") }
     }
 
+    func testTheJournalInvitesOnlyOnceAndNotTooEarly() {
+        XCTAssertTrue(InkInvitation.isDue(walks: 3, isOn: false, wasInvited: false))
+        XCTAssertFalse(InkInvitation.isDue(walks: 2, isOn: false, wasInvited: false))
+        XCTAssertFalse(InkInvitation.isDue(walks: 30, isOn: true, wasInvited: false))
+        XCTAssertFalse(InkInvitation.isDue(walks: 30, isOn: false, wasInvited: true))
+    }
+
     func testTheWayRunsAroundTheWater() throws {
         let book = EmakiBook(fakes.walks, ledger: EmakiLedger(), wishes: EmakiWishes(), now: EmakiWalks.day(20, of: 334))
         let scene = try XCTUnwrap(InkScene(of: fakes.walks[1].id, in: EmakiRoll(book: book, edition: 0), on: InkLand(book), paper: .light))

@@ -70,6 +70,57 @@ final class InkLandTests: XCTestCase {
         }
     }
 
+    func testTheTrailBeginsAtAHouse() throws {
+        XCTAssertNil(land([]).door)
+        for (count, stretch) in [(1, 1.0), (20, 1), (20, 1.8)] {
+            let land = InkLand(
+                EmakiBook(walks(count, of: moon), ledger: EmakiLedger(), wishes: EmakiWishes(), now: EmakiWalks.day(28, of: moon)), stretch: stretch)
+            let door = try XCTUnwrap(land.door), first = try XCTUnwrap(land.places.first)
+            XCTAssertLessThan(door.up + 170, (land.words.first?.bottom ?? 0) - 20, "the first walk and its words stand above the roof")
+            XCTAssertGreaterThan(abs(door.x - land.trail(at: door.up)), 120, "the trail goes by, and not through it")
+            XCTAssertTrue((140...860).contains(door.x))
+            XCTAssertGreaterThan(first.up, door.up)
+            XCTAssertEqual(land.page(0, on: .light).trailFrom, door.bend)
+            XCTAssertNotNil(land.page(0, on: .light).door)
+            XCTAssertNil(land.page(1, on: .light).door)
+        }
+    }
+
+    /// Paper that ages with every moon would be painted again with every moon.
+    func testANewMoonAgesOnlyThePagesAtTheBorders() {
+        let years = (0..<30).flatMap { EmakiWalks.moon(moon - 29 + $0, count: 2) { walk, _ in walk.line = EmakiWalks.loop } }
+        let before = land(years), after = land(years + walks(2, of: moon + 1), now: EmakiWalks.day(28, of: moon + 1))
+        let ages = stride(from: before.height, through: 0, by: -50).map { before.page(min(before.pageCount - 1, Int($0 / InkPage.height)), on: .light).age(at: $0) }
+        XCTAssertEqual(ages.first ?? 1, 0, accuracy: 0.01)
+        XCTAssertEqual(ages.last ?? 0, 2, accuracy: 0.01)
+        XCTAssertEqual(ages, ages.sorted())
+        let same = (0..<before.pageCount - 2).filter { before.page($0, on: .light) == after.page($0, on: .light) }
+        XCTAssertGreaterThan(same.count, before.pageCount * 2 / 3)
+    }
+
+    func testPagesAgreeAboutTheAgeWhereTheyMeet() {
+        let land = land((0..<80).flatMap { EmakiWalks.moon(moon - 79 + $0, count: 1) })
+        for number in 1..<land.pageCount {
+            let edge = Double(number) * InkPage.height
+            for up in stride(from: edge - 300, through: edge + 300, by: 100) {
+                XCTAssertEqual(land.page(number, on: .light).age(at: up), land.page(number - 1, on: .light).age(at: up), accuracy: 0.001)
+            }
+        }
+        XCTAssertEqual(land.page(0, on: .light).age(at: 100), 5, accuracy: 0.001, "and no older than that")
+    }
+
+    /// Emaki decides it once, when the moon ends.
+    func testARareMoonKeepsItsRuleHere() throws {
+        let rare = try XCTUnwrap((280..<moon).first { EmakiAlmanac.isBlueMoon(LunationCalendar.lunation(at: $0), longitude: 0) })
+        let land = land(walks(3, of: rare - 1) + walks(3, of: rare) + walks(3, of: rare + 1), now: EmakiWalks.day(28, of: rare + 1))
+        let blue = try XCTUnwrap(land.moons.first { $0.index == rare })
+        XCTAssertEqual(blue.rule, .blueMoon)
+        XCTAssertNil(land.moons.last?.rule)
+        let rares = (0..<land.pageCount).flatMap { land.page($0, on: .light).rares }
+        XCTAssertFalse(rares.isEmpty)
+        for rare in rares { XCTAssertEqual(rare, InkPage.Rare(rule: .blueMoon, foot: blue.foot, top: blue.top)) }
+    }
+
     func testLargerWordsHaveRoomUnderAMoonToo() {
         let book = EmakiBook(
             walks(2, of: moon - 1) + walks(2, of: moon), ledger: EmakiLedger(), wishes: EmakiWishes(), now: EmakiWalks.day(28, of: moon))
@@ -153,7 +204,7 @@ final class InkLandTests: XCTestCase {
             for place in land.places {
                 let middle = land.wordsMiddle(of: place)
                 XCTAssertTrue(middle - 150 >= 12 && middle + 150 <= 988, "\(count): \(middle)")
-                XCTAssertGreaterThanOrEqual(abs(middle - land.trail(at: place.up)) - 150, 48)
+                XCTAssertGreaterThanOrEqual(abs(middle - land.trail(at: place.up)) - 150, 42, "the hat reaches 40 to each side")
             }
         }
     }
@@ -161,7 +212,7 @@ final class InkLandTests: XCTestCase {
     /// The branch keeps clear of them.
     func testEveryWalkAndEveryMoonHasItsWords() {
         let land = land(walks(3, of: moon - 2) + walks(2, of: moon))
-        XCTAssertEqual(land.words.count, land.places.count + land.moons.count)
+        XCTAssertEqual(land.words.count, land.places.count + land.moons.count + 1, "and the house has its own")
         for moon in land.moons where moon.hasSky && !moon.isMoonLeft {
             XCTAssertTrue(land.words.contains { $0.top == moon.title && $0.right > InkBranch.reach })
         }

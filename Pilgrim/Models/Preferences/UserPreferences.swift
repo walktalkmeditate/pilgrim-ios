@@ -84,6 +84,8 @@ struct UserPreferences {
     static let zodiacSystem = UserPreference.Required<String>(key: "zodiacSystem", defaultValue: "tropical")
     /// Paints Path and Journal from the walker's own walks. The screens as they were stay behind it.
     static let inkEnabled = UserPreference.Required<Bool>(key: "inkEnabled", defaultValue: false)
+    /// The Journal invites to Ink once.
+    static let inkInvited = UserPreference.Required<Bool>(key: "inkInvited", defaultValue: false)
     static let appearanceMode = UserPreference.Required<String>(key: "appearanceMode", defaultValue: "system")
 
     /// UUID string → archivedAt (epoch seconds). Stores walks the user has

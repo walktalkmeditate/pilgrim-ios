@@ -18,7 +18,7 @@ final class InkJournal {
     @ObservationIgnored private var stretch = 1.0
     @ObservationIgnored private var readings = 0
     /// Two colors for the photos whose flowers grow on the land, the walk whose photos come next, and those seen on the way.
-    @ObservationIgnored private var colors: [String: [[Double]]] = [:]
+    @ObservationIgnored private(set) var colors: [String: [[Double]]] = [:]
     @ObservationIgnored private var photosFrom: Int? = 0
     @ObservationIgnored private var seen: [String: [[Double]]] = [:]
     @ObservationIgnored private(set) var roll: EmakiRoll?

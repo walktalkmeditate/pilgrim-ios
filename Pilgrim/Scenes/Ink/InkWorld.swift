@@ -9,13 +9,16 @@ final class InkWorld {
     let views: InkViews
     let controller: InkLandController
     var onBegin: (WalkMode) -> Void = { _ in }
+    /// The lantern of another year was touched.
+    var onRemember: (UUID) -> Void = { _ in }
 
     init(studio: EmakiStudio = .shared) {
         journal = InkJournal(studio: studio)
         path = InkPath(journal: journal, studio: studio)
         views = InkViews(studio: studio)
         let relay = Relay()
-        let choices = UIHostingController(rootView: InkPathChoices(path: path, onTop: { relay.world?.controller.choicesTop = $0 }, onBegin: { relay.world?.onBegin($0) }))
+        let choices = UIHostingController(rootView: InkPathChoices(path: path, onTop: { relay.world?.controller.choicesTop = $0 }, onBegin: { relay.world?.onBegin($0) },
+            onRemember: { relay.world?.onRemember($0) }))
         // It fills the screen and knows by itself what lies over it.
         choices.safeAreaRegions = []
         controller = InkLandController(journal: journal, path: path, choices: choices)
@@ -60,8 +63,10 @@ final class InkWorld {
     fileprivate func close() {
         rest()
         onBegin = { _ in }
+        onRemember = { _ in }
         controller.onArrive = { _ in }
         controller.onOpenWalk = { _ in }
+        controller.onOpenYears = { _ in }
         controller.onOpenSeals = {}
     }
 }

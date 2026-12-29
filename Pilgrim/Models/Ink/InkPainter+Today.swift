@@ -15,7 +15,10 @@ extension InkPainter {
         stage.ground = .on(day: today.dayOfYear)
         canvas.paintSky(of: today)
         paintMountains(of: today, on: stage)
+        canvas.paintWeather(of: today, into: isDark ? nightWater : land)
         canvas.darken(today)
+        if today.weather == .rain { paintRain(of: today, on: stage) }
+        if today.weather == .snow { canvas.paintFlakes(of: today) }
         stage.veiled(isDark ? nightWater : land) { paintWater(of: today, on: stage, tone: isDark ? 0.75 : 0.95) }
         stage.veiled(land) { paintLowLand(of: today, on: stage) }
         stage.veiled(isDark ? nightTrail : land) { paintTrail(of: today, on: stage, tone: isDark ? 0.45 : 0.75) }
@@ -48,7 +51,7 @@ extension InkPainter {
     }
 
     private static func paintMountains(of today: InkToday, on stage: EmakiStage) {
-        let far = today.horizon, k = today.scale, snow = today.dayOfYear > 335 || today.dayOfYear < 60 ? 0.75 : 0
+        let far = today.horizon, k = today.scale, snow = today.hasSnow ? 0.75 : 0
         for (x, width, height, down, seed, tone, sharp) in [
             (120.0, 330.0, 250.0, 10.0, 8.7, 0.34, 1.3), (860, 360, 330, 14, 2.1, 0.38, 1.7), (480, 300, 130, 16, 5.4, 0.36, 1.3)
         ] {
@@ -63,7 +66,7 @@ extension InkPainter {
 
     /// Something to pass on the way to the Journal, and quiet enough for the choices to stand on.
     private static func paintLowLand(of today: InkToday, on stage: EmakiStage) {
-        let snow = today.dayOfYear > 335 || today.dayOfYear < 60 ? 0.38 : 0
+        let snow = today.hasSnow ? 0.38 : 0
         for (x, width, height, down) in [
             (960.0, 380.0, 90.0, 196.0), (40, 400, 100, 346), (900, 420, 110, 516), (150, 420, 80, 686), (800, 420, 80, 836)
         ] where today.room.stand + down < today.end {
@@ -129,6 +132,24 @@ extension InkPainter {
         }
     }
 
+    // MARK: - The weather that stayed
+
+    /// Far away and slanting, where the mountains stand.
+    private static func paintRain(of today: InkToday, on stage: EmakiStage) {
+        let r = EmakiRandom(41), brush = stage.brush, top = stage.canvas.top, isDark = today.isDarkAbove
+        for _ in 0..<420 {
+            let x = r() * 1100 - 20, y = today.horizon * (0.18 + 0.9 * r()), length = 46 + r() * 90, thin = 0.7 + r() * 1.1
+            guard y - top > -160, y - top < EmakiCanvas.h + 20 else { _ = r(); continue }
+            brush.setAlpha(0.14 + r() * 0.3)
+            brush.setLineWidth(thin)
+            brush.setLineCap(.round)
+            brush.move(to: CGPoint(x, y - top))
+            brush.addLine(to: CGPoint(x - length * 0.2, y - top + length))
+            brush.strokePath()
+        }
+        if isDark { stage.canvas.wipe(EmakiPigment(0.72, 0.78, 0.86), 0.7) } else { stage.canvas.press(.slate, 0.8, grain: 0.2) }
+    }
+
     // MARK: - Over into the land
 
     private static func fade(_ image: CGImage, from: Double, to: Double) -> CGImage? {
@@ -146,6 +167,10 @@ extension InkPainter {
             gradient, start: CGPoint(0, EmakiCanvas.h - from), end: CGPoint(0, EmakiCanvas.h - to), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         return context.makeImage()
     }
+}
+
+extension InkToday {
+    fileprivate var hasSnow: Bool { dayOfYear > 335 || dayOfYear < 60 || weather == .snow }
 }
 
 extension EmakiCanvas {
@@ -214,6 +239,33 @@ extension EmakiCanvas {
             let x = r() * Self.w, y = pow(r(), 1.2) * far, size = 0.5 + r() * r() * r() * 3, amount = 0.3 + r() * 0.65
             if moon.distance(x, y) > radius * 1.3 { paintDot(x: x, y: y - start, radius: size, amount: amount, color: EmakiPigment(0.93, 0.9, 1)) }
         }
+    }
+
+    /// Clouds for rain and snow, and mist that lies between the mountains.
+    fileprivate func paintWeather(of today: InkToday, into land: EmakiPigment) {
+        guard let weather = today.weather else { return }
+        let start = top, far = today.horizon, noise = EmakiNoise.shared, moon = InkMoonDisc(today), isDark = today.isDarkAbove
+        rows(EmakiMath.span(-start, far + 680 - start, limit: Self.height)) { row in
+            let y = Double(row) + start
+            for column in 0..<Self.width {
+                let x = Double(column), index = row * Self.width + column
+                if weather == .mist {
+                    let at = (y - far - 40 + (noise.fractal(x * 0.003, y * 0.008) - 0.5) * 300) / 210
+                    self.lift(index, 0.82 * exp(-at * at) * (0.75 + 0.4 * noise.fractal(x * 0.004 + 7, y * 0.012, 3)), land)
+                } else {
+                    let cloud = EmakiMath.smoothstep(0.34, 0.62, noise.fractal(x * 0.0022 + 3, y * 0.006)) * (1 - EmakiMath.smoothstep(far * 0.75, far * 1.12, y))
+                    let light = exp(-max(0, moon.distance(x, y) - today.moonRadius) / 90)
+                    // By day clouds are darker than the sky, and at night there is none to see but where the moon is.
+                    self.ink(index, cloud * (isDark ? 0.5 : 0.3) * (1 - 0.7 * light), .slate)
+                }
+            }
+        }
+    }
+
+    /// Whole flakes that hang in the air of the picture. The falling ones come in front of them.
+    fileprivate func paintFlakes(of today: InkToday) {
+        let start = top, r = EmakiRandom(43), color = today.isDarkAbove ? EmakiPigment(0.95, 0.96, 1) : EmakiPigment(1, 1, 1)
+        for _ in 0..<230 { paintDot(x: r() * Self.w, y: r() * (today.horizon + 160) - start, radius: 1.2 + r() * r() * 4, amount: 0.35 + r() * 0.5, color: color) }
     }
 
     /// The trail goes on behind the choices, in mist, so that it can be seen and they can be read.

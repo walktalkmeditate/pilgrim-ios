@@ -2,12 +2,13 @@ import Foundation
 
 /// A moon's sky is a clearing on one side of the page. On the other the trail goes over the mountain.
 extension EmakiCanvas {
-    private static let reach = 520.0, moonRadius = 88.0
+    private static let reach = 520.0
+    static let moonRadius = 88.0
 
     func paintSky(_ sky: InkPage.Sky, of page: InkPage) {
         let start = page.top - sky.top, rows = EmakiMath.span(start, start + Self.reach * 1.3, limit: Self.height)
         guard !rows.isEmpty else { return }
-        let light = EmakiLight.at(sun: sky.sunElevation), ground = EmakiGround.on(day: sky.dayOfYear), noise = EmakiNoise.shared
+        let light = EmakiLight.at(sun: sky.sunElevation), copper = EmakiPigment(0.2, 0.92, 1.5), ground = EmakiGround.on(day: sky.dayOfYear), noise = EmakiNoise.shared
         let day = EmakiMath.smoothstep(-12, -2, sky.sunElevation), top = self.top
         let high = light.high.blended(ground.high, 0.45 * day), low = EmakiInk.clean(light.low.blended(ground.air, 0.5 * day + 0.1))
         let moon = InkMoon(sky, start: start)
@@ -31,6 +32,11 @@ extension EmakiCanvas {
                     glow *= 1 - inside
                 }
                 self.ink(index, wash, high)
+                if sky.isEclipsed, inside > 0 {
+                    // The shadow of the earth lies deeper on one side.
+                    let deep = EmakiMath.smoothstep(-Self.moonRadius, Self.moonRadius, (x - moon.x) * 0.7 + (y - moon.y) * 0.7)
+                    self.ink(index, inside * (0.75 + 0.55 * deep), copper)
+                }
                 if glow > 0.002 { self.ink(index, glow, low) }
             }
         }
@@ -85,7 +91,7 @@ extension EmakiCanvas {
 }
 
 /// Where the moon hangs, and how far its clearing opens.
-private struct InkMoon {
+struct InkMoon {
     let start, x, y: Double
     private let pass: Double
     private let isLeft: Bool

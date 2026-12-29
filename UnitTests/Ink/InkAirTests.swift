@@ -48,9 +48,12 @@ final class InkAirTests: XCTestCase {
                 for step in 0..<400 {
                     let time = Double(step) * 0.05, one = air.mote(index, at: time, top: 0, height: height), next = air.mote(index, at: time + 0.05, top: 0, height: height)
                     guard one.alpha > 0.05, next.alpha > 0.05, abs(one.x - next.x) < 500 else { continue }
-                    XCTAssertEqual(one.x, next.x, accuracy: 6)
-                    XCTAssertEqual(one.y, next.y, accuracy: 6)
-                    XCTAssertEqual(one.alpha, next.alpha, accuracy: 0.13)
+                    // It is so fast that it is gone below and back above in one step.
+                    if air == .rain, one.y > next.y { continue }
+                    // Rain falls by less than its own length.
+                    XCTAssertEqual(one.x, next.x, accuracy: air == .rain ? 12 : 6)
+                    XCTAssertEqual(one.y, next.y, accuracy: air == .rain ? 55 : 6)
+                    XCTAssertEqual(one.alpha, next.alpha, accuracy: air == .rain ? 0.45 : 0.13)
                 }
             }
         }

@@ -3,7 +3,7 @@ import Foundation
 /// What is in the air over a season. Every place comes from the time and a number alone, so nothing is kept and nothing grows,
 /// however long somebody looks.
 enum InkAir: CaseIterable {
-    case snow, petals, dragonflies, fireflies, leaves
+    case snow, petals, dragonflies, fireflies, leaves, rain
 
     /// `day` is the northern day of the year. Between the seasons the air is clear.
     init?(day: Double, isDark: Bool) {
@@ -23,6 +23,7 @@ enum InkAir: CaseIterable {
         case .leaves: 7
         case .fireflies: 9
         case .dragonflies: 2
+        case .rain: 34
         }
     }
 
@@ -41,23 +42,27 @@ enum InkAir: CaseIterable {
         case .snow: (fall, sway, drift) = (16 + 20 * second, 26 * sin(time * 0.32 + Double(index)), time * 5 * second)
         case .petals: (fall, sway, drift) = (20 + 12 * second, 44 * sin(time * 0.5 + first * 6), time * 9)
         case .leaves: (fall, sway, drift) = (24 + 14 * second, 60 * sin(time * 0.6 + first * 6), time * 4)
+        // Slanting, as it is painted.
+        case .rain: (fall, sway, drift) = (760 + 260 * second, 0, -time * (152 + 52 * second))
         case .fireflies: (fall, sway, drift) = (5 * sin(time * 0.21 + second * 6), 46 * sin(time * 0.27 + first * 6), 0)
         case .dragonflies: (fall, sway, drift) = (0, 90 * sin(time * 0.4 + first * 6) + 8 * sin(time * 2.3 + second * 6), 0)
         }
         // Fireflies and dragonflies stay near a place. The others fall through all of them.
-        let isFalling = self == .snow || self == .petals || self == .leaves
+        let isFalling = self != .fireflies && self != .dragonflies
         let land = first * span * 7 + (isFalling ? fall * time : 6 * fall + 26 * cos(time * 0.7 + third * 6))
         let y = Self.wrapped(land - top, span) - Self.margin
         let edge = EmakiMath.smoothstep(-Self.margin, 90, y) * (1 - EmakiMath.smoothstep(height - 60, height + Self.margin, y))
         let light: Double = switch self {
         case .snow: 0.45 + 0.4 * second
         case .petals, .leaves: 0.8
+        case .rain: 0.3 + 0.3 * second
         case .dragonflies: 0.75
         // They light up one after the other, and most of the time they do not.
         case .fireflies: pow(max(0, sin(time * (0.5 + 0.25 * second) + third * 6.28)), 3)
         }
         let turn: Double = switch self {
         case .snow, .fireflies: 0
+        case .rain: 0.197
         case .petals, .leaves: 1.1 * sin(time * 0.9 + first * 9) + third * 3
         case .dragonflies: 0.22 * sin(time * 0.9 + first * 9)
         }
@@ -104,7 +109,7 @@ struct InkCalm: Equatable {
     static let patience = 60.0
 
     /// What can lie over the land. Each has its own owner, so none of them can lift another.
-    enum Cover { case openedWalk, tabSheet, journalSheet }
+    enum Cover { case openedWalk, tabSheet, journalSheet, pathWalk, years }
 
     /// `isOnPath` because an opened walk covers only the Journal.
     var isOnScreen = false, isOnPath = false, covers: Set<Cover> = [], isInFront = true, isWalking = false

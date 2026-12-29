@@ -43,6 +43,76 @@ final class InkPathStage: UIView {
     }
 }
 
+/// Two small lights on Path that are not in its painting, because they come and go: somebody else at the far end of the trail, and
+/// a lantern on the water for a walk on this day in another year.
+final class InkPathLights: UIView {
+    private let far = CAGradientLayer(), flame = CALayer(), float = UIImageView(), glow = CAGradientLayer()
+    private var floatMiddle = CGPoint.zero
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        for light in [glow, far] {
+            light.type = .radial
+            light.colors = [(0.9, 0.0), (0.4, 0.35), (0.0, 1.0)].map { UIColor(red: 1, green: 0.76, blue: 0.4, alpha: $0.0).cgColor }
+            light.locations = [0, 0.35, 1]
+            light.startPoint = CGPoint(x: 0.5, y: 0.5)
+            light.endPoint = CGPoint(x: 1, y: 1)
+            light.opacity = 0
+            layer.addSublayer(light)
+        }
+        flame.backgroundColor = UIColor(red: 1, green: 0.93, blue: 0.72, alpha: 1).cgColor
+        flame.borderColor = UIColor(red: 0.86, green: 0.42, blue: 0.16, alpha: 1).cgColor
+        flame.opacity = 0
+        layer.addSublayer(flame)
+        float.alpha = 0
+        addSubview(float)
+        float.layer.minificationFilter = .trilinear
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    /// `scale` is how many points one thousandth of the page is wide.
+    func show(_ today: InkToday, isSomeoneOut: Bool, lantern: CGImage?, scale: CGFloat) {
+        let place = today.farthest, water = today.floating, size = 62 * scale, isDark = today.isDarkBelow
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(1.2)
+        func put(_ light: CALayer, _ x: Double, _ y: Double, _ reach: CGFloat, _ strength: Float) {
+            CATransaction.setDisableActions(true)
+            light.frame = CGRect(x: x * scale - reach, y: y * scale - reach, width: reach * 2, height: reach * 2)
+            CATransaction.setDisableActions(false)
+            light.opacity = strength
+        }
+        put(far, place.x, place.y, size, isSomeoneOut ? (isDark ? 0.95 : 0.8) : 0)
+        put(flame, place.x, place.y, 5.5 * scale, isSomeoneOut ? 1 : 0)
+        flame.cornerRadius = 5.5 * scale
+        flame.borderWidth = isDark ? 0 : max(0.7, 1.6 * scale)
+        put(glow, water.x, water.y - 20, 95 * scale, lantern != nil ? (isDark ? 0.7 : 0.4) : 0)
+        CATransaction.commit()
+        if let lantern {
+            let small = scale * 0.72, frame = InkFloatingLantern.frame, line = InkFloatingLantern.waterline
+            if float.image?.cgImage !== lantern { float.image = UIImage(cgImage: lantern) }
+            float.bounds.size = CGSize(width: frame.width * small, height: frame.height * small)
+            floatMiddle = CGPoint(x: water.x * scale + (frame.width / 2 - line.x) * small, y: water.y * scale + (frame.height / 2 - line.y) * small)
+            float.center = floatMiddle
+        }
+        let isAfloat: CGFloat = lantern == nil ? 0 : 1
+        if float.alpha != isAfloat { UIView.animate(withDuration: 1.2) { self.float.alpha = isAfloat } }
+    }
+
+    /// `strength` is 0 when nothing moves, and then both only shine.
+    func live(at time: Double, scale: CGFloat, strength: Double) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let flicker = 1 + strength * (0.12 * sin(time * 2.3) + 0.07 * sin(time * 5.1 + 1))
+        far.setAffineTransform(CGAffineTransform(scaleX: flicker, y: flicker))
+        glow.setAffineTransform(CGAffineTransform(scaleX: 2 - flicker, y: 2 - flicker))
+        CATransaction.commit()
+        float.center = CGPoint(x: floatMiddle.x + strength * 3 * scale * sin(time * 0.31), y: floatMiddle.y + strength * 2.2 * scale * sin(time * 0.9))
+        float.transform = CGAffineTransform(rotationAngle: strength * 0.03 * sin(time * 0.7))
+    }
+}
+
 /// The one who walks. Their feet are where this view is put.
 final class InkWalkerView: UIView {
     private let figure = UIImageView(), light = CAGradientLayer()

@@ -148,6 +148,18 @@ actor EmakiStudio {
         EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? InkWalker.paint(on: paper, isNight: isNight) : nil }
     }
 
+    /// A page that is not kept, because it is seldom looked at. Nil when it is no longer wanted.
+    func passingImage(of page: InkPage, edition: Int) -> CGImage? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) {
+            guard EmakiWork.isWanted(), edition == shelf.edition, let image = sources.paintPage(page), edition == shelf.edition else { return nil }
+            return image
+        }
+    }
+
+    func lantern(isDark: Bool) -> CGImage? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? InkFloatingLantern.paint(isDark: isDark) : nil }
+    }
+
     /// Paints a page for later. False when there was nothing to do.
     func prepare(_ page: InkPage, edition: Int) -> Bool {
         guard let key = EmakiShelf.key(page), !shelf.hasPage(page, key: key) else { return false }

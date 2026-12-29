@@ -43,6 +43,43 @@ final class InkTodayTests: XCTestCase {
         XCTAssertNotEqual(today(walks, now: noon).today, today(walks, now: noon.addingTimeInterval(9 * 3600)).today)
     }
 
+    func testTheWeatherOfTheLastWalkStaysForADay() {
+        func weather(_ condition: WeatherCondition?, after hours: Double) -> InkToday.Weather? {
+            let walks = EmakiWalks.moon(moon, count: 3) { walk, index in walk.condition = index == 2 ? condition : .snow }
+            return today(walks, now: walks[2].end.addingTimeInterval(hours * 3600)).today.weather
+        }
+        XCTAssertEqual(weather(.heavyRain, after: 1), .rain)
+        XCTAssertEqual(weather(.snow, after: 23), .snow)
+        XCTAssertEqual(weather(.haze, after: 5), .mist)
+        XCTAssertNil(weather(.lightRain, after: 25))
+        XCTAssertNil(weather(.clear, after: 1), "and not that of the walk before")
+        XCTAssertNil(weather(nil, after: 1))
+    }
+
+    func testAWalkOnThisDayInAnotherYearIsRemembered() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        func day(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 9) -> Date {
+            calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour)) ?? .distantPast
+        }
+        func walk(_ start: Date, km: Double = 3, _ intention: String? = nil, isReleased: Bool = false) -> EmakiWalk {
+            EmakiWalk(id: UUID(), start: start, end: start.addingTimeInterval(3600), km: km, isReleased: isReleased, intention: intention)
+        }
+        func remembered(_ walks: [EmakiWalk], _ now: Date) -> InkRemembered? { InkRemembered(walks, on: now, calendar: calendar) }
+        let now = day(2028, 5, 4, 23)
+        let old = walk(day(2025, 5, 4)), long = walk(day(2027, 5, 4), km: 20), short = walk(day(2027, 5, 4, 18), km: 2, "For my grandmother")
+        XCTAssertEqual(remembered([old, long, short], now)?.walk, short.id, "the latest year, and there the one with words")
+        XCTAssertEqual(remembered([old, long], now)?.walk, long.id)
+        XCTAssertEqual(remembered([old], now)?.words, "3 years ago today")
+        XCTAssertEqual(remembered([long], now)?.words, "A year ago today")
+        XCTAssertNil(remembered([walk(day(2027, 5, 4), isReleased: true)], now))
+        XCTAssertNil(remembered([walk(day(2028, 5, 4)), walk(day(2027, 5, 5)), walk(day(2027, 4, 4))], now))
+        let leap = walk(day(2024, 2, 29))
+        XCTAssertEqual(remembered([leap], day(2027, 2, 28))?.years, 3)
+        XCTAssertNil(remembered([leap], day(2028, 2, 28)), "in a leap year it has a day of its own")
+        XCTAssertEqual(remembered([leap], day(2028, 2, 29))?.years, 4)
+    }
+
     func testTheMoonIsLitFromTheOtherSideInTheSouth() {
         func lit(_ latitude: Double) -> InkToday.Moon {
             today(EmakiWalks.moon(moon, count: 3) { walk, _ in walk.latitude = latitude }, now: EmakiWalks.day(5, of: moon)).today.moon

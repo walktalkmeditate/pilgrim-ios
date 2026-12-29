@@ -24,6 +24,11 @@ final class InkPath {
     private(set) var images: [WalkMode: [CGImage]] = [:]
     /// The walker by the light of Path, and by the light of the land.
     private(set) var walker: (here: [CGImage], below: [CGImage])?
+    /// Somebody else walked in the last hour. Their light is at the far end of the trail.
+    private(set) var isSomeoneOut = false
+    /// A walk on this day in another year, and the lantern for it.
+    private(set) var remembered: InkRemembered?
+    private(set) var lantern: CGImage?
 
     @ObservationIgnored private var room: InkToday.Room?
     @ObservationIgnored private var paper: InkPaper?
@@ -34,6 +39,7 @@ final class InkPath {
     private let journal: InkJournal
     private let studio: EmakiStudio
     private let now: () -> Date
+    @ObservationIgnored private var lastElsewhere: Date?
 
     init(journal: InkJournal, studio: EmakiStudio = .shared, now: @escaping () -> Date = Date.init) {
         (self.journal, self.studio, self.now) = (journal, studio, now)
@@ -93,11 +99,23 @@ final class InkPath {
         if let roll = journal.roll, roll.edition != studio.shelf.edition { return }
         let today = InkToday(of: journal.roll, on: journal.land, paper: paper, mode: mode, room: room, now: now())
         self.today = today
+        remembered = InkRemembered(journal.roll?.book.walks ?? [], on: now())
+        look(for: lastElsewhere)
         var same = painted
         same?.mode = mode
         // After a walk only one choice is left, and the others are painted again.
         if same == today, work != nil || images.count == WalkMode.allCases.count { return }
         paint(today, isSame: same == today)
+    }
+
+    /// `walkedAt` is when anybody walked last, as the app hears it. The walker's own last walk is no company.
+    func look(for walkedAt: Date?) {
+        lastElsewhere = walkedAt
+        let own = journal.roll?.book.walks.last?.end
+        isSomeoneOut = walkedAt.map { there in
+            let ago = now().timeIntervalSince(there)
+            return ago > -600 && ago < 3600 && own.map { abs(there.timeIntervalSince($0)) > 600 } ?? true
+        } ?? false
     }
 
     func rest() {
@@ -134,6 +152,7 @@ final class InkPath {
                 self?.images[mode] = windows
                 if mode == self?.mode { self?.look() }
             }
+            if self?.remembered != nil, self?.lantern == nil { self?.lantern = await self?.studio.lantern(isDark: today.isDarkBelow) }
             self?.work = nil
         }
     }
@@ -150,6 +169,7 @@ final class InkPath {
         guard let below = await studio.walker(on: today.paper, isNight: false),
               let here = isNight ? await studio.walker(on: today.paper, isNight: true) : below, !Task.isCancelled else { return false }
         walker = (here, below)
+        lantern = nil
         figures = (today.paper, isNight)
         return true
     }
@@ -179,7 +199,7 @@ extension InkToday {
             moon: Moon(lit: (phase.illumination * 20).rounded() / 20, isRightSide: phase.isWaxing != isSouthern),
             water: water.map { EmakiBook.painted($0.walk, at: 0, sun: 12) { _ in nil } },
             marks: here.reversed().lazy.compactMap { place in place.trace.map { Mark(trace: $0, seed: InkLand.seed(of: place.walk)) } }.prefix(2).map { $0 },
-            landHeight: land?.height ?? 0, passes: land?.lastPasses ?? [])
+            landHeight: land?.height ?? 0, passes: land?.lastPasses ?? [], weather: roll?.book.walks.last.flatMap { Weather(of: $0, at: now) })
     }
 
     /// Where the last walk was, or by the clock when no walk has a place. After a journey the last walk may be on the other side
@@ -190,4 +210,43 @@ extension InkToday {
         let apart = abs((longitude - clock + 540).truncatingRemainder(dividingBy: 360) - 180)
         return SolarHorizon.solarAltitude(date: now, latitude: latitude, longitude: apart > 40 ? clock : longitude)
     }
+}
+
+extension InkToday.Weather {
+    /// It stays for a day after the walk.
+    init?(of walk: EmakiWalk, at now: Date) {
+        guard (0..<86400).contains(now.timeIntervalSince(walk.end)) else { return nil }
+        switch walk.condition {
+        case .lightRain, .heavyRain, .thunderstorm: self = .rain
+        case .snow: self = .snow
+        case .fog, .haze: self = .mist
+        case .clear, .partlyCloudy, .overcast, .wind, nil: return nil
+        }
+    }
+}
+
+/// A walk on this day in an earlier year.
+struct InkRemembered: Equatable {
+    let walk: UUID
+    let years: Int
+    let intention: String?
+
+    /// The latest year, and on that day the walk with words, or else the longest.
+    init?(_ walks: [EmakiWalk], on now: Date, calendar: Calendar = .current) {
+        let today = calendar.dateComponents([.year, .month, .day], from: now)
+        guard let year = today.year else { return nil }
+        // In most years there is no 29 February, and the walks of that day are remembered on the last one.
+        let isLastOfFebruary = today.month == 2 && today.day == 28 && calendar.range(of: .day, in: .month, for: now)?.count == 28
+        let found = walks.compactMap { walk -> (walk: EmakiWalk, years: Int)? in
+            guard !walk.isReleased else { return nil }
+            let day = calendar.dateComponents([.year, .month, .day], from: walk.start)
+            guard let then = day.year, then < year, day.month == today.month, day.day == today.day || isLastOfFebruary && day.day == 29 else { return nil }
+            return (walk, year - then)
+        }
+        guard let best = found.max(by: { ($1.years, $0.walk.intention == nil ? 0 : 1, $0.walk.km) < ($0.years, $1.walk.intention == nil ? 0 : 1, $1.walk.km) })
+        else { return nil }
+        (walk, years, intention) = (best.walk.id, best.years, best.walk.intention)
+    }
+
+    var words: String { years == 1 ? "A year ago today" : "\(years) years ago today" }
 }

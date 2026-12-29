@@ -55,6 +55,27 @@ final class InkPathModelTests: XCTestCase {
         XCTAssertEqual(path.images[.honor]?.count, 2)
     }
 
+    /// The app counts the walker's own walk, too.
+    func testSomebodyElseIsOutForAnHour() async throws {
+        let (path, journal) = try await opened()
+        let own = try XCTUnwrap(journal.roll?.book.walks.last?.end)
+        path.look(for: nil)
+        XCTAssertFalse(path.isSomeoneOut)
+        path.look(for: now.addingTimeInterval(-1800))
+        XCTAssertTrue(path.isSomeoneOut)
+        path.look(for: now.addingTimeInterval(-3700))
+        XCTAssertFalse(path.isSomeoneOut)
+        now = own.addingTimeInterval(600)
+        path.look(for: own.addingTimeInterval(20))
+        XCTAssertFalse(path.isSomeoneOut)
+        path.look(for: own.addingTimeInterval(-1500))
+        XCTAssertTrue(path.isSomeoneOut)
+        // The next look at the clock puts it out.
+        now = own.addingTimeInterval(4000)
+        path.refresh()
+        XCTAssertFalse(path.isSomeoneOut)
+    }
+
     func testAnotherChoiceIsThereAtOnce() async throws {
         let (path, _) = try await opened()
         path.mode = .seek

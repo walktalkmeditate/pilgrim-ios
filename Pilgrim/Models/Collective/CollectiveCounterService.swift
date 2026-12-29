@@ -73,8 +73,10 @@ final class CollectiveCounterService: ObservableObject {
 
         private static let dateFormatter = ISO8601DateFormatter()
 
+        var lastWalkDate: Date? { lastWalkAt.flatMap(Self.dateFormatter.date) }
+
         var walkedInLastHour: Bool {
-            guard let lastWalkAt, let date = Self.dateFormatter.date(from: lastWalkAt) else { return false }
+            guard let date = lastWalkDate else { return false }
             return Date().timeIntervalSince(date) < 3600
         }
     }

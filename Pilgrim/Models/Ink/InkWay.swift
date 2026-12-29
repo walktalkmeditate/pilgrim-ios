@@ -4,8 +4,10 @@ import Foundation
 /// wide. Whether a finger moves it or a tab was touched makes no difference to anything here.
 struct InkWay: Equatable, Sendable {
     let room: InkToday.Room
-    /// Below the first walk nobody goes on.
+    /// The doorstep. Nobody goes on below it.
     let last: Double
+    /// How far the land can be moved up.
+    var end = Double.infinity
 
     static let duration = 1.0
 
@@ -17,9 +19,13 @@ struct InkWay: Equatable, Sendable {
     /// Where the walker stands, counted from the top of Path. They set off slowly and reach their place on the Journal's screen just
     /// as the Journal does, so nothing changes speed there.
     func walker(at position: Double) -> Double {
-        let end = journal + middle
-        if position >= journal { return min(position + middle, last) }
-        let way = end - room.stand
+        let there = journal + middle
+        // Where the land ends the walker goes on alone, to the house.
+        if position >= journal {
+            let from = max(journal, end - 1300), alone = end > from ? EmakiMath.smoothstep(from, end, position) : 0
+            return min(position + middle + alone * max(0, last - end - middle), last)
+        }
+        let way = there - room.stand
         return room.stand + way * pow(EmakiMath.clamp(position / journal), journal / way)
     }
 

@@ -23,7 +23,11 @@ struct AtmosphereCard: View {
                 isOn: $inkEnabled
             ) { newValue in
                 guard newValue != UserPreferences.inkEnabled.value else { return }
-                InkSwitch.turn(isOn: newValue, at: CGPoint(x: inkRow.maxX - 26, y: inkRow.midY)) { UserPreferences.inkEnabled.value = newValue }
+                InkSwitch.turn(isOn: newValue, at: CGPoint(x: inkRow.maxX - 26, y: inkRow.midY)) {
+                    UserPreferences.inkEnabled.value = newValue
+                    // Who has found it needs no invitation.
+                    UserPreferences.inkInvited.value = true
+                }
             }
             .accessibilityIdentifier("ink_toggle")
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { inkRow = $0 }

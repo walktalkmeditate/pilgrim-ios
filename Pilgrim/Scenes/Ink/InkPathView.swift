@@ -3,10 +3,40 @@ import SwiftUI
 /// Path with Ink on: the top of the land, with tonight's sky over it.
 struct InkPathView: View {
     let world: InkWorld
+    /// The walk itself, with its recordings.
+    let walk: (UUID) -> Walk?
+    let onWalkAgain: (WalkInterface) -> Void
+    let onSummaryDismiss: () -> Void
+    /// Goes up when a walk may have been added, changed or deleted.
+    let renewals: Int
+
+    @State private var opened: UUID?
+    @State private var summary: Walk?
+    @ObservedObject private var others = CollectiveCounterService.shared
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    /// The opened walk, as long as it is on the land.
+    private var page: (scene: InkScene, walk: Walk)? {
+        guard let opened, let scene = world.journal.scene(of: opened), let walk = walk(opened) else { return nil }
+        return (scene, walk)
+    }
 
     var body: some View {
         InkWorldView(world: world)
             .ignoresSafeArea()
+            .accessibilityHidden(page != nil)
+            .overlay {
+                if let page {
+                    InkWalkView(scene: page.scene, walk: page.walk, journal: world.journal, renewals: renewals, way: "Path") {
+                        withAnimation(.easeOut(duration: 0.35)) { opened = nil }
+                    } onOpenSummary: { summary = page.walk }
+                    .transition(isStill ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+                }
+            }
+            .sheet(item: $summary, onDismiss: onSummaryDismiss) { WalkSummaryView(walk: $0, onWalkAgain: onWalkAgain) }
+            .onChange(of: page != nil || summary != nil) { world.controller.calm.cover(.pathWalk, $1) }
+            .onAppear { world.onRemember = { walk in withAnimation(.easeOut(duration: 0.45)) { opened = walk } } }
+            .onReceive(others.$stats) { world.path.look(for: $0?.lastWalkDate) }
             .modifier(InkWorldReader(world: world))
             .task {
                 // The sun moves on while somebody looks.
@@ -25,6 +55,7 @@ struct InkPathChoices: View {
     /// How far down the screen the choices begin.
     let onTop: (CGFloat) -> Void
     let onBegin: (WalkMode) -> Void
+    let onRemember: (UUID) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var isStill
 
@@ -50,6 +81,7 @@ struct InkPathChoices: View {
                     .frame(width: screen.size.width * 0.52, height: screen.size.height * 0.24, alignment: .topLeading)
                     .padding(.top, clear.top + max(10, screen.size.height * 0.07))
                     .padding(.leading, 28)
+                if let today = path.shown { lights(of: today, scale: screen.size.width / EmakiCanvas.w) }
                 choices
                     .padding(.horizontal, Constants.UI.Padding.big)
                     .padding(.bottom, clear.bottom + Constants.UI.Padding.normal)
@@ -60,6 +92,38 @@ struct InkPathChoices: View {
         .animation(isStill ? nil : .easeInOut(duration: 0.4), value: path.quote)
         .animation(isStill ? nil : .easeInOut(duration: 0.4), value: isDarkBelow)
         .animation(isStill ? nil : .easeInOut(duration: 0.4), value: above)
+    }
+
+    /// The lights themselves are on the land. Here is what can be read and touched.
+    @ViewBuilder
+    private func lights(of today: InkToday, scale: CGFloat) -> some View {
+        if path.isSomeoneOut {
+            Color.clear
+                .frame(width: 44, height: 44)
+                .accessibilityElement()
+                .accessibilityLabel("Somebody else walked in the last hour")
+                .accessibilityIdentifier("ink_someone_out")
+                .position(x: today.farthest.x * scale, y: today.farthest.y * scale)
+                .allowsHitTesting(false)
+        }
+        if let remembered = path.remembered, path.lantern != nil {
+            Button { onRemember(remembered.walk) } label: {
+                Text(remembered.words)
+                    .font(.custom("Lato-Regular", size: 11, relativeTo: .caption2))
+                    .foregroundStyle(quiet)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .fixedSize()
+                    .padding(.top, 84 * scale)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 8)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(remembered.intention ?? "")
+            .accessibilityHint("Opens the walk")
+            .accessibilityIdentifier("ink_remembered")
+            .position(x: today.floating.x * scale, y: today.floating.y * scale + 16 * scale)
+        }
     }
 
     private var choices: some View {

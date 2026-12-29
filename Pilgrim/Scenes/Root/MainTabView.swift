@@ -25,7 +25,9 @@ struct MainTabView: View {
         return TabView(selection: $selectedTab) {
             Tab("Path", systemImage: "figure.walk", value: .path) {
                 if let world {
-                    InkPathView(world: world)
+                    InkPathView(
+                        world: world, walk: { coordinator.homeViewModel.walk(for: $0) }, onWalkAgain: coordinator.walkAgain,
+                        onSummaryDismiss: coordinator.promotePendingHonorWay, renewals: renewals)
                 } else {
                     WalkStartView(onStartWalk: begin)
                 }
@@ -213,6 +215,8 @@ private struct InkTabs: ViewModifier {
             .onChange(of: isInk, initial: true) {
                 guard let world else { return keeper.close() }
                 world.onBegin = onBegin
+                // Ink can be turned on in the Journal, by its invitation.
+                if tab == .journal { world.controller.go(to: .journal, isSeen: false) }
                 world.controller.onArrive = {
                     // A throw may end after somebody went to Settings.
                     if tab != .settings { tab = $0 == .path ? .path : .journal }

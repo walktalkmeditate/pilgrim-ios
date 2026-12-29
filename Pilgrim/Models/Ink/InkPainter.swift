@@ -56,6 +56,9 @@ enum InkPainter {
             if isNight { stage.veiled(nightWater) { stage.paintVeil(x: birds.x, y: y, radiusX: 110, radiusY: 44, amount: 0.4) } }
             (isFlock ? stage.paintMurmur : stage.paintBirds)(birds.minutes, birds.x, y, isFlock ? 0 : 0.2, r)
         }
+        if let door = page.door { paintDoorstep(door, of: page, on: stage) }
+        for rare in page.rares { canvas.retint(rare, of: page) }
+        canvas.grow(old: page)
         return canvas.image()
     }
 
@@ -92,7 +95,7 @@ enum InkPainter {
             let up = Double(step) * 9
             return EmakiRiverPoint(x: page.trail(at: up), y: page.top - up, halfWidth: 8.5 * (0.7 + 0.7 * noise(up * 0.012, 4)))
         } : []
-        stage.paintFlow(steps, tone: tone)
+        stage.paintFlow(steps + bend(to: page.door, of: page), tone: tone)
         (stage.ground.water, stage.ground.land) = (water, bank)
     }
 

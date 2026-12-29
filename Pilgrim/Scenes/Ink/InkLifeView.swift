@@ -147,6 +147,11 @@ final class InkLifeView: UIView {
                 context.addQuadCurve(to: CGPoint(x: 0.4, y: 3), control: CGPoint(x: 4, y: 6.8))
                 context.fillPath()
             }
+        case .rain:
+            drawn(1, 30) { context in
+                context.setFillColor((isDark ? UIColor(red: 0.8, green: 0.86, blue: 0.95, alpha: 1) : UIColor(red: 0.3, green: 0.4, blue: 0.48, alpha: 1)).cgColor)
+                context.fillEllipse(in: CGRect(x: 0.15, y: 0, width: 0.7, height: 30))
+            }
         case .fireflies:
             light(UIColor(red: 0.95, green: 0.95, blue: 0.5, alpha: 1), size: 14)
         case .dragonflies:

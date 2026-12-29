@@ -26,6 +26,8 @@ struct InkLand: Equatable, Sendable {
         let hasSky: Bool
         let dayOfYear, sunElevation: Double
         let isSouthern: Bool
+        /// Seldom: the moon had an eclipse, or was the second in its month.
+        var rule: EmakiRule?
 
         /// Where its name stands.
         var title: Double { hasSky ? top - 205 : top - 150 }
@@ -38,8 +40,8 @@ struct InkLand: Equatable, Sendable {
     struct Words: Equatable, Sendable { let left, right, top, bottom: Double }
 
     private enum Room {
-        /// Under the first walk of all there is the bar.
-        static let first = 320.0, foot = 180.0, water = 245.0, dot = 200.0
+        /// Under the first walk of all there is the house, and under that the bar.
+        static let first = 780.0, foot = 180.0, water = 245.0, dot = 200.0
         /// From the last walk up to the top of its moon.
         static let sky = 760.0, noSky = 300.0
         static let emptyMoon = 660.0
@@ -47,12 +49,16 @@ struct InkLand: Equatable, Sendable {
         static let line = 24.0
         /// As tall as a tall screen. Under a single walk there would otherwise be nothing.
         static let least = 2500.0
+        static let house = 470.0
     }
 
     /// Both oldest first.
     private(set) var moons: [Moon] = []
     private(set) var places: [Place] = []
+    /// Those of the walks, then those of the moons, and last those of the house.
     private(set) var words: [Words] = []
+    /// Where it all began. Nil without a walk.
+    private(set) var door: InkPage.Door?
     private var painted: [UUID: EmakiMonth.Walk] = [:]
 
     var height: Double { moons.last?.top ?? 0 }
@@ -70,7 +76,7 @@ struct InkLand: Equatable, Sendable {
         var up = max(0, Room.least - Self.height(of: book, stretch: stretch)), waters = 0, dots = 0
         for leaf in book.leaves {
             let foot = moons.isEmpty ? 0 : up, isNewest = leaf.moon == book.leaves.last?.moon, lunation = LunationCalendar.lunation(at: leaf.moon)
-            up += moons.isEmpty ? Room.first : Room.foot
+            up += moons.isEmpty ? Room.first + Self.larger(stretch) : Room.foot
             for index in leaf.range {
                 let walk = book.walks[index]
                 let route = walk.isReleased ? nil : walk.line, room = Self.room(for: walk, stretch: stretch)
@@ -89,14 +95,25 @@ struct InkLand: Equatable, Sendable {
             moons.append(Moon(
                 index: leaf.moon, foot: foot, top: up, hasSky: !isNewest,
                 dayOfYear: EmakiAlmanac.dayOfYear(lunation, isSouthern: leaf.decided.isSouthern),
-                sunElevation: leaf.decided.sun, isSouthern: leaf.decided.isSouthern))
+                // Under an eclipse it is always night, or its copper moon would hang in a bright sky.
+                sunElevation: leaf.decided.rule == .eclipse ? min(leaf.decided.sun, -16) : leaf.decided.sun, isSouthern: leaf.decided.isSouthern,
+                rule: isNewest ? nil : leaf.decided.rule))
+        }
+        if let first = moons.first, !places.isEmpty {
+            let up = Room.house + Self.larger(stretch), x = trail(at: up)
+            // On the left, because the branch hangs on the right.
+            door = InkPage.Door(x: x - 190, up: up, dayOfYear: first.dayOfYear)
         }
         words = places.map { words(of: $0, stretch: stretch) }
         words += moons.map { moon in
             let (left, right) = !moon.hasSky ? (72.0, 430.0) : (moon.isMoonLeft ? (278, 640) : (360, 720))
             return Words(left: left, right: right, top: moon.title, bottom: moon.title - 120 * (1 + (stretch - 1) * 1.6))
         }
+        if let door { words.append(Words(left: 270, right: 730, top: door.up - 95, bottom: 252)) }
     }
+
+    /// The house and what is under it need this much more for larger words.
+    private static func larger(_ stretch: Double) -> Double { (stretch - 1) * 220 }
 
     private func words(of place: Place, stretch: Double) -> Words {
         // Large words stand on two lines, and an intention on one or two of its own.
@@ -124,7 +141,7 @@ struct InkLand: Equatable, Sendable {
     }
 
     private static func height(of book: EmakiBook, stretch: Double) -> Double {
-        book.leaves.reduce(Room.first - Room.foot) { height, leaf in
+        book.leaves.reduce(Room.first + larger(stretch) - Room.foot) { height, leaf in
             let walks = book.walks[leaf.range].reduce(0.0) { $0 + room(for: $1, stretch: stretch) }
             return height + Room.foot + walks + head(of: leaf, isNewest: leaf.moon == book.leaves.last?.moon, stretch: stretch)
         }
@@ -212,6 +229,18 @@ struct InkLand: Equatable, Sendable {
 
     static func seed(of walk: EmakiWalk) -> Int { Int(walk.id.uuid.0) << 8 | Int(walk.id.uuid.1) }
 
+    /// How many years before the newest moon this one was, five at most. A new moon moves these borders on by one moon, and
+    /// everything between them stays as it is.
+    private func years(back moon: Moon) -> Int { min(5, Int(Double((moons.last?.index ?? moon.index) - moon.index) / 12.3683)) }
+
+    /// The heights below which the land is a year older.
+    private var turns: [Double] {
+        zip(moons, moons.dropFirst()).flatMap { older, newer in Array(repeating: older.top, count: max(0, years(back: older) - years(back: newer))) }
+    }
+
+    /// The house stands on bare land, too.
+    private var kept: [Words] { words + (door.map { [Words(left: $0.x - 130, right: $0.x + 130, top: $0.up + 190, bottom: $0.up - 20)] } ?? []) }
+
     /// How far a moon still lights the land at night, from the top of its sky.
     private static let moonlight = (above: 460.0, below: 960.0)
 
@@ -224,13 +253,13 @@ struct InkLand: Equatable, Sendable {
         let near = moons.reversed().filter { $0.top + 460 > bottom && $0.foot - 460 < top }
         let days = Dictionary(uniqueKeysWithValues: near.map { ($0.index, $0.dayOfYear) })
         let beside = places.indices.filter { shows(places[$0].up, above: 420, below: 420) }
-        let here = places.filter { shows($0.up, above: 200, below: 200) }
+        let here = places.filter { shows($0.up, above: 200, below: 200) }, bare = kept, turns = turns
         return InkPage(
             number: number, paper: paper,
             skies: near.filter { $0.hasSky && shows($0.top, above: Self.moonlight.above, below: Self.moonlight.below) }.map {
-                .init(moon: $0.index, top: $0.top, dayOfYear: $0.dayOfYear, sunElevation: $0.sunElevation, isMoonLeft: $0.isMoonLeft)
+                .init(moon: $0.index, top: $0.top, dayOfYear: $0.dayOfYear, sunElevation: $0.sunElevation, isMoonLeft: $0.isMoonLeft, isEclipsed: $0.rule == .eclipse)
             },
-            hills: near.flatMap { InkHills.of($0, words: words) }.filter { shows($0.base, above: $0.height * 1.5, below: $0.height * 0.6 + 40) },
+            hills: near.flatMap { InkHills.of($0, words: bare) }.filter { shows($0.base, above: $0.height * 1.5, below: $0.height * 0.6 + 40) },
             waters: here.compactMap { place in
                 guard let walk = painted[place.walk.id], let day = days[place.moon] else { return nil }
                 return .init(
@@ -238,10 +267,16 @@ struct InkLand: Equatable, Sendable {
                     isMirror: place.walk.sitMinutes >= 5)
             },
             passes: passes.filter { shows($0.up, above: InkPage.passReach + 120, below: InkPage.passReach + 120) },
-            trailFrom: max(0, bottom - 120), trailTo: min(height + 600, top + 120),
+            trailFrom: max(door?.bend ?? 0, bottom - 120), trailTo: min(height + 600, top + 120),
             dots: here.map(\.up).filter { shows($0, above: 20, below: 20) },
             marks: beside.reversed().compactMap { index in days[places[index].moon].flatMap { mark(of: index, dayOfYear: $0) } }
                 .filter { shows($0.base, above: $0.height * 1.6 + 20, below: 60) },
-            birds: beside.reversed().compactMap(birds).filter { shows($0.up, above: 300, below: 300) })
+            birds: beside.reversed().compactMap(birds).filter { shows($0.up, above: 300, below: 300) },
+            door: door.flatMap { shows($0.up, above: 280, below: 100) ? $0 : nil },
+            rares: near.compactMap { moon in
+                moon.rule.flatMap { $0 == .noWalks ? nil : InkPage.Rare(rule: $0, foot: moon.foot, top: moon.top) }
+            },
+            years: turns.count { $0 >= top + 2 * InkPage.turnReach },
+            turns: turns.filter { $0 < top + 2 * InkPage.turnReach && $0 > bottom - 2 * InkPage.turnReach })
     }
 }

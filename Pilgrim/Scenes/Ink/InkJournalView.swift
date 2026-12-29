@@ -13,6 +13,10 @@ struct InkJournalView: View {
     let world: InkWorld
 
     @State private var opened: UUID?
+    @State private var year: Year?
+
+    private struct Year: Identifiable { let id: Int }
+
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     private var journal: InkJournal { world.journal }
@@ -48,7 +52,10 @@ struct InkJournalView: View {
         .toolbar(page == nil ? .automatic : .hidden, for: .navigationBar)
         .modifier(InkWorldReader(world: world))
         .onChange(of: page != nil) { world.controller.calm.cover(.openedWalk, $1) }
+        .onChange(of: year != nil) { world.controller.calm.cover(.years, $1) }
+        .fullScreenCover(item: $year) { InkYearsView(journal: journal, year: $0.id) { year = nil } }
         .onAppear {
+            world.controller.onOpenYears = { year = Year(id: Calendar.current.component(.year, from: $0)) }
             world.controller.onOpenWalk = open
             world.controller.onOpenSeals = onOpenSeals
         }

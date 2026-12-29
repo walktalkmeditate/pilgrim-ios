@@ -7,6 +7,8 @@ struct InkWalkView: View {
     let journal: InkJournal
     /// Goes up when something about the walk may have changed.
     let renewals: Int
+    /// Where the way back leads.
+    var way = "Journal"
     let onClose: () -> Void
     let onOpenSummary: () -> Void
 
@@ -18,8 +20,11 @@ struct InkWalkView: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
     @AccessibilityFocusState private var isAtTop: Bool
 
-    init(scene: InkScene, walk: Walk, journal: InkJournal, renewals: Int, onClose: @escaping () -> Void, onOpenSummary: @escaping () -> Void) {
-        (self.scene, self.walk, self.journal, self.renewals, self.onClose, self.onOpenSummary) = (scene, walk, journal, renewals, onClose, onOpenSummary)
+    init(
+        scene: InkScene, walk: Walk, journal: InkJournal, renewals: Int, way: String = "Journal", onClose: @escaping () -> Void, onOpenSummary: @escaping () -> Void
+    ) {
+        (self.scene, self.walk, self.journal, self.renewals, self.way) = (scene, walk, journal, renewals, way)
+        (self.onClose, self.onOpenSummary) = (onClose, onOpenSummary)
         _voices = StateObject(wrappedValue: InkVoices(Self.recordings(of: walk)))
     }
 
@@ -126,7 +131,7 @@ struct InkWalkView: View {
 
     private var back: some View {
         Button(action: onClose) {
-            Label("Journal", systemImage: "chevron.left")
+            Label(way, systemImage: "chevron.left")
                 .font(Constants.Typography.button)
                 .foregroundStyle(cover < 0.5 ? above : ink)
                 .frame(minWidth: 44, minHeight: 44)

@@ -15,6 +15,21 @@ struct InkPage: Codable, Equatable {
         var moon: Int
         var top, dayOfYear, sunElevation: Double
         var isMoonLeft: Bool
+        /// The sky goes dark and the moon copper.
+        var isEclipsed = false
+    }
+
+    /// The house the trail begins at. Its last bend leads from below it to the door.
+    struct Door: Codable, Equatable {
+        var x, up, dayOfYear: Double
+        /// Beside the house, where the trail turns to the door.
+        var bend: Double { up + 10 }
+    }
+
+    /// The land of a moon that is painted by a rule of its own.
+    struct Rare: Codable, Equatable {
+        var rule: EmakiRule
+        var foot, top: Double
     }
 
     struct Hill: Codable, Equatable {
@@ -71,6 +86,18 @@ struct InkPage: Codable, Equatable {
     /// From the farthest to the nearest.
     var marks: [Mark] = []
     var birds: [Birds] = []
+    var door: Door?
+    var rares: [Rare] = []
+    /// How many years ago the land above this page was walked, and the heights below which it is one more.
+    var years = 0
+    var turns: [Double] = []
+
+    /// Years back, going over softly from one to the next.
+    func age(at up: Double) -> Double {
+        turns.reduce(Double(years)) { $0 + 1 - EmakiMath.smoothstep($1 - Self.turnReach, $1 + Self.turnReach, up) }
+    }
+
+    static let turnReach = 280.0
 
     var bottom: Double { Double(number) * Self.height }
     var top: Double { bottom + Self.height }

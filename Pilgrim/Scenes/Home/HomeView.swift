@@ -103,6 +103,7 @@ struct HomeView: View {
             )
             .id(unitKey)
             .canvasBackground()
+            .modifier(InkInvitation(walks: viewModel.walks, isHidden: isWalkExpanded))
         }
     }
 

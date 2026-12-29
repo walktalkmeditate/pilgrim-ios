@@ -35,7 +35,7 @@ enum InkHills {
     }
 
     /// The shoulder that carries the trail, and the mountains under the sky.
-    private static func range(of moon: InkLand.Moon) -> [InkPage.Hill] {
+    static func range(of moon: InkLand.Moon) -> [InkPage.Hill] {
         let isWinter = moon.dayOfYear > 335 || moon.dayOfYear < 60, snow = isWinter ? 0.7 : 0
         let shapes: [(x: Double, width: Double, height: Double, below: Double, tone: Double, sharp: Double)] = [
             (52, 380, 170, 60, 0.38, 1.5), (202, 300, 90, 165, 0.43, 0.5), (12, 430, 200, 300, 0.48, 1.2), (242, 330, 100, 395, 0.53, 0.6),

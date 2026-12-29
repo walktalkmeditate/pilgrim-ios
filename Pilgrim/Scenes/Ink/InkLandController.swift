@@ -7,6 +7,8 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
 
     let scroll = UIScrollView()
     var onOpenWalk: (UUID) -> Void = { _ in }
+    /// With a day in the year that was asked for.
+    var onOpenYears: (Date) -> Void = { _ in }
     /// The land came to rest on the other side than it was sent to, because a finger took it there.
     var onArrive: (Side) -> Void = { _ in }
     private(set) var side = Side.path
@@ -17,6 +19,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     private let choices: UIViewController
     /// From back to front.
     let painting = InkPathStage()
+    private let lights = InkPathLights()
     private let ground = UIView(), life = InkLifeView(), words = UIView(), walker = InkWalkerView(), friend = InkWalkerView(), clockMist = InkClockMist(), mist = UIView()
     /// A ride keeps itself going until it is stopped, so none may be let go of while it runs.
     private(set) var ride: InkRide? { didSet { if oldValue !== ride { oldValue?.stop() } } }
@@ -45,6 +48,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     private var touched: Int?
     /// The mode on Path. Choosing another is a touch, too.
     private var chosen = WalkMode.wander
+    private lazy var pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
     private var laid: (land: InkLand?, size: CGSize, paper: InkPaper, text: UIContentSizeCategory, unit: UnitLength, clock: CGFloat)?
 
     var onOpenSeals: () -> Void {
@@ -73,7 +77,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         view.addSubview(scroll)
         addChild(choices)
         choices.view.backgroundColor = .clear
-        [ground, painting, life, words, friend, walker, choices.view].forEach(scroll.addSubview)
+        [ground, painting, lights, life, words, friend, walker, choices.view].forEach(scroll.addSubview)
         friend.alpha = 0
         choices.didMove(toParent: self)
         view.addSubview(branch)
@@ -84,6 +88,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         mist.frame = view.bounds
         mist.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(mist)
+        view.addGestureRecognizer(pinch)
         watch()
     }
 
@@ -187,11 +192,24 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         branch.settle(over: land.words.filter { $0.right > InkBranch.reach }.map { $0.bottom - edge...$0.top - edge })
     }
 
+    /// Whoever steps back far enough sees the whole year.
+    @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
+        guard pinch.state == .changed, pinch.scale < 0.72, side == .journal, let land = laid?.land, let way, position >= way.journal * 0.9 else { return }
+        // Once for each pinch.
+        pinch.isEnabled = false
+        pinch.isEnabled = true
+        let middle = up(at: scroll.contentOffset.y + view.bounds.height / 2, land)
+        guard let nearest = land.places.min(by: { abs($0.up - middle) < abs($1.up - middle) }) else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        onOpenYears(nearest.walk.start)
+    }
+
     // MARK: - From Path to the Journal and back
 
     private var way: InkWay? {
         guard let room = path.today?.room ?? room, scale > 0 else { return nil }
-        return InkWay(room: room, last: (laid?.land).map { room.foot + room.clock + $0.height - 260 } ?? room.foot)
+        guard let land = laid?.land else { return InkWay(room: room, last: room.foot) }
+        return InkWay(room: room, last: room.foot + room.clock + land.height - (land.door?.bend ?? 260), end: room.clock + land.height)
     }
 
     /// How far the land has been moved up, on a page 1000 wide.
@@ -308,14 +326,24 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         guard strength > 0 || calm.isAwake(at: now) else { return beat = nil }
         guard let way, scale > 0 else { return }
         let height = view.bounds.height / scale, middle = position + height * 0.5
-        life.show(day(at: middle).flatMap { InkAir(day: $0, isDark: isDark(at: middle)) }, at: now, after: seconds, top: position, height: height,
+        life.show(air(at: middle), at: now, after: seconds, top: position, height: height,
                   scale: scale, strength: strength)
+        if position < way.journal { lights.live(at: now, scale: scale, strength: strength) }
         let isMoving = scroll.isTracking || scroll.isDecelerating || ride != nil
         sitting.pass(seconds, isMoving: isMoving, isOnPath: position < way.journal * 0.9)
         guard !isMoving else { return }
         walker.sit(sitting.picture)
         walker.breathe(sin(now * 1.1))
         friend.follow(walker, behind: 0)
+    }
+
+    /// The season's, or on Path the weather of the last walk.
+    private func air(at y: Double) -> InkAir? {
+        if let today = path.shown, y < today.end {
+            if today.weather == .rain { return .rain }
+            if today.weather == .snow { return .snow }
+        }
+        return day(at: y).flatMap { InkAir(day: $0, isDark: isDark(at: y)) }
     }
 
     /// The season where somebody is, counted from the top of Path.
@@ -411,6 +439,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
             [ground, life, words].forEach { $0.frame = CGRect(x: 0, y: 0, width: size.width, height: height) }
             choices.view.frame = CGRect(origin: .zero, size: size)
             painting.frame = CGRect(origin: .zero, size: size)
+            lights.frame = painting.frame
             scroll.contentOffset.y = if let land, let place {
                 size.height + (land.height - place) * scale
             } else if land != nil, isUnderWay {
@@ -429,6 +458,10 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         walker.isHidden = figures == nil || today == nil
         life.waters[-1] = path.shown.flatMap(Self.water).map { [$0] } ?? []
         life.lanterns[-1] = path.shown.map(Self.lanterns) ?? []
+        let lantern = path.remembered == nil ? nil : path.lantern
+        // Not before there is water that it could float on.
+        if let shown = path.shown { lights.show(shown, isSomeoneOut: path.isSomeoneOut, lantern: lantern, scale: scale) }
+        lights.isHidden = path.shown == nil
         lay()
         for (number, page) in pages { page.image = images[number].map { UIImage(cgImage: $0) } }
     }
@@ -502,9 +535,10 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         pages[number] = page
         ground.addSubview(page)
         let titles = land.moons.filter { $0.title >= bottom && $0.title < top }.map { sign(for: $0, in: land) }
+        let house = land.door.flatMap { $0.up >= bottom && $0.up < top ? [sign(for: $0, in: land)] : nil } ?? []
         let walks = land.places.reversed().filter { $0.up >= bottom && $0.up < top }.map { sign(for: $0, in: land) }
-        signs[number] = titles + walks
-        (titles + walks).forEach(words.addSubview)
+        signs[number] = titles + walks + house
+        (titles + walks + house).forEach(words.addSubview)
         // Counted from the top of Path, as everything is that moves.
         func down(_ up: Double) -> Double { landTop / scale + land.height - up }
         life.waters[number] = land.waters(from: bottom, to: top).map { water in
@@ -537,6 +571,15 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         let x: CGFloat = moon.hasSky ? (moon.isMoonLeft ? 278 : 720 - 440) : 72
         title.frame = CGRect(x: x * scale, y: y(moon.title, land), width: width, height: height)
         return title
+    }
+
+    private func sign(for door: InkPage.Door, in land: InkLand) -> UIView {
+        let sign = InkDoorSign(land.places.first?.walk.start ?? Date(), paper: journal.paper) { [weak self] in self?.onOpenYears(land.places.first?.walk.start ?? Date()) }
+        let width = 460 * scale, top = y(door.up + 170, land)
+        sign.houseHeight = y(door.up - 95, land) - top
+        // The house is beside the middle, and the touch reaches over both.
+        sign.frame = CGRect(x: 270 * scale, y: top, width: width, height: sign.houseHeight + sign.wordsHeight(for: width))
+        return sign
     }
 
     private func sign(for place: InkLand.Place, in land: InkLand) -> UIView {

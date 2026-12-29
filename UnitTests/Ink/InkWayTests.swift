@@ -29,6 +29,18 @@ final class InkWayTests: XCTestCase {
         XCTAssertEqual(InkWay(room: screens[0], last: 5000).walker(at: 8000), 5000)
     }
 
+    /// The house lies far below the middle of the last screen.
+    func testAtTheEndTheWalkerGoesOnAloneToTheHouse() {
+        for (room, height) in [(screens[0], 9000.0), (screens[1], 9000), (screens[0], 2500), (screens[1], 2500)] {
+            let end = room.clock + height, way = InkWay(room: room, last: room.foot + room.clock + height - 480, end: end)
+            XCTAssertEqual(way.walker(at: end), way.last, accuracy: 0.5)
+            let places = stride(from: way.journal, through: end, by: 5).map { way.walker(at: $0) }, steps = zip(places.dropFirst(), places).map { $0 - $1 }
+            XCTAssertTrue(steps.allSatisfy { $0 >= 0 })
+            XCTAssertLessThan((places.last ?? 0) - end, room.foot, "and they are on the screen")
+            if height > 5000 { XCTAssertLessThan(steps.max() ?? 0, 5 * 2.2, "without running") }
+        }
+    }
+
     func testTheChoicesAreGoneAfterAQuarterOfTheWay() {
         let way = ways()[0]
         XCTAssertEqual(way.strength(at: 0), 1)
