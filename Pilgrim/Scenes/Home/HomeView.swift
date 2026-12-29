@@ -14,7 +14,8 @@ struct HomeView: View {
     @State private var unitKey: String = UserPreferences.distanceMeasurementType.safeValue.symbol
     @State private var isWalkExpanded = false
     @State private var isInk = UserPreferences.inkEnabled.value
-    let world: InkWorld
+    /// Nil while Ink is off.
+    let world: InkWorld?
     /// Goes up when a walk may have been added, changed or deleted.
     let renewals: Int
 
@@ -86,7 +87,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private var journal: some View {
-        if isInk {
+        if let world {
             InkJournalView(
                 walk: { viewModel.walk(for: $0) }, onOpenWalk: { selectedWalk = viewModel.walk(for: $0) }, onOpenSeals: { showGoshuin = true }, latestWalk: viewModel.walks.first,
                 renewals: renewals, world: world)

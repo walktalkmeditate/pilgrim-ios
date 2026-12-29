@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The one painted land behind Path and Journal.
 @MainActor
-final class InkWorld: ObservableObject {
+final class InkWorld {
     let journal: InkJournal
     let path: InkPath
     let controller: InkLandController
@@ -24,6 +24,8 @@ final class InkWorld: ObservableObject {
 
     /// `before` is the tab that was on the screen until now.
     func go(from before: MainTab, to tab: MainTab) {
+        // Walks may have come in or gone there.
+        if before == .settings, tab != .settings { Task { await journal.open() } }
         switch tab {
         case .path, .journal: controller.go(to: tab == .path ? .path : .journal, isSeen: before != .settings)
         // Nobody looks at the land, and nothing needs to be painted.
@@ -34,6 +36,46 @@ final class InkWorld: ObservableObject {
     func rest() {
         journal.rest()
         path.rest()
+    }
+
+    /// Nothing is painted during a walk, and afterward there is one more.
+    func walk(_ isOn: Bool) {
+        if isOn {
+            journal.rest()
+            path.shrink()
+        } else {
+            Task {
+                await journal.open()
+                path.refresh()
+            }
+        }
+    }
+
+    /// The views that speak to it hold it, and it holds what they said.
+    fileprivate func close() {
+        rest()
+        onBegin = { _ in }
+        controller.onArrive = { _ in }
+        controller.onOpenWalk = { _ in }
+        controller.onOpenSeals = {}
+    }
+}
+
+/// Has a world only while Ink is on. Otherwise nothing of it is kept, read or painted.
+@MainActor
+final class InkWorldKeeper: ObservableObject {
+    private var made: InkWorld?
+
+    var world: InkWorld {
+        if let made { return made }
+        let world = InkWorld()
+        made = world
+        return world
+    }
+
+    func close() {
+        made?.close()
+        made = nil
     }
 }
 

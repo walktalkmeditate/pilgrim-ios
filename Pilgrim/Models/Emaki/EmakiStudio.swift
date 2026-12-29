@@ -144,7 +144,9 @@ actor EmakiStudio {
         EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? sources.paintToday(today, window) : nil }
     }
 
-    func walker(on paper: InkPaper, isNight: Bool) -> [CGImage]? { InkWalker.paint(on: paper, isNight: isNight) }
+    func walker(on paper: InkPaper, isNight: Bool) -> [CGImage]? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? InkWalker.paint(on: paper, isNight: isNight) : nil }
+    }
 
     /// Paints a page for later. False when there was nothing to do.
     func prepare(_ page: InkPage, edition: Int) -> Bool {

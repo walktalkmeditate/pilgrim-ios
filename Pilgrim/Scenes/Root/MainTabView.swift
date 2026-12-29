@@ -11,7 +11,7 @@ struct MainTabView: View {
     @StateObject private var coordinator = MainCoordinator()
     @EnvironmentObject private var appearanceManager: AppearanceManager
     @State private var isInk = UserPreferences.inkEnabled.value
-    @StateObject private var world = InkWorld()
+    @StateObject private var keeper = InkWorldKeeper()
     /// Goes up when a walk may have been added, changed or deleted.
     @State private var renewals = 0
 
@@ -21,9 +21,10 @@ struct MainTabView: View {
         // selectedTab + coordinator @State survive a body re-eval (only
         // identity change resets @State).
         _ = appearanceManager.themeID
+        let world = isInk ? keeper.world : nil
         return TabView(selection: $selectedTab) {
             Tab("Path", systemImage: "figure.walk", value: .path) {
-                if isInk {
+                if let world {
                     InkPathView(world: world)
                 } else {
                     WalkStartView(onStartWalk: begin)
@@ -41,7 +42,9 @@ struct MainTabView: View {
             }
             .accessibilityIdentifier("tab_settings")
         }
-        .modifier(InkTabs(isInk: $isInk, renewals: $renewals, tab: $selectedTab, world: world, walks: coordinator.homeViewModel, onBegin: begin))
+        .modifier(InkTabs(
+            isInk: $isInk, renewals: $renewals, tab: $selectedTab, keeper: keeper, world: world, walks: coordinator.homeViewModel,
+            isWalking: coordinator.activeWalkViewModel != nil, onBegin: begin))
         .fullScreenCover(item: $coordinator.activeWalkViewModel, onDismiss: {
             coordinator.handleActiveWalkDismiss()
         }) { vm in
@@ -191,24 +194,31 @@ private struct InkTabs: ViewModifier {
     @Binding var isInk: Bool
     @Binding var renewals: Int
     @Binding var tab: MainTab
-    let world: InkWorld
+    let keeper: InkWorldKeeper
+    let world: InkWorld?
     let walks: HomeViewModel
+    let isWalking: Bool
     let onBegin: (WalkMode) -> Void
     @EnvironmentObject private var appearance: AppearanceManager
 
     func body(content: Content) -> some View {
         content
-            .onAppear {
+            .onChange(of: isInk, initial: true) {
+                guard let world else { return keeper.close() }
                 world.onBegin = onBegin
-                world.controller.onArrive = { tab = $0 == .path ? .path : .journal }
+                world.controller.onArrive = {
+                    // A throw may end after somebody went to Settings.
+                    if tab != .settings { tab = $0 == .path ? .path : .journal }
+                }
             }
             .onReceive(UserPreferences.inkEnabled.publisher.receive(on: DispatchQueue.main)) { isInk = $0 }
             .onReceive(walks.$walks) { _ in renewals += 1 }
-            .onChange(of: tab) { before, now in if isInk { world.go(from: before, to: now) } }
+            .onChange(of: tab) { before, now in world?.go(from: before, to: now) }
+            .onChange(of: isWalking) { world?.walk($1) }
             // The painting has its own stars, and the app's would dim its words.
             .onChange(of: isInk && tab != .settings, initial: true) { appearance.isOverPainting = $1 }
             .task(id: isInk ? renewals : -1) {
-                guard isInk else { return world.rest() }
+                guard let world else { return }
                 await world.journal.open()
                 world.path.refresh()
             }

@@ -28,17 +28,17 @@ struct InkPathChoices: View {
 
     @Environment(\.accessibilityReduceMotion) private var isStill
 
-    /// Until there is a sky the words stand on paper.
-    private var isPainted: Bool { path.images[path.mode] != nil }
     private func ink(_ isDark: Bool) -> Color { Color(uiColor: InkColors.ink(isDark ? .dark : .light)) }
     private var paper: InkPaper { path.today?.paper ?? .light }
-    private var above: Color { ink(isPainted ? path.today?.isDarkAbove ?? false : paper != .light) }
-    private var isDarkBelow: Bool { isPainted ? path.today?.isDarkBelow ?? false : paper != .light }
+    /// Until there is a sky the words stand on paper.
+    private var above: Color { ink(path.shown?.isDarkAbove ?? (paper != .light)) }
+    private var isDarkBelow: Bool { path.shown?.isDarkBelow ?? (paper != .light) }
     private var quiet: Color { Color(uiColor: InkColors.quiet(isDarkBelow ? .dark : .light)) }
 
     var body: some View {
         GeometryReader { screen in
-            let insets = Self.insets
+            // The land moves this page up and down, and the clock and the bar do not move with it.
+            let clear = path.clear
             ZStack(alignment: .topLeading) {
                 Text(path.quote)
                     .font(.custom("CormorantGaramond-Regular", size: 27, relativeTo: .title))
@@ -48,14 +48,15 @@ struct InkPathChoices: View {
                     .contentTransition(.opacity)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .frame(width: screen.size.width * 0.52, height: screen.size.height * 0.24, alignment: .topLeading)
-                    .padding(.top, insets.top + max(10, screen.size.height * 0.07))
+                    .padding(.top, clear.top + max(10, screen.size.height * 0.07))
                     .padding(.leading, 28)
                 choices
                     .padding(.horizontal, Constants.UI.Padding.big)
-                    .padding(.bottom, insets.bottom + Constants.UI.Padding.normal)
+                    .padding(.bottom, clear.bottom + Constants.UI.Padding.normal)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
         }
+        .coordinateSpace(.named("path"))
         .animation(isStill ? nil : .easeInOut(duration: 0.4), value: path.quote)
         .animation(isStill ? nil : .easeInOut(duration: 0.4), value: isDarkBelow)
         .animation(isStill ? nil : .easeInOut(duration: 0.4), value: above)
@@ -73,7 +74,7 @@ struct InkPathChoices: View {
                     .lineLimit(1)
                     .contentTransition(.opacity)
             }
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { onTop($0) }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("path")).minY } action: { onTop($0) }
             Button { onBegin(path.mode) } label: {
                 Text("Begin")
                     .font(Constants.Typography.button)
@@ -107,12 +108,6 @@ struct InkPathChoices: View {
         .buttonStyle(.plain)
         .accessibilityLabel(mode.rawValue)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
-    }
-
-    /// The land moves this page up and down, and the clock and the bar do not move with it.
-    private static var insets: UIEdgeInsets {
-        guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return .zero }
-        return UIEdgeInsets(top: window.safeAreaInsets.top, left: 0, bottom: window.safeAreaInsets.bottom + 49, right: 0)
     }
 }
 

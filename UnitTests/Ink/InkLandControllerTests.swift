@@ -96,7 +96,7 @@ final class InkLandControllerTests: XCTestCase {
         let (controller, _) = await opened([], on: .path)
         XCTAssertEqual(controller.scroll.contentSize.height, window.bounds.height)
         controller.go(to: .journal, isSeen: true)
-        XCTAssertEqual(controller.scroll.contentOffset.y, 0)
+        XCTAssertNil(controller.ride, "there is nowhere to go")
     }
 
     func testANewWalkMovesNobody() async throws {
@@ -117,5 +117,93 @@ final class InkLandControllerTests: XCTestCase {
         let grown = try XCTUnwrap(journal.land).height - before
         XCTAssertGreaterThan(grown, 100)
         XCTAssertEqual(controller.scroll.contentOffset.y, 1100 + grown * window.bounds.width / EmakiCanvas.w, accuracy: 1)
+    }
+
+    private func wait(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
+
+    /// A ride that nobody stops goes on until the app ends, and pulls the land back wherever a finger takes it.
+    func testATouchStopsTheRideForGoodAndLettingGoTakesItUpAgain() async throws {
+        let (controller, _) = try await shown(EmakiWalks.moon(334, count: 12), on: .path), end = window.bounds.height
+        var isTouched = false
+        controller.isTouched = { isTouched }
+        var arrivals: [InkLandController.Side] = []
+        controller.onArrive = { arrivals.append($0) }
+        controller.go(to: .journal, isSeen: true)
+        for _ in 0..<200 where controller.scroll.contentOffset.y < end * 0.6 { try await wait(0.005) }
+        isTouched = true
+        try await wait(0.1)
+        let held = controller.scroll.contentOffset.y
+        XCTAssertGreaterThan(held, 0)
+        XCTAssertLessThan(held, end)
+        try await wait(0.9)
+        XCTAssertEqual(controller.scroll.contentOffset.y, held, "it lies still under the finger")
+        isTouched = false
+        try await wait(1.3)
+        XCTAssertEqual(controller.scroll.contentOffset.y, end, accuracy: 0.5)
+        XCTAssertNil(controller.ride)
+        XCTAssertEqual(arrivals, [])
+        controller.scroll.contentOffset.y = end + 400
+        try await wait(0.2)
+        XCTAssertEqual(controller.scroll.contentOffset.y, end + 400, "no ride is left that would pull it back")
+        // Stopped soon after it set off, it goes back, and the tab with it.
+        controller.scroll.contentOffset.y = 0
+        controller.go(to: .journal, isSeen: true)
+        for _ in 0..<200 where controller.scroll.contentOffset.y < end * 0.1 { try await wait(0.005) }
+        isTouched = true
+        try await wait(0.1)
+        isTouched = false
+        try await wait(1.2)
+        XCTAssertEqual(controller.scroll.contentOffset.y, 0, accuracy: 0.5)
+        XCTAssertEqual(arrivals, [.path])
+    }
+
+    func testAnotherTabWhileTheMistIsClosingWins() async throws {
+        let (controller, _) = try await shown(EmakiWalks.moon(334, count: 26)), end = window.bounds.height
+        controller.scroll.contentOffset.y = end * 4
+        var arrivals: [InkLandController.Side] = []
+        controller.onArrive = { arrivals.append($0) }
+        controller.go(to: .path, isSeen: true)
+        XCTAssertNil(controller.ride, "from far down there is mist")
+        controller.go(to: .journal, isSeen: true)
+        try await wait(1)
+        XCTAssertGreaterThanOrEqual(controller.scroll.contentOffset.y, end)
+        XCTAssertEqual(arrivals, [])
+    }
+
+    /// The side changes only when the land has come to rest, and photos may be seen before that.
+    func testANewLandDoesNotThrowAnybodyBackToPath() async throws {
+        let walks = EmakiWalks.moon(334, count: 16), fake = EmakiStudioFakes()
+        fakes.append(fake)
+        fake.walks = Array(walks.prefix(15))
+        let studio = fake.studio(), journal = InkJournal(studio: studio), controller = InkLandController(journal: journal, path: InkPath(journal: journal, studio: studio))
+        await journal.open(now: EmakiWalks.day(20, of: 334))
+        window.rootViewController = controller
+        window.layoutIfNeeded()
+        XCTAssertEqual(controller.side, .path)
+        controller.scroll.contentOffset.y = 1500
+        fake.walks = walks
+        await journal.open(now: EmakiWalks.day(20, of: 334))
+        controller.view.setNeedsLayout()
+        window.layoutIfNeeded()
+        XCTAssertGreaterThan(controller.scroll.contentOffset.y, 1500)
+    }
+
+    func testThePaintingOfAForgottenWalkLeavesTheScreen() async throws {
+        let fake = EmakiStudioFakes()
+        fakes.append(fake)
+        fake.walks = EmakiWalks.moon(334, count: 4)
+        let studio = fake.studio(), journal = InkJournal(studio: studio), path = InkPath(journal: journal, studio: studio), controller = InkLandController(journal: journal, path: path)
+        path.use(.light)
+        await journal.open(now: EmakiWalks.day(20, of: 334))
+        controller.choicesTop = 450
+        window.rootViewController = controller
+        window.layoutIfNeeded()
+        for _ in 0..<300 where path.images.count < 3 { try await wait(0.01) }
+        try await wait(0.8)
+        XCTAssertFalse(controller.painting.subviews.isEmpty)
+        fake.whilePainting = { Thread.sleep(forTimeInterval: 1) }
+        fake.shelf.forget(walksFrom: [EmakiWalks.day(1, of: 334)])
+        try await wait(0.5)
+        XCTAssertTrue(controller.painting.subviews.isEmpty)
     }
 }

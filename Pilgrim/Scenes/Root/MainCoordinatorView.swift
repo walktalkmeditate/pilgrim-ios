@@ -521,7 +521,7 @@ class MainCoordinator: ObservableObject {
 struct MainCoordinatorView: View {
 
     @ObservedObject var coordinator: MainCoordinator
-    let world: InkWorld
+    let world: InkWorld?
     let renewals: Int
 
     var body: some View {

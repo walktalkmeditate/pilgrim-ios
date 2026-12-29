@@ -16,10 +16,15 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     /// Quote, choices and Begin.
     private let choices: UIViewController
     /// From back to front.
-    private let ground = UIView(), painting = InkPathStage(), words = UIView(), walker = InkWalkerView(), clockMist = InkClockMist(), mist = UIView()
-    private var ride: InkRide?
-    private var isLeaving = false
-    private var standing: (y: Double, isStill: Bool) = (0, true)
+    let painting = InkPathStage()
+    private let ground = UIView(), words = UIView(), walker = InkWalkerView(), clockMist = InkClockMist(), mist = UIView()
+    /// A ride keeps itself going until it is stopped, so none may be let go of while it runs.
+    private(set) var ride: InkRide? { didSet { if oldValue !== ride { oldValue?.stop() } } }
+    private var isLeaving = false, isCrossing = false
+    /// A finger is on the land.
+    lazy var isTouched: () -> Bool = { [weak self] in self?.scroll.isTracking ?? false }
+    /// Where the walker was when they were last drawn.
+    private var standing = 0.0
     private var pages: [Int: UIImageView] = [:]
     private var signs: [Int: [UIView]] = [:]
     let branch = InkBranchView()
@@ -50,8 +55,6 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         scroll.frame = view.bounds
         scroll.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         scroll.accessibilityIdentifier = "ink_journal"
-        // The top of the land is Path, and a touch on the clock means the top of the Journal.
-        scroll.scrollsToTop = false
         view.addSubview(scroll)
         addChild(choices)
         choices.view.backgroundColor = .clear
@@ -138,6 +141,16 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate: Bool) { if !willDecelerate { arrive() } }
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { arrive() }
+    /// VoiceOver moves the land without a finger on it, and so does a touch on the clock.
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { arrive() }
+
+    /// The top of the land is Path, and a touch on the clock means the top of the Journal.
+    func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
+        guard let way, position > way.journal else { return false }
+        stopRide()
+        scroll.setContentOffset(CGPoint(x: 0, y: way.journal * scale), animated: !UIAccessibility.isReduceMotionEnabled)
+        return false
+    }
 
     /// Tells the branch which words it would cover here.
     private func settle() {
@@ -160,23 +173,27 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     func go(to side: Side, isSeen: Bool) {
         self.side = side
         hide()
-        guard let way, laid?.land != nil else { return }
+        // The mist opens wherever the walker wants to be by then.
+        guard let way, laid?.land != nil, !isCrossing else { return }
         let target = side == .path ? 0 : way.journal
         // A tab that changes because a finger brought the land there finds it there, or further on.
         guard side == .path ? position > 0.5 : position < way.journal - 0.5 else { return }
         stopRide()
-        guard isSeen else { return scroll.contentOffset.y = target * scale }
+        guard isSeen else {
+            scroll.contentOffset.y = target * scale
+            return arrive()
+        }
         // The system takes the land out of one tab before it puts it into the next, and just then the tab changes.
         isLeaving = view.window == nil
         if isLeaving { return }
-        if UIAccessibility.isReduceMotionEnabled || !way.isRide(from: position) { return cross(to: target) }
+        if UIAccessibility.isReduceMotionEnabled || !way.isRide(from: position) { return cross() }
         let start = position, span = InkWay.duration * max(0.45, min(1, abs(target - start) / way.journal))
         // Without this a throw would run on under the ride.
         scroll.setContentOffset(scroll.contentOffset, animated: false)
         ride = InkRide(for: span) { [weak self] time in
             guard let self else { return }
             // A touch takes the land out of the ride's hand at once.
-            if scroll.isTracking { return hold() }
+            if isTouched() { return hold() }
             scroll.contentOffset.y = EmakiMath.mix(start, target, InkWay.eased(time)) * scale
             if time >= 1 {
                 stopRide()
@@ -188,12 +205,15 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     /// Whoever touches the land and lets go again without a pull still gets where they were going.
     private func hold() {
         ride = InkRide(for: .infinity) { [weak self] _ in
-            guard let self, !scroll.isTracking else { return }
+            guard let self, !isTouched() else { return }
             stopRide()
-            if !scroll.isDragging, !scroll.isDecelerating, let way {
-                let rest = way.rest(position, from: position)
-                if rest == position { arrive() } else { go(to: rest < way.journal ? .path : .journal, isSeen: true) }
+            guard !scroll.isDragging, !scroll.isDecelerating, let way else { return }
+            let nearer: Side = position < way.journal / 2 ? .path : .journal
+            if nearer != side {
+                side = nearer
+                onArrive(nearer)
             }
+            go(to: nearer, isSeen: true)
         }
     }
 
@@ -203,10 +223,14 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     }
 
     /// Mist closes, and opens again on the other side.
-    private func cross(to target: Double) {
+    private func cross() {
+        isCrossing = true
         view.isUserInteractionEnabled = false
+        // A throw would run on under the mist.
+        scroll.setContentOffset(scroll.contentOffset, animated: false)
         UIView.animate(withDuration: 0.28, delay: 0, options: .curveEaseIn) { self.mist.alpha = 1 } completion: { _ in
-            self.scroll.contentOffset.y = target * self.scale
+            self.isCrossing = false
+            if let way = self.way { self.scroll.contentOffset.y = (self.side == .path ? 0 : max(way.journal, self.position)) * self.scale }
             self.arrive()
             self.view.isUserInteractionEnabled = true
             UIView.animate(withDuration: 0.4, delay: 0.06, options: .curveEaseOut) { self.mist.alpha = 0 }
@@ -215,8 +239,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
 
     private func arrive() {
         settle()
-        standing.isStill = true
-        walker.rest()
+        rest()
         guard let way else { return }
         let here: Side = position < way.journal / 2 ? .path : .journal
         if here != side {
@@ -224,6 +247,11 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
             hide()
             onArrive(here)
         }
+    }
+
+    private func rest() {
+        melt()
+        walker.rest()
     }
 
     /// Nobody should have to swipe through a whole Journal that is not on the screen.
@@ -245,6 +273,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
     private func measure() {
         guard scale > 0, view.window != nil else { return }
         let foot = view.bounds.height / scale, stand = choicesTop > 0 ? max(foot * 0.45, choicesTop / scale - 42) : foot * 0.72
+        path.keepClear(top: clock, bottom: view.safeAreaInsets.bottom)
         let room = InkToday.Room(stand: stand.rounded(), foot: foot, clock: clock / scale)
         self.room = room
         if choicesTop > 0 { path.fit(room) }
@@ -264,35 +293,40 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
 
     private func update() {
         let paper = journal.paper, land = journal.state == .open ? journal.land : nil, images = journal.images
-        let windows = path.images[path.mode], today = path.today, figures = path.walker
+        // Another hour or choice is on its way, and the painting before stays until it is there. A walk that is gone takes it along.
+        let windows = path.images[path.mode] ?? (path.images.isEmpty ? [] : nil), today = path.today, figures = path.walker
         view.backgroundColor = InkColors.paper(paper)
         mist.backgroundColor = InkColors.paper(paper)
         guard view.bounds.width > 0, view.window != nil else { return }
         measure()
         let text = traitCollection.preferredContentSizeCategory, unit = UserPreferences.distanceMeasurementType.safeValue, size = view.bounds.size
         if laid.map({ $0.land != land || $0.size != size || $0.paper != paper || $0.text != text || $0.unit != unit || $0.clock != clock }) ?? true {
-            // Counted from the first walk, the walker stays where they were when a walk is added above. At either end they stay there.
+            // Counted from the first walk, the walker stays where they were when a walk is added above.
             let place = laid.flatMap { old -> Double? in
                 guard let land = old.land, old.size.width > 0 else { return nil }
                 let below = (scroll.contentOffset.y - old.size.height) / (old.size.width / EmakiCanvas.w)
-                return side == .journal && below > 1 ? land.height - below : nil
+                return below > 1 ? land.height - below : nil
             }
+            // Between Path and the Journal nothing above them changes.
+            let isUnderWay = laid?.size == size && (ride != nil || scroll.isTracking || scroll.isDecelerating), here = scroll.contentOffset.y
             laid = (land, size, paper, text, unit, clock)
             clear()
-            stopRide()
             let height = land.map { y(0, $0) } ?? size.height
             scroll.contentSize = CGSize(width: size.width, height: height)
             [ground, words].forEach { $0.frame = CGRect(x: 0, y: 0, width: size.width, height: height) }
             choices.view.frame = CGRect(origin: .zero, size: size)
             painting.frame = CGRect(origin: .zero, size: size)
-            if let land, side == .journal {
-                scroll.contentOffset.y = place.map { size.height + (land.height - $0) * scale } ?? size.height
+            scroll.contentOffset.y = if let land, let place {
+                size.height + (land.height - place) * scale
+            } else if land != nil, isUnderWay {
+                here
             } else {
-                scroll.contentOffset.y = 0
+                land != nil && side == .journal ? size.height : 0
             }
             branch.dress(for: .init(on: Date(), isSouthern: land?.moons.last?.isSouthern ?? false), isNight: paper != .light)
             hide()
             settle()
+            if !isUnderWay { rest() }
         }
         if let windows { painting.show(windows, isStill: UIAccessibility.isReduceMotionEnabled) }
         if let figures { walker.dress(position < size.height / scale / 2 ? figures.here : figures.below) }
@@ -330,12 +364,12 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
         choices.view.isUserInteractionEnabled = strength > 0.6
         // The clock stays dark in the light theme, also over a night sky.
         clockMist.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: clock + 12)
-        let isNeeded = path.today.map { $0.isDarkAbove && $0.paper == .light && path.images[path.mode] != nil } ?? false
+        let isNeeded = path.shown.map { $0.isDarkAbove && $0.paper == .light } ?? false
         clockMist.alpha = isNeeded ? 1 - EmakiMath.smoothstep(0.5, 0.9, position / way.journal) : 0
         branch.alpha = arrived
         branch.isHidden = arrived == 0 || laid?.land == nil
-        guard let today = path.today else { return }
-        let feet = way.walker(at: position), gone = feet - standing.y
+        guard let today = path.shown ?? path.today else { return }
+        let feet = way.walker(at: position), gone = feet - standing
         func trail(_ y: Double) -> Double {
             y < today.end ? today.trail(at: y) : (laid?.land).map { $0.trail(at: today.up(at: y)) } ?? today.trail(at: y)
         }
@@ -343,7 +377,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate {
             let slope = (trail(feet + 8) - trail(feet - 8)) * (gone < 0 ? -1 : 1)
             // A place far away is not walked to.
             if abs(gone) < way.journal, !UIAccessibility.isReduceMotionEnabled { walker.walk(gone, isTurned: slope < 0) }
-            standing = (feet, false)
+            standing = feet
         }
         if let figures = path.walker { walker.dress(position < way.journal / 2 ? figures.here : figures.below) }
         walker.stand(way.walkerHeight(at: position) * scale, lantern: today.sunElevation < 0 ? 1 - EmakiMath.clamp(position / way.journal * 1.4) : 0)

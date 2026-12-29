@@ -10,11 +10,16 @@ final class InkPath {
         didSet {
             guard mode != oldValue else { return }
             quote = Self.quote(for: mode)
+            look()
             refresh()
         }
     }
     private(set) var quote = quote(for: .wander)
     private(set) var today: InkToday?
+    /// What the painting on the screen shows, which may still be an hour or a choice ago. Nil while there is only paper.
+    private(set) var shown: InkToday?
+    /// What the clock and the bar take of the screen, in points.
+    private(set) var clear: (top: Double, bottom: Double) = (0, 0)
     /// Windows from the top down, for each choice, all of them for the same land.
     private(set) var images: [WalkMode: [CGImage]] = [:]
     /// The walker by the light of Path, and by the light of the land.
@@ -36,21 +41,43 @@ final class InkPath {
             .receive(on: DispatchQueue.main)
             // It may show the water of the walk that is gone.
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.forget() } }
+        watch()
+    }
+
+    /// Looks again whenever the land became another: a walk more or less, photos seen, the walks read at last.
+    private func watch() {
+        withObservationTracking { _ = (journal.land, journal.state) } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.refresh()
+                self?.watch()
+            }
+        }
     }
 
     /// The quotes are broken for the middle of a page. Beside the moon they find their own lines.
     private static func quote(for mode: WalkMode) -> String { (mode.quotes.randomElement() ?? "").replacingOccurrences(of: "\n", with: " ") }
 
     private func forget() {
+        rest()
+        wipe()
+    }
+
+    /// Paper, until there is a painting again.
+    private func wipe() {
         images = [:]
         painted = nil
-        rest()
+        shown = nil
     }
 
     func use(_ paper: InkPaper) {
+        guard paper != self.paper else { return }
         self.paper = paper
+        // Words for a dark painting could not be read on the light one.
+        wipe()
         refresh()
     }
+
+    func keepClear(top: Double, bottom: Double) { if clear != (top, bottom) { clear = (top, bottom) } }
 
     func fit(_ room: InkToday.Room) {
         guard room != self.room else { return }
@@ -61,57 +88,79 @@ final class InkPath {
     /// Looks at the hour, the moon and the walks again. Paints only when something is different.
     func refresh() {
         // While the walks are being read nobody knows yet where the trail goes on below.
-        guard let room, let paper, journal.state != .opening else { return }
+        guard let room, let paper, journal.state != .opening, !studio.isResting else { return }
+        // A walk is gone, and these are the walks from before.
+        if let roll = journal.roll, roll.edition != studio.shelf.edition { return }
         let today = InkToday(of: journal.roll, on: journal.land, paper: paper, mode: mode, room: room, now: now())
         self.today = today
         var same = painted
         same?.mode = mode
-        if same == today, images[mode] != nil || work != nil { return }
-        paint(today)
+        // After a walk only one choice is left, and the others are painted again.
+        if same == today, work != nil || images.count == WalkMode.allCases.count { return }
+        paint(today, isSame: same == today)
     }
 
     func rest() {
+        guard work != nil else { return }
         work?.cancel()
         work = nil
+        // Or nobody would know that the rest was never painted.
+        painted = nil
     }
 
-    private func paint(_ today: InkToday) {
+    /// For the length of a walk, only what will be seen first afterward.
+    func shrink() {
+        rest()
+        images = images.filter { $0.key == mode }
+    }
+
+    private func look() {
+        guard images[mode] != nil else { return }
+        shown = painted ?? shown
+        shown?.mode = mode
+    }
+
+    private func paint(_ today: InkToday, isSame: Bool) {
         work?.cancel()
         painted = today
         work = Task { [weak self] in
-            await self?.paintWalker(for: today)
+            guard await self?.paintWalker(for: today) == true else { return self?.giveUp() ?? () }
             // What is chosen first, and the others for when they are.
-            for mode in [today.mode] + WalkMode.allCases.filter({ $0 != today.mode }) {
+            for mode in [today.mode] + WalkMode.allCases.filter({ $0 != today.mode }) where !(isSame && self?.images[mode] != nil) {
                 var chosen = today
                 chosen.mode = mode
-                guard let windows = await self?.windows(of: chosen), !Task.isCancelled else { return }
+                guard let windows = await self?.windows(of: chosen) else { return self?.giveUp() ?? () }
+                guard !Task.isCancelled else { return }
                 self?.images[mode] = windows
+                if mode == self?.mode { self?.look() }
             }
             self?.work = nil
         }
     }
 
-    private func paintWalker(for today: InkToday) async {
-        let isNight = today.night > 0.5
-        if let figures, figures == (today.paper, isNight) { return }
-        guard let below = await studio.walker(on: today.paper, isNight: false),
-              let here = isNight ? await studio.walker(on: today.paper, isNight: true) : below, !Task.isCancelled else { return }
-        walker = (here, below)
-        figures = (today.paper, isNight)
+    /// It could not be painted, or a walk began. The next look tries again.
+    private func giveUp() {
+        guard !Task.isCancelled else { return }
+        rest()
     }
 
-    /// While a walk is on nothing is painted, so this waits for its end. Nil when it cannot be painted.
+    private func paintWalker(for today: InkToday) async -> Bool {
+        let isNight = today.night > 0.5
+        if let figures, figures == (today.paper, isNight) { return true }
+        guard let below = await studio.walker(on: today.paper, isNight: false),
+              let here = isNight ? await studio.walker(on: today.paper, isNight: true) : below, !Task.isCancelled else { return false }
+        walker = (here, below)
+        figures = (today.paper, isNight)
+        return true
+    }
+
     private func windows(of today: InkToday) async -> [CGImage]? {
         var windows: [CGImage] = []
-        while windows.count < today.windowCount, !Task.isCancelled {
-            if let image = await studio.image(of: today, window: windows.count) {
-                windows.append(image)
-            } else {
-                guard studio.isResting else { return nil }
-                try? await Task.sleep(for: .seconds(2))
-            }
+        while windows.count < today.windowCount {
+            guard !Task.isCancelled, let image = await studio.image(of: today, window: windows.count) else { return nil }
+            windows.append(image)
         }
-        return Task.isCancelled ? nil : windows
+        return windows
     }
 }
 

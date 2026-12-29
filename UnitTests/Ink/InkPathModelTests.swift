@@ -88,4 +88,60 @@ final class InkPathModelTests: XCTestCase {
         fakes.shelf.forget(walksFrom: [now])
         try await wait { path.images.isEmpty }
     }
+
+    /// Settings may be opened before the evening is painted.
+    func testWhatWasInterruptedIsPaintedLater() async throws {
+        let (path, _) = try await opened()
+        now += 8 * 3600
+        path.refresh()
+        path.rest()
+        let before = fakes.windows.count
+        path.refresh()
+        try await wait { fakes.windows.count >= before + 6 }
+        try await wait { path.shown?.sunElevation == path.today?.sunElevation }
+    }
+
+    func testDuringAWalkNothingIsPaintedAndAfterwardItIs() async throws {
+        let studio = fakes.studio(), journal = InkJournal(studio: studio), path = InkPath(journal: journal, studio: studio, now: { [unowned self] in now })
+        await journal.open(now: now)
+        studio.isResting = true
+        path.use(.light)
+        path.fit(room)
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(fakes.windows.count, 0)
+        studio.isResting = false
+        path.refresh()
+        try await wait { path.images.count == 3 }
+    }
+
+    func testAfterAWalkOnlyWhatIsMissingIsPainted() async throws {
+        let (path, _) = try await opened()
+        path.mode = .honor
+        path.shrink()
+        XCTAssertEqual(Set(path.images.keys), [.honor])
+        path.refresh()
+        try await wait { path.images.count == 3 }
+        XCTAssertEqual(fakes.windows.dropFirst(6).map(\.today.mode), [.wander, .wander, .seek, .seek])
+    }
+
+    /// Light words on a light painting cannot be read.
+    func testWordsGoWithThePaintingThatIsSeen() async throws {
+        let (path, journal) = try await opened()
+        XCTAssertEqual(path.shown?.paper, .light)
+        path.use(.dark)
+        XCTAssertNil(path.shown, "paper, until there is a dark painting")
+        XCTAssertTrue(path.images.isEmpty)
+        try await wait { path.shown?.paper == .dark }
+        now += 9 * 3600
+        path.refresh()
+        XCTAssertNotEqual(path.shown?.sunElevation, path.today?.sunElevation, "the old hour is still there")
+        _ = journal
+    }
+
+    func testAWalkMoreReachesPathByItself() async throws {
+        let (path, journal) = try await opened()
+        fakes.walks = EmakiWalks.moon(334, count: 9) { walk, _ in walk.line = EmakiWalks.loop }
+        await journal.open(now: now)
+        try await wait { path.today?.landHeight == journal.land?.height }
+    }
 }
