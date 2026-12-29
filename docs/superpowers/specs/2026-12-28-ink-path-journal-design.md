@@ -47,6 +47,21 @@ Settings, Atmosphere, above Appearance:
 Changing it takes effect at once. It is a setting of its own and not a fifth
 theme, because it goes with Light, Dark, Constellation and Auto alike.
 
+### The page itself (idea of the owner, 2026-12-29; the details are proposed)
+
+Turning Ink on turns the Settings page into an ink page, in front of the walker:
+
+- A drop falls where the finger touched the switch. The ink runs out from there
+  through the paper with a wet, uneven edge, once, in about a second and a half.
+- Behind the edge the page is the same page on ink paper: the grain, brushed
+  lines instead of drawn ones, and low hills in mist at the very bottom.
+- Rows, words and switches stay where they are and can be used all the while.
+  Nothing is painted behind the words, because this page is for reading.
+- Turning it off lets the ink dry: the same edge runs back to the switch.
+- With Reduce Motion, or animations off, the paper fades over instead.
+- The edge is the same effect as a finished walk painting itself in, and is
+  made once for both.
+
 ## 3. One place
 
 Path and Journal are **one piece of land**. Path is its first screen, and the
