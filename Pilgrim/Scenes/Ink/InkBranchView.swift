@@ -206,14 +206,17 @@ private final class InkSealTag: UIControl {
 
 /// A seal as it comes out on wood: in vermilion, with its fine lines thick enough to be read this small.
 enum InkSealPrint {
-    /// A seal that was never drawn needs the whole route, which is read away from the main thread.
+    /// A seal is kept once it was drawn. One that never was needs the whole route, and a walk can be read on the main thread only,
+    /// so that waits until nothing on screen moves.
+    @MainActor
     static func image(of walk: Walk, onDark: Bool = false) async -> UIImage? {
-        let seal: UIImage? = await withCheckedContinuation { answer in
-            DataManager.dataStack.perform(asynchronous: { transaction -> UIImage? in
-                guard let walk = transaction.fetchExisting(walk) else { return nil }
-                if let kept = walk.uuid.flatMap({ SealCache.shared.seal(for: $0.uuidString) }) { return kept }
-                return SealGenerator.generate(from: SealInput(walk: walk))
-            }, completion: { answer.resume(returning: try? $0.get()) })
+        let id = walk.uuid?.uuidString
+        var seal = await Task.detached(priority: .userInitiated) { id.flatMap(SealCache.shared.seal) }.value
+        if seal == nil {
+            try? await Task.sleep(for: .milliseconds(600))
+            if Task.isCancelled { return nil }
+            let input = SealInput(walk: walk)
+            seal = await Task.detached(priority: .utility) { SealGenerator.generate(from: input) }.value
         }
         guard let seal else { return nil }
         return await Task.detached(priority: .utility) { image(of: seal, onDark: onDark) }.value
