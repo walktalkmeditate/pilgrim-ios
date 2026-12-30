@@ -194,6 +194,38 @@ final class InkLandControllerTests: XCTestCase {
         XCTAssertTrue(controller.stroller.answers.rings.layer.sublayers?.isEmpty ?? true, "every ring goes by itself")
     }
 
+    /// Nobody should find out by their battery, or in a quiet train.
+    func testTheLandSoundsOnlyWhileItMovesAndOnlyWhereItMay() async throws {
+        let (controller, _) = try await shown(EmakiWalks.moon(334, count: 12) { walk, _ in walk.line = EmakiWalks.loop }), ambience = controller.ambience
+        let drop = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).wav")
+        try InkDrop.file(0).write(to: drop)
+        defer { try? FileManager.default.removeItem(at: drop) }
+        ambience.file = { _ in drop }
+        ambience.isAllowed = { false }
+        controller.glide(to: 1400) {}
+        try await wait(0.4)
+        XCTAssertNil(ambience.clock)
+        XCTAssertNil(ambience.player)
+        ambience.isAllowed = { true }
+        try await wait(0.5)
+        XCTAssertNotNil(ambience.player)
+        XCTAssertLessThan(ambience.player?.volume ?? 1, 0.14)
+        for _ in 0..<400 where ambience.clock != nil { try await wait(0.02) }
+        XCTAssertNil(ambience.clock)
+        XCTAssertNil(ambience.player)
+        XCTAssertFalse(AudioSessionCoordinator.shared._test_isConsumerActive("inkLand"))
+        ambience.drip(2)
+        XCTAssertTrue(AudioSessionCoordinator.shared._test_isConsumerActive("inkLand"))
+        for _ in 0..<150 where ambience.clock != nil { try await wait(0.02) }
+        XCTAssertFalse(AudioSessionCoordinator.shared._test_isConsumerActive("inkLand"), "a drop puts away what it needed, too")
+        controller.glide(to: 2600) {}
+        try await wait(0.5)
+        XCTAssertNotNil(ambience.player)
+        controller.calm.isInFront = false
+        XCTAssertNil(ambience.player)
+        XCTAssertNil(ambience.clock)
+    }
+
     func testWithoutWalksThereIsOnlyPath() async {
         let (controller, _) = await opened([], on: .path)
         XCTAssertEqual(controller.scroll.contentSize.height, window.bounds.height)

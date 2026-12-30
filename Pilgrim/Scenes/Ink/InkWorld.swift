@@ -90,6 +90,7 @@ final class InkWorld {
         controller.onOpenYears = { _ in }
         controller.onOpenSeals = {}
         controller.stroller.stop()
+        controller.ambience.stop()
         controller.stroller.recordings = { _ in [] }
     }
 }

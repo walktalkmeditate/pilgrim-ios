@@ -31,12 +31,16 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         }
     }
     private(set) lazy var stroller = InkStroller(self)
+    let ambience = InkAmbience()
     private var isLeaving = false, isCrossing = false
     /// What moves by itself, and whether it does now.
     var calm = InkCalm() {
         didSet {
             guard calm != oldValue else { return }
-            if !calm.isSeen { stroller.stop() }
+            if !calm.isSeen {
+                stroller.stop()
+                ambience.stop()
+            }
             // Whoever comes back to the land is there, although nobody touched it yet.
             if calm.isWanted, !oldValue.isWanted { calm.lastTouch = CACurrentMediaTime() }
             wake()
@@ -90,6 +94,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         friend.alpha = 0
         choices.didMove(toParent: self)
         stroller.lie(in: scroll, beside: view)
+        ambience.isSomeoneSpeaking = { [weak self] in self?.stroller.voice.player != nil }
         walker.onActivate = { [weak self] in
             guard let stroller = self?.stroller else { return }
             if stroller.stroll == nil { stroller.begin() } else { stroller.stop() }
@@ -161,9 +166,16 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
             calm.lastTouch = CACurrentMediaTime()
             branch.push((scroll.contentOffset.y - lastOffset) / scale)
             if ride == nil { touch() }
+            sound()
         }
         lastOffset = scroll.contentOffset.y
         lay()
+    }
+
+    /// Path is where somebody is about to set out, and it is silent.
+    private func sound() {
+        guard calm.isSeen, isInJournal, let land = laid?.land, let up = walkerUp else { return }
+        ambience.moved(to: InkSounds.at(up, on: land))
     }
 
     /// Walks are felt as they pass the middle of the screen, and gates and cairns have a touch of their own.

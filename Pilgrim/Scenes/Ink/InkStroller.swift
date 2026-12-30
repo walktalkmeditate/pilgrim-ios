@@ -81,6 +81,7 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
         last = CACurrentMediaTime()
         clock = InkRide(for: .infinity, rate: 20, of: self) { [weak self] _ in self?.sound() }
         answers.dot(at: land.edge(of: place.up), isFirst: true)
+        land.ambience.drip(0)
         if others.isEmpty { show(hint, "The only walk from here", over: land.y(place.up + place.half + 16), at: place.x * land.scale) }
     }
 
@@ -93,6 +94,7 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
             ring(others[index])
             answers.dot(at: land.edge(of: others[index].up), isFirst: false)
         }
+        if let last = answering.last { land.ambience.drip(last + 1) }
     }
 
     private func ring(_ place: InkLand.Place) {
@@ -103,7 +105,10 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
     func follow(_ place: InkLand.Place) {
         rest()
         guard let next = land.land?.next(after: place) else { return }
-        land.glide(to: next.up) { [weak self] in self?.ring(next) }
+        land.glide(to: next.up) { [weak self] in
+            self?.ring(next)
+            self?.land.ambience.drip(3)
+        }
     }
 
     private func rest() {
