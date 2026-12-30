@@ -215,6 +215,13 @@ final class InkPathTests: ScreenshotTestCase {
         share.tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 90))
         capture("film_2_share")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.386, dy: 0.4)).tap()
+        Thread.sleep(forTimeInterval: 3)
+        capture("film_3_saving")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for word in ["Allow", "Allow Full Access", "Add to Photos", "OK"] where springboard.buttons[word].exists { springboard.buttons[word].tap() }
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(app.state, .runningForeground, "saving it does not end the app")
     }
 
     func testAtNight() {

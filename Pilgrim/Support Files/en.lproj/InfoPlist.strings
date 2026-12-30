@@ -24,3 +24,4 @@
 "NSMotionUsageDescription" = "Pilgrim uses motion to count your steps and sense moments of stillness during walks. Motion data stays on your device.";
 "NSMicrophoneUsageDescription" = "Pilgrim uses the microphone to record voice notes during your walks";
 "NSPhotoLibraryUsageDescription" = "Pilgrim shows photos you took along your walking routes, gathered into a reliquary for each walk. Photos stay in Apple Photos and are only copied or shared when you explicitly include them in a shared walk or an exported data file.";
+"NSPhotoLibraryAddUsageDescription" = "Pilgrim adds a painting, a film or a seal to your photos when you save one. It asks for nothing else.";
