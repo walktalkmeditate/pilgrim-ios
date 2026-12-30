@@ -1,7 +1,9 @@
 # The Journal wakes: build plan
 
 **Spec:** `docs/superpowers/specs/2026-12-30-ink-journal-wakes-design.md`
-**Status:** Waiting for the owner's look. Nothing is built yet
+**Status:** Steps 1 to 6 are built on both phones on 2026-12-30, on local branches. Step 7 is under way: review, all tests, the two phones. Then the
+owner tries it. Decided on the way: the sign of a solstice is a word over the painting, because the phones write it differently. An Android encoder
+may leave out a picture or two, so up to three in a hundred may be missing from the file
 
 **Rules:** iPhone and Android together, step by step. With Ink off nothing changes, and a test holds that. Failing test first. Only made-up
 walks in fixtures. Every clock ends by itself, and one player for each kind of sound. Measured on the iPhone SE and the OnePlus.

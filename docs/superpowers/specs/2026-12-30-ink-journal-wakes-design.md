@@ -1,7 +1,7 @@
 # Ink: the Journal wakes
 
 **Date:** 2026-12-30
-**Status:** The owner approved the ideas and the moving study on 2026-12-30. This page waits for their look
+**Status:** Approved by the owner on 2026-12-30, after the moving study. Built on both phones, on branches
 **Ships in:** 2.3.0 with Ink, iPhone and Android together
 **Builds on:** `2026-12-28-ink-path-journal-design.md` and `2026-12-29-ink-water-and-home-design.md`. Same land, same brush
 **Study:** "Pilgrim, the Journal wakes", a private page with a made-up year. Speeds, darkness, hat and loudness are taken from it
@@ -27,7 +27,7 @@ held was used for anything else. With Ink off nothing changes.
 
 ## 2. The same water
 
-- Hold a lake or a stream: rings go out from it. Every other walk that went the same way answers with a ring and a dot at the edge of
+- Hold a lake or a stream, or the words under it: rings go out from it. Every other walk that went the same way answers with a ring and a dot at the edge of
   the page, one after another, each with a soft drop of sound.
 - Let go, and the land glides to the next older one. After the oldest it begins again at the newest. Far away it goes through mist and not
   past a year of land.
@@ -42,6 +42,7 @@ held was used for anything else. With Ink off nothing changes.
   for the intention. Without any there is only the line.
 - A light appears at every walk whose intention or written recordings have the word, and a small one at the edge of the page. The land
   goes to the nearest. Under a light stands the sentence with the word. "Next light" goes on to the next older one.
+- At dusk the walker lights a lantern of their own, and everything else that is written waits for the day.
 - Touching a light opens that walk. Coming back, it is still dusk. Touching the lantern again, or Back on Android, makes it day.
 - No walk has it: "The land stays dark."
 - Upper and lower case and accents do not matter. Archived walks have no words and never light up.
@@ -68,7 +69,8 @@ held was used for anything else. With Ink off nothing changes.
 - **It goes through the year's picture and not through the Journal itself.** This differs from the study. The study's year has 30 walks. A
   year with 280 is a land of about fifty screens, and in 30 seconds that would only be a blur. In the picture every moon has one range of hills
   and its largest water, so any year has the same calm pace.
-- Share makes a film file, 1080 by 1920, on the phone. "Share with words" adds walks and distance at the end, as on the picture. The file has
+- At the end mist rises from below, and the year stands in it.
+- Share makes a film file, 1080 by 1920, on the phone. A circle shows how far it is, and a touch gives it up. "Share with words" adds walks and distance at the end, as on the picture. The file has
   no sound, so that people can add their own. In the app the quiet sound goes with it.
 - From December 21 to January 6 there is light in the window of the house. No notice, no badge.
 - Reduced motion: the picture is offered first and the film only plays when it is asked for.
@@ -76,7 +78,8 @@ held was used for anything else. With Ink off nothing changes.
 ## 6. Solstices and equinoxes
 
 With Ink on these were missing. Now a walk on one of the four days has a low sun at the edge of the page. Its light falls across the trail in
-the app's color for that day, and beside it stands its sign: 春分, 夏至, 秋分 or 冬至. It is part of the painting. On the day itself the newest moon says
+the app's color for that day, and beside it stands its sign: 春分, 夏至, 秋分 or 冬至. The sun
+and its light are part of the painting. The sun stands still for three days, and only the first walk of them has it. On the day itself the newest moon says
 "Today the sun stands still" or "Today, day equals night" instead of "Still being painted". In the south the seasons are the other way
 around, as everywhere in the app. Screen readers say the name of the day with the walk.
 
