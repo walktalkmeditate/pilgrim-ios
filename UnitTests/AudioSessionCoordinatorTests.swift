@@ -89,6 +89,22 @@ final class AudioSessionCoordinatorTests: XCTestCase {
         XCTAssertTrue(spy.isActive)
     }
 
+    /// The silent switch silences it, but not what somebody asked to hear.
+    func testAmbientAlone_obeysTheSilentSwitch_andStandsBackForPlayback() {
+        coordinator.activate(for: .ambient, consumer: "ink")
+        XCTAssertEqual(spy.lastCategory, .ambient)
+        XCTAssertTrue(spy.isActive)
+        coordinator.activate(for: .playbackOnly, consumer: "bell")
+        XCTAssertEqual(spy.lastCategory, .playback)
+        coordinator.deactivate(consumer: "bell")
+        XCTAssertEqual(spy.lastCategory, .ambient)
+        coordinator.activate(for: .recordingOnly, consumer: "voiceRecording")
+        XCTAssertEqual(spy.lastCategory, .playAndRecord)
+        coordinator.deactivate(consumer: "voiceRecording")
+        coordinator.deactivate(consumer: "ink")
+        XCTAssertFalse(spy.isActive)
+    }
+
     func testTwoPlaybackConsumers_oneEnds_playbackStaysActive() {
         coordinator.activate(for: .playbackOnly, consumer: "soundscape")
         coordinator.activate(for: .playbackOnly, consumer: "bell")

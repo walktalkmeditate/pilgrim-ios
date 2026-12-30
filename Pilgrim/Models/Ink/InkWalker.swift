@@ -27,7 +27,7 @@ enum InkWalker {
         return frames.count == steps + seats + 1 ? frames : nil
     }
 
-    private static func light(on paper: InkPaper, isNight: Bool) -> EmakiPigment {
+    static func light(on paper: InkPaper, isNight: Bool) -> EmakiPigment {
         switch paper {
         case .light: isNight ? EmakiPigment(0.86, 0.9, 0.96) : .one
         case .dark: EmakiPigment(0.66, 0.68, 0.72)

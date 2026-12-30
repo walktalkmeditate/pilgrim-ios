@@ -113,9 +113,18 @@ final class InkPathLights: UIView {
     }
 }
 
+private final class InkFigure: UIImageView {
+    var onActivate: () -> Void = {}
+
+    override func accessibilityActivate() -> Bool {
+        onActivate()
+        return true
+    }
+}
+
 /// The one who walks. Their feet are where this view is put.
 final class InkWalkerView: UIView {
-    private let figure = UIImageView(), light = CAGradientLayer()
+    private let figure = InkFigure(), light = CAGradientLayer()
     private var frames: [CGImage] = [], shown = 0
     private var pace = 0.0
 
@@ -144,6 +153,8 @@ final class InkWalkerView: UIView {
     /// `height` in points, `lantern` from 0 to 1.
     func stand(_ height: CGFloat, lantern: Double) {
         let scale = height / InkWalker.height, size = CGSize(width: InkWalker.frame.width * scale, height: InkWalker.frame.height * scale)
+        // Around the feet, and large enough for all of them: VoiceOver finds nothing in a view without a size.
+        bounds = CGRect(x: -size.height, y: -size.height, width: size.height * 2, height: size.height * 2)
         figure.bounds.size = size
         figure.center = CGPoint(x: size.width / 2 - InkWalker.feet.x * scale, y: size.height / 2 - InkWalker.feet.y * scale)
         CATransaction.begin()
@@ -173,6 +184,33 @@ final class InkWalkerView: UIView {
 
     /// Standing at 0, and then further down to the ground.
     func sit(_ picture: Int) { draw(picture == 0 ? 0 : InkWalker.steps + picture) }
+
+    /// The pictures of the greeting come after all others, and only for the Journal.
+    func greet(_ picture: Int) {
+        if picture > 0 { turn(false) }
+        draw(picture == 0 ? 0 : InkWalker.steps + InkWalker.seats + picture)
+    }
+
+    func look(back isBack: Bool) { turn(isBack) }
+
+    // MARK: - For VoiceOver, in the Journal only
+
+    /// Holding means nothing there, so a double tap sends them off and stops them again.
+    var onActivate: () -> Void {
+        get { figure.onActivate }
+        set { figure.onActivate = newValue }
+    }
+
+    func speak(_ isWanted: Bool) {
+        figure.isAccessibilityElement = isWanted
+        figure.accessibilityTraits = .button
+        figure.accessibilityLabel = "The walker"
+        figure.accessibilityHint = "Walks along the trail into the past, or stops"
+        figure.accessibilityIdentifier = "ink_walker"
+    }
+
+    /// Where they are, large enough for a finger.
+    var body: CGRect { figure.frame.insetBy(dx: -4, dy: 0) }
 
     /// The same step as somebody else, a little behind them.
     func follow(_ other: InkWalkerView, behind: Int) {

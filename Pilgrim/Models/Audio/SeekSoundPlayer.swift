@@ -131,7 +131,7 @@ final class SeekSoundPlayer {
         switch coordinator.currentMode {
         case .recordingOnly, .recordAndPlay:
             return false
-        case .idle, .playbackOnly:
+        case .idle, .ambient, .playbackOnly:
             return true
         }
     }

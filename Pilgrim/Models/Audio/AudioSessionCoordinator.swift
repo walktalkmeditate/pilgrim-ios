@@ -40,6 +40,8 @@ final class AudioSessionCoordinator {
 
     enum Mode {
         case idle
+        /// Sound that nobody asked for: the phone's silent switch silences it.
+        case ambient
         case playbackOnly
         case recordingOnly
         case recordAndPlay
@@ -237,7 +239,8 @@ final class AudioSessionCoordinator {
     /// | live consumer modes                            | session state applied                  |
     /// |------------------------------------------------|----------------------------------------|
     /// | none                                           | inactive (idle)                        |
-    /// | playbackOnly only                              | .playback + .mixWithOthers             |
+    /// | ambient only                                   | .ambient                               |
+    /// | playbackOnly, with ambient or without          | .playback + .mixWithOthers             |
     /// | recordingOnly only                             | .playAndRecord (speaker, BT-HFP)       |
     /// | recordAndPlay, or recordingOnly + playbackOnly | .playAndRecord + all options           |
     ///
@@ -253,7 +256,7 @@ final class AudioSessionCoordinator {
         case (true, true): return .recordAndPlay
         case (true, false): return .recordingOnly
         case (false, true): return .playbackOnly
-        case (false, false): return .idle
+        case (false, false): return modes.contains(.ambient) ? .ambient : .idle
         }
     }
 
@@ -274,6 +277,9 @@ final class AudioSessionCoordinator {
             switch mode {
             case .idle:
                 try session.setActive(false, options: .notifyOthersOnDeactivation)
+            case .ambient:
+                try session.setCategory(.ambient, mode: .default, options: [])
+                try session.setActive(true, options: [])
             case .playbackOnly:
                 try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
                 try session.setActive(true, options: [])

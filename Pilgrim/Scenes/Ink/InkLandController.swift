@@ -20,21 +20,30 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
     /// From back to front.
     let painting = InkPathStage()
     private let lights = InkPathLights()
-    private let ground = UIView(), life = InkLifeView(), words = UIView(), walker = InkWalkerView(), friend = InkWalkerView(), clockMist = InkClockMist(), mist = UIView()
+    private let ground = UIView(), life = InkLifeView(), friend = InkWalkerView(), clockMist = InkClockMist(), mist = UIView()
+    let words = UIView(), walker = InkWalkerView()
     /// A ride keeps itself going until it is stopped, so none may be let go of while it runs.
-    private(set) var ride: InkRide? { didSet { if oldValue !== ride { oldValue?.stop() } } }
+    var ride: InkRide? {
+        didSet {
+            guard oldValue !== ride else { return }
+            oldValue?.stop()
+            stroller.rideChanged()
+        }
+    }
+    private(set) lazy var stroller = InkStroller(self)
     private var isLeaving = false, isCrossing = false
     /// What moves by itself, and whether it does now.
     var calm = InkCalm() {
         didSet {
             guard calm != oldValue else { return }
+            if !calm.isSeen { stroller.stop() }
             // Whoever comes back to the land is there, although nobody touched it yet.
             if calm.isWanted, !oldValue.isWanted { calm.lastTouch = CACurrentMediaTime() }
             wake()
         }
     }
     private(set) var beat: InkRide? { didSet { if oldValue !== beat { oldValue?.stop() } } }
-    private var strength = 0.0, lastBeat = 0.0, sitting = InkRest(), printed = 0.0, isLeft = false
+    private var strength = 0.0, lastBeat = 0.0, sitting = InkRest(), isLookingBack = false, printed = 0.0, isLeft = false
     /// Where on the land somebody was followed.
     private var honored: [Double] = []
     /// A finger is on the land.
@@ -80,6 +89,12 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         [ground, painting, lights, life, words, friend, walker, choices.view].forEach(scroll.addSubview)
         friend.alpha = 0
         choices.didMove(toParent: self)
+        stroller.lie(in: scroll)
+        walker.onActivate = { [weak self] in
+            guard let stroller = self?.stroller else { return }
+            if stroller.stroll == nil { stroller.begin() } else { stroller.stop() }
+        }
+        scroll.addGestureRecognizer(stroller.hold)
         view.addSubview(branch)
         branch.hasAir = { [weak self] in self?.strength ?? 0 > 0 }
         view.addSubview(clockMist)
@@ -190,7 +205,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
     private func settle() {
         guard let land = laid?.land, scale > 0 else { return }
         let edge = up(at: scroll.contentOffset.y + branch.bounds.height, land)
-        branch.settle(over: land.words.filter { $0.right > InkBranch.reach }.map { $0.bottom - edge...$0.top - edge })
+        branch.settle(over: (land.words + land.suns.map(\.sign)).filter { $0.right > InkBranch.reach }.map { $0.bottom - edge...$0.top - edge })
     }
 
     /// The first of two fingers moves the land already.
@@ -217,10 +232,11 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
     }
 
     /// How far the land has been moved up, on a page 1000 wide.
-    private var position: Double { scale > 0 ? scroll.contentOffset.y / scale : 0 }
+    var position: Double { scale > 0 ? scroll.contentOffset.y / scale : 0 }
 
     /// `isSeen` when the walker looks on. From Settings there is nothing to see of the way.
     func go(to side: Side, isSeen: Bool) {
+        if side != self.side { sitting.visit() }
         self.side = side
         calm.isOnPath = side == .path
         calm.lastTouch = CACurrentMediaTime()
@@ -290,7 +306,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         }
     }
 
-    private func arrive() {
+    func arrive() {
         settle()
         rest()
         guard let way else { return }
@@ -312,6 +328,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         choices.view.accessibilityElementsHidden = side == .journal
         words.accessibilityElementsHidden = side == .path
         branch.accessibilityElementsHidden = side == .path
+        walker.speak(side == .journal && laid?.land != nil)
     }
 
     // MARK: - What moves by itself
@@ -335,8 +352,13 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         if position < way.journal { lights.live(at: now, scale: scale, strength: strength) }
         let isMoving = scroll.isTracking || scroll.isDecelerating || ride != nil
         sitting.pass(seconds, isMoving: isMoving, isOnPath: position < way.journal * 0.9)
-        guard !isMoving else { return }
+        guard !isMoving, stroller.greeting.amount == 0 else { return }
         walker.sit(sitting.picture)
+        if sitting.isLookingBack != isLookingBack {
+            isLookingBack.toggle()
+            walker.look(back: isLookingBack)
+            if isLookingBack { stroller.looksBack() }
+        }
         walker.breathe(sin(now * 1.1))
         friend.follow(walker, behind: 0)
     }
@@ -382,9 +404,41 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         friend.follow(walker, behind: 3)
     }
 
+    // MARK: - For the one who strolls
+
+    var land: InkLand? { laid?.land }
+    var paper: InkPaper { journal.paper }
+    var isInJournal: Bool { way.map { position >= $0.journal * 0.9 } ?? false }
+    /// How high on the land the walker stands.
+    var walkerUp: Double? {
+        guard let way, let land else { return nil }
+        return up(at: way.walker(at: position) * scale, land)
+    }
+
+    func isWalker(at point: CGPoint) -> Bool { isInJournal && !walker.isHidden && walker.body.contains(walker.convert(point, from: scroll)) }
+
+    /// Gets them up from the ground. True once they stand.
+    func rise(_ seconds: Double) -> Bool {
+        sitting.pass(seconds, isMoving: true, isOnPath: false)
+        walker.sit(sitting.picture)
+        return sitting.picture == 0
+    }
+
+    func y(_ up: Double) -> CGFloat { land.map { y(up, $0) } ?? 0 }
+
+    /// Where nothing may glide the land changes behind a little mist.
+    func fade(to up: Double) {
+        guard let way, let land else { return }
+        let target = way.position(for: landTop / scale + land.height - up)
+        UIView.animate(withDuration: 0.35) { self.mist.alpha = 1 } completion: { _ in
+            self.scroll.contentOffset.y = target * self.scale
+            UIView.animate(withDuration: 0.45) { self.mist.alpha = 0 }
+        }
+    }
+
     // MARK: - Measures
 
-    private var scale: CGFloat { view.bounds.width / EmakiCanvas.w }
+    var scale: CGFloat { view.bounds.width / EmakiCanvas.w }
     private var room: InkToday.Room?
     private var clock: CGFloat { view.window?.safeAreaInsets.top ?? 0 }
 

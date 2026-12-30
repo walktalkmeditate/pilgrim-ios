@@ -117,9 +117,10 @@ struct InkCalm: Equatable {
     var isStill = false, isSaving = false
     var lastTouch = 0.0
 
-    var isWanted: Bool {
-        isOnScreen && covers.subtracting([isOnPath ? .openedWalk : .pathWalk]).isEmpty && isInFront && !isWalking && !isStill && !isSaving
-    }
+    /// Somebody looks at the land, and nothing lies over it.
+    var isSeen: Bool { isOnScreen && covers.subtracting([isOnPath ? .openedWalk : .pathWalk]).isEmpty && isInFront && !isWalking }
+
+    var isWanted: Bool { isSeen && !isStill && !isSaving }
 
     func isAwake(at time: Double) -> Bool { isWanted && time - lastTouch < Self.patience }
 
@@ -132,11 +133,18 @@ struct InkRest: Equatable {
     /// From standing to sitting.
     private(set) var depth = 0.0
     private var waited = 0.0
+    /// Before they sit down for the first time in a visit, they look back once. It says that they can be spoken to.
+    private var hasLookedBack = false
+    var isLookingBack: Bool { !hasLookedBack && (1.6...3).contains(waited) }
+
+    /// Somebody opens the Journal.
+    mutating func visit() { hasLookedBack = false }
 
     /// On Path they are about to set out, and do not sit.
     mutating func pass(_ seconds: Double, isMoving: Bool, isOnPath: Bool) {
         let isSettled = !isMoving && !isOnPath
         waited = isSettled ? waited + seconds : 0
+        if waited > 3 { hasLookedBack = true }
         depth = EmakiMath.clamp(depth + seconds * (waited > Self.patience ? 1.6 : -5))
     }
 

@@ -175,8 +175,10 @@ final class InkPath {
         let isNight = today.night > 0.5
         if let figures, figures == (today.paper, isNight) { return true }
         guard let below = await studio.walker(on: today.paper, isNight: false),
-              let here = isNight ? await studio.walker(on: today.paper, isNight: true) : below, !Task.isCancelled else { return false }
-        walker = (here, below)
+              let here = isNight ? await studio.walker(on: today.paper, isNight: true) : below,
+              let greeting = await studio.greeting(on: today.paper, isNight: false), !Task.isCancelled else { return false }
+        // Only in the Journal can they be held.
+        walker = (here, below + greeting)
         lantern = nil
         figures = (today.paper, isNight)
         return true

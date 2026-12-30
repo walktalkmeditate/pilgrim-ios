@@ -17,7 +17,9 @@ final class InkPathTests: ScreenshotTestCase {
             "--demo-mode", "-appearanceMode", paper,
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(textSize)", "-AppleLocale", "en_US", "-AppleLanguages", "(en-US)",
             // Or the stream plays through the speakers of whoever sits at this Mac.
-            "-soundsEnabled", "<false/>"
+            "-soundsEnabled", "<false/>",
+            // As on the first day.
+            "-inkStrolled", "<false/>", "-inkStrollHints", "<integer>0</integer>"
         ]
         if ink { app.launchArguments += ["-inkEnabled", "<true/>"] }
         app.launch()
@@ -116,6 +118,27 @@ final class InkPathTests: ScreenshotTestCase {
         app.buttons["ink_close_walk"].tap()
         XCTAssertTrue(app.buttons["goshuin_fab"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["ink_whole_walk"].exists)
+    }
+
+    /// Held, the walker takes off their hat, and let go they walk into the past until somebody touches the land.
+    func testTheWalkerIsHeldAndWalksIntoThePast() {
+        launch("light")
+        let walker = app.descendants(matching: .any)["ink_walker"].firstMatch, land = app.scrollViews["ink_journal"]
+        XCTAssertTrue(walker.waitForExistence(timeout: 5))
+        let sign = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ink_walk_'")).firstMatch, before = sign.frame.minY
+        walker.press(forDuration: 0.3)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(sign.frame.minY, before, accuracy: 1, "let go too soon")
+        walker.press(forDuration: 1.6)
+        Thread.sleep(forTimeInterval: 6)
+        XCTAssertLessThan(sign.frame.minY, before - 60)
+        capture("stroll_1")
+        land.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        let there = sign.frame.minY
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertEqual(sign.frame.minY, there, accuracy: 3, "a touch stops them")
+        XCTAssertTrue(walker.isHittable || walker.exists, "and opens no walk")
+        XCTAssertFalse(app.buttons["Close"].exists)
     }
 
     func testAtNight() {

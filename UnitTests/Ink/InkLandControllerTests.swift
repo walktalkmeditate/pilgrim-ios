@@ -92,6 +92,83 @@ final class InkLandControllerTests: XCTestCase {
         XCTAssertGreaterThan(places.count, 10, "it is a way, and not a jump")
     }
 
+    private func strolling(_ count: Int = 20) async throws -> InkLandController {
+        let (controller, _) = try await shown(EmakiWalks.moon(334, count: count) { walk, _ in (walk.line, walk.talkMinutes) = (EmakiWalks.loop, 3) })
+        controller.calm.isOnScreen = true
+        controller.stroller.begin()
+        return controller
+    }
+
+    private func assertAtRest(_ controller: InkLandController, _ why: String) {
+        XCTAssertNil(controller.stroller.stroll, why)
+        XCTAssertNil(controller.ride, why)
+        XCTAssertNil(controller.stroller.voice.player, why)
+        XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled, why)
+        XCTAssertTrue(controller.words.isUserInteractionEnabled, why)
+    }
+
+    func testTheWalkerWalksIntoThePastAndTheScreenStaysAwake() async throws {
+        let controller = try await strolling(), before = controller.scroll.contentOffset.y
+        XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
+        XCTAssertFalse(controller.words.isUserInteractionEnabled, "the touch that stops them opens no walk")
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertGreaterThan(controller.scroll.contentOffset.y, before + 8)
+        controller.stroller.stop()
+        assertAtRest(controller, "stopped")
+        XCTAssertEqual(controller.side, .journal)
+    }
+
+    /// Each of these must leave nothing running behind.
+    func testEverythingThatTakesTheLandAwayEndsTheStroll() async throws {
+        let ways: [(String, (InkLandController) -> Void)] = [
+            ("a finger", { $0.isTouched = { true } }), ("a pull", { $0.scrollViewWillBeginDragging($0.scroll) }),
+            ("another tab", { $0.go(to: .path, isSeen: false) }), ("an opened walk", { $0.calm.cover(.openedWalk, true) }),
+            ("the app is left", { $0.calm.isInFront = false }), ("a walk begins", { $0.calm.isWalking = true }), ("off the screen", { $0.calm.isOnScreen = false })
+        ]
+        for (why, end) in ways {
+            let controller = try await strolling()
+            try await Task.sleep(for: .milliseconds(80))
+            XCTAssertNotNil(controller.stroller.stroll, why)
+            end(controller)
+            try await Task.sleep(for: .milliseconds(120))
+            assertAtRest(controller, why)
+        }
+    }
+
+    func testTheStrollEndsAtTheHouse() async throws {
+        let controller = try await strolling(3), scroll = controller.scroll
+        controller.stroller.stop()
+        scroll.contentOffset.y = scroll.contentSize.height - scroll.bounds.height - 6
+        controller.stroller.begin()
+        for _ in 0..<150 where controller.stroller.stroll != nil { try await Task.sleep(for: .milliseconds(20)) }
+        assertAtRest(controller, "nobody goes on below the house")
+    }
+
+    func testWhatWasSaidIsReadWhereItWasSaid() async throws {
+        let controller = try await strolling()
+        controller.stroller.stop()
+        controller.stroller.isAllowed = { false }
+        var asked: [UUID] = []
+        controller.stroller.recordings = { asked.append($0); return [("", 12, "The ice is gone from the lake.")] }
+        controller.stroller.begin()
+        for _ in 0..<400 where asked.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(asked.count, 1)
+        let label = try XCTUnwrap(controller.scroll.subviews.compactMap { $0 as? UILabel }.first { $0.text == "The ice is gone from the lake." })
+        XCTAssertGreaterThan(label.frame.height, 10)
+        controller.stroller.stop()
+    }
+
+    func testHoldingTheWalkerTakesTheirHatOffAndLettingGoTooSoonPutsItBack() async throws {
+        let controller = try await strolling()
+        controller.stroller.stop()
+        controller.stroller.greet()
+        for _ in 0..<100 where !controller.stroller.greeting.isUnderstood { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(controller.stroller.greeting.isUnderstood)
+        controller.stroller.stop()
+        XCTAssertEqual(controller.stroller.greeting.amount, 0)
+        assertAtRest(controller, "let go")
+    }
+
     func testWithoutWalksThereIsOnlyPath() async {
         let (controller, _) = await opened([], on: .path)
         XCTAssertEqual(controller.scroll.contentSize.height, window.bounds.height)
