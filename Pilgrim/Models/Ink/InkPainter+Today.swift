@@ -177,10 +177,14 @@ extension EmakiCanvas {
     /// How much darker the land is at night.
     fileprivate static let dusk = 0.62
 
+    /// How dark the moon's own patches are. By day they would have the color of the sky, and one at its edge would look like a bite.
+    static func patches(night: Double) -> Double { EmakiMath.mix(0.04, 0.085, night) }
+
     func paintSky(of today: InkToday) {
         let start = self.top, far = today.horizon
         let light = EmakiLight.at(sun: today.sunElevation), ground = EmakiGround.on(day: today.dayOfYear), noise = EmakiNoise.shared
         let day = EmakiMath.smoothstep(-12, -2, today.sunElevation), radius = today.moonRadius, moon = InkMoonDisc(today)
+        let patches = Self.patches(night: today.night)
         let high = light.high.blended(ground.high, 0.45 * day), low = EmakiInk.clean(light.low.blended(ground.air, 0.5 * day + 0.1))
         rows(EmakiMath.span(-start, far * 1.25 - start, limit: Self.height)) { row in
             let y = Double(row) + start
@@ -194,7 +198,7 @@ extension EmakiCanvas {
                 glow *= 1 - halo * 0.4
                 let lit = moon.light(x, y)
                 if lit > 0 {
-                    wash = EmakiMath.mix(wash, 0.015 + EmakiMath.smoothstep(0.46, 0.72, noise.fractal(x * 0.02 + 3, y * 0.02 + 9)) * 0.085, lit)
+                    wash = EmakiMath.mix(wash, 0.015 + EmakiMath.smoothstep(0.46, 0.72, noise.fractal(x * 0.02 + 3, y * 0.02 + 9)) * patches, lit)
                     glow *= 1 - lit
                 }
                 self.ink(row * Self.width + column, wash, high)

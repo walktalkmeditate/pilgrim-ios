@@ -89,7 +89,8 @@ extension InkPainter {
     static func wholeMoon() -> CGImage? {
         let radius = 100.0, middle = 105.0
         let disc = InkCutOut.image(.init(x0: 0, y0: 0, x1: middle * 2, y1: middle * 2)) { stage in
-            let canvas = stage.canvas, noise = EmakiNoise.shared
+            // One picture for every hour, so as faint as by day.
+            let canvas = stage.canvas, noise = EmakiNoise.shared, patches = EmakiCanvas.patches(night: 0)
             canvas.rows(0..<Int(middle * 2)) { row in
                 for column in 0..<Int(middle * 2) {
                     let x = Double(column), y = Double(row), away = hypot(x - middle, y - middle), ragged = noise(x * 0.05, y * 0.05) - 0.5
@@ -97,7 +98,7 @@ extension InkPainter {
                     guard lit > 0 else { continue }
                     let index = row * EmakiCanvas.width + column
                     canvas.lift(index, lit, paper)
-                    canvas.ink(index, lit * (0.015 + EmakiMath.smoothstep(0.46, 0.72, noise.fractal(x * 0.02 + 3, y * 0.02 + 9)) * 0.085), .indigo)
+                    canvas.ink(index, lit * (0.015 + EmakiMath.smoothstep(0.46, 0.72, noise.fractal(x * 0.02 + 3, y * 0.02 + 9)) * patches), .indigo)
                 }
             }
         }
