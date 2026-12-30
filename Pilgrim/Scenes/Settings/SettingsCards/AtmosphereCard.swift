@@ -12,6 +12,7 @@ struct AtmosphereCard: View {
     @State private var inkEnabled = UserPreferences.inkEnabled.value
     @State private var soundsEnabled = UserPreferences.soundsEnabled.value
     @State private var modeCancellable: AnyCancellable?
+    @State private var isHomeShown = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Constants.UI.Padding.small) {
@@ -31,6 +32,13 @@ struct AtmosphereCard: View {
             }
             .accessibilityIdentifier("ink_toggle")
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { inkRow = $0 }
+
+            if let inkPaper {
+                Button { isHomeShown = true } label: { settingNavRow(label: "Path on your home screen") }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("ink_home_row")
+                    .sheet(isPresented: $isHomeShown) { InkHomeGuide(paper: inkPaper) }
+            }
 
             Divider()
 

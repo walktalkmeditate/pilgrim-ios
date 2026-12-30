@@ -147,7 +147,7 @@ final class InkSittingView: UIView {
         guard shown !== image.map({ $0 as AnyObject }) else { return }
         // The first one comes out of the paper, and with the evening one goes over into the next so slowly that nobody sees it.
         let fade = CATransition()
-        (fade.type, fade.duration) = (.fade, shown == nil || image == nil ? 1.2 : 60)
+        (fade.type, fade.duration) = (.fade, shown == nil || image == nil ? 1.2 : InkSittingPlace.fading)
         land.add(fade, forKey: "light")
         walker.add(fade, forKey: "light")
         (land.contents, walker.contents) = (image, image == nil ? nil : figure)

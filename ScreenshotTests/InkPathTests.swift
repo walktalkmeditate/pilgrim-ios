@@ -222,6 +222,83 @@ final class InkPathTests: ScreenshotTestCase {
         capture("path_9_remembered")
     }
 
+    /// The widget in its three sizes, put on a home screen of its own.
+    func testPathOnTheHomeScreen() {
+        launch("system")
+        // All of it is painted while the app is open.
+        Thread.sleep(forTimeInterval: 25)
+        XCUIDevice.shared.press(.home)
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for (number, size) in ["small", "medium", "large"].enumerated() {
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2)
+            let edit = home.buttons["Edit"].firstMatch
+            XCTAssertTrue(edit.waitForExistence(timeout: 5))
+            edit.tap()
+            home.buttons["Add Widget"].firstMatch.tap()
+            let search = home.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 10))
+            search.tap()
+            search.typeText("Pilgrim")
+            let found = home.staticTexts["Pilgrim"].firstMatch
+            XCTAssertTrue(found.waitForExistence(timeout: 10))
+            found.tap()
+            Thread.sleep(forTimeInterval: 2)
+            for _ in 0..<number { home.swipeLeft() }
+            Thread.sleep(forTimeInterval: 2)
+            capture("home_gallery_\(size)")
+            let screen = XCUIScreen.main.screenshot()
+            try? screen.pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/pilgrim-screenshots/home_gallery_\(size).png"))
+            home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap()
+            Thread.sleep(forTimeInterval: 2)
+            XCUIDevice.shared.press(.home)
+            Thread.sleep(forTimeInterval: 2)
+        }
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/pilgrim-screenshots/home_all.png"))
+    }
+
+    private func saveScreen(_ name: String) {
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/pilgrim-screenshots/\(name).png"))
+    }
+
+    /// After the test above, which leaves the widgets where they are.
+    func testTheWidgetAnswersAndLetsTheWalkerGo() {
+        launch("light")
+        Thread.sleep(forTimeInterval: 12)
+        XCUIDevice.shared.press(.home)
+        // The made-up walks have one on this day a year ago, so the lake leads to it.
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard"), lake = home.buttons["A walk on this day in another year"].firstMatch
+        XCTAssertTrue(lake.waitForExistence(timeout: 10))
+        lake.tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(app.buttons["ink_whole_walk"].waitForExistence(timeout: 15), "the lantern opens its walk")
+        app.buttons["ink_close_walk"].tap()
+        XCTAssertTrue(startWalk(prefix: "home_"))
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        saveScreen("home_away")
+        app.activate()
+        endWalk(app.buttons["End"].firstMatch)
+        Thread.sleep(forTimeInterval: 4)
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        saveScreen("home_back")
+    }
+
+    func testTheWayToTheWidgetIsInSettings() {
+        launch("light")
+        tapTab("Settings")
+        let row = app.buttons["ink_home_row"].firstMatch
+        for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
+        capture("home_row")
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Path on your home screen"].waitForExistence(timeout: 5))
+        for number in 0..<3 {
+            Thread.sleep(forTimeInterval: number == 0 ? 6 : 5)
+            capture("home_guide_\(number)")
+        }
+        app.buttons["Done"].firstMatch.tap()
+    }
+
     private func sit(on paper: String, _ look: () -> Void) {
         launch(paper)
         XCTAssertTrue(startWalk(prefix: "sit_"))

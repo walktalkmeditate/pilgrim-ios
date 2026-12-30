@@ -25,6 +25,7 @@ final class EmakiStudioFakes: @unchecked Sendable {
     /// Single walks, and whether they were painted without what they brought.
     private(set) var scenes: [Bool] = []
     private(set) var sittings: [InkSitting] = []
+    private(set) var homes: [InkHomeScene] = []
     var fails = false
     private(set) var known: [Int] = []
 
@@ -65,6 +66,10 @@ final class EmakiStudioFakes: @unchecked Sendable {
             },
             paintSitting: { [self] sitting in
                 sittings.append(sitting)
+                return EmakiWork.isWanted() && !fails ? EmakiSample.painting().image : nil
+            },
+            paintHome: { [self] home in
+                homes.append(home)
                 return EmakiWork.isWanted() && !fails ? EmakiSample.painting().image : nil
             }))
     }

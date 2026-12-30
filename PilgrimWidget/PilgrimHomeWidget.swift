@@ -8,10 +8,10 @@
 //  the Home Screen widget gallery, otherwise "Add Widget" flow has
 //  no Pilgrim option and the app is flagged as incomplete.
 //
-//  Beyond unblocking review, this is a quiet piece of daily presence
-//  — a short walking mantra that rotates once per day, matching the
-//  app's wabi-sabi aesthetic. No data sharing required, no App Group,
-//  no CoreStore dependency.
+//  Beyond unblocking review, this is a quiet piece of daily presence:
+//  with Ink on it is Path itself, from pictures the app leaves in the
+//  App Group (see InkHome.swift). Otherwise, or until the app has
+//  painted, a short walking mantra that rotates once per day.
 //
 //  Pilgrim
 //  Copyright (C) 2025-2026 Walk Talk Meditate contributors
@@ -36,9 +36,10 @@ struct PilgrimHomeWidget: Widget {
                     Self.parchment
                 }
         }
+        .contentMarginsDisabled()
         .configurationDisplayName("Pilgrim")
-        .description("A quiet mantra for your walk.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("With Ink on, your own painted land by the hour. Otherwise a quiet mantra for your walk.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 
     // MARK: - Adaptive colors
@@ -75,6 +76,8 @@ struct PilgrimHomeWidget: Widget {
 struct PilgrimHomeEntry: TimelineEntry {
     let date: Date
     let phrase: String
+    var note = InkHomeNote()
+    var rings = 0
 }
 
 // MARK: - Timeline Provider
@@ -108,10 +111,23 @@ struct PilgrimHomeProvider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (PilgrimHomeEntry) -> Void) {
         let now = Date()
-        completion(PilgrimHomeEntry(date: now, phrase: Self.phrase(for: now)))
+        completion(entry(at: now))
+    }
+
+    private func entry(at date: Date) -> PilgrimHomeEntry {
+        PilgrimHomeEntry(date: date, phrase: Self.phrase(for: date), note: InkHomeShelf.standard.note, rings: InkHomeShelf.standard.rings)
+    }
+
+    /// Now, and then every full hour for half a day. The system asks again when they run out.
+    static func hours(from now: Date, note: InkHomeNote, rings: Int) -> Timeline<PilgrimHomeEntry> {
+        let hour = Calendar.current.dateInterval(of: .hour, for: now)?.start ?? now
+        let dates = [now] + (1...12).map { hour.addingTimeInterval(Double($0) * 3600) }
+        return Timeline(entries: dates.map { PilgrimHomeEntry(date: $0, phrase: phrase(for: $0), note: note, rings: rings) }, policy: .atEnd)
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<PilgrimHomeEntry>) -> Void) {
+        let shelf = InkHomeShelf.standard
+        guard !shelf.note.isOn else { return completion(Self.hours(from: Date(), note: shelf.note, rings: shelf.rings)) }
         // Emit one entry per day at local midnight, seven days ahead.
         // System schedules view updates at the entry boundaries. Policy
         // .after(endOfWeek) tells WidgetKit to request a fresh timeline
@@ -137,7 +153,23 @@ struct PilgrimHomeWidgetView: View {
     let entry: PilgrimHomeEntry
     @Environment(\.widgetFamily) private var family
 
+    private var size: InkHomeSize {
+        switch family {
+        case .systemSmall: .small
+        case .systemMedium: .medium
+        default: .large
+        }
+    }
+
     var body: some View {
+        if InkHomeView.isReady(entry.note, size) {
+            InkHomeView(moment: InkHomeMoment(at: entry.date, entry.note), note: entry.note, rings: entry.rings, size: size)
+        } else {
+            mantra.padding()
+        }
+    }
+
+    private var mantra: some View {
         VStack(spacing: family == .systemMedium ? 12 : 10) {
             Image(systemName: "figure.walk")
                 .font(.system(size: family == .systemMedium ? 32 : 26, weight: .light))

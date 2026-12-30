@@ -24,18 +24,26 @@ final class InkSittingPlace {
     private let here: (latitude: Double, longitude: Double)?
     private let studio: EmakiStudio
     private let now: () -> Date
+    private let pause: (Double) async throws -> Void
 
-    init(near here: (latitude: Double, longitude: Double)?, studio: EmakiStudio = .shared, now: @escaping () -> Date = Date.init) {
-        (self.here, self.studio, self.now) = (here, studio, now)
+    init(
+        near here: (latitude: Double, longitude: Double)?, studio: EmakiStudio = .shared, now: @escaping () -> Date = Date.init,
+        pause: @escaping (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
+    ) {
+        (self.here, self.studio, self.now, self.pause) = (here, studio, now, pause)
     }
 
-    /// Above the words the land is dark at night on every paper.
-    var isDark: Bool { image == nil ? sitting?.paper != .light : sitting?.land.isDarkBelow ?? false }
+    /// How long the evening takes to go over into the next painting.
+    static let fading = 60.0
+    /// The words change with the land they stand on, and not before it has.
+    private(set) var isDark = false
+    private(set) var isDarkAbove = false
 
     func open(on paper: InkPaper, tall: Double) async {
         guard sitting?.paper != paper || sitting?.tall != tall else { return }
         // On another paper it is another painting, and the words are already in another color.
         image = nil
+        (isDark, isDarkAbove) = (paper != .light, paper != .light)
         if sitting == nil {
             let first = place(on: paper, tall: tall)
             sitting = first
@@ -59,7 +67,11 @@ final class InkSittingPlace {
         defer { isPainting = false }
         sitting = image == nil ? next : sitting
         guard let painted = await studio.image(of: next), let figures = await studio.figures(for: next), !Task.isCancelled else { return }
+        let isFirst = image == nil
         (sitting, image, walker, moon, paintedAt) = (next, painted, figures.walker, figures.moon, now())
+        if !isFirst { try? await pause(Self.fading / 2) }
+        guard sitting == next else { return }
+        (isDark, isDarkAbove) = (next.land.isDarkBelow, next.land.isDarkAbove)
     }
 
     private func place(on paper: InkPaper, tall: Double) -> InkSitting {

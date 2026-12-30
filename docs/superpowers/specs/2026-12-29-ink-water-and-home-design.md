@@ -33,8 +33,8 @@ minute, never three.
 
 ## 2. The widget, on both phones
 
-The same small painting on both: hour, moon, season, the weather of the last walk, the largest water of this moon and what the last walk
-left there. No words, no numbers.
+The same small painting on both: hour, moon, season, the largest water of this moon and what the last walk left there. No words, no
+numbers. No rain or snow from the last walk either: a picture may stay for weeks, and yesterday's rain must not stay with it.
 
 - **The walker walks through the day.** Far away at dawn, close at dusk. After dark they sit by the water.
 - **Nothing to set up.** The Pilgrim widget people already have becomes the painting when Ink is on, and is as today when Ink is off.
@@ -44,14 +44,16 @@ left there. No words, no numbers.
 - **Movement**, *added:* when the hour changes, the walker takes their steps and the light fades over, if somebody is looking.
 - **The walker goes with you**, *added:* during a walk there are only footprints leading away along the trail. After the walk they are back, beside
   what it left there. The same on the wallpaper.
-- **A lantern on the water**, *added:* on a day somebody walked in another year. Tapping it opens that walk. The same on the wallpaper, where it only floats.
+- **A lantern on the water**, *added:* on a day somebody walked in another year. The whole lake then leads to that walk,
+  because the lantern is too small for a finger, and there are no rings that day. The same on the wallpaper, where it only floats.
 - **Sizes:** small, medium and large. The new tall size of iOS 27 waits until the app is built for iOS 27.
 - **Tinted and clear home screens** on iPhone show the painting in one color. It must still read there.
 
 **How it stays right for weeks without opening the app.** The app paints the land in six lights without moon or walker, for the sizes in
 use, and keeps them where the widget can read them. The widget puts tonight's moon and the walker on top and changes once an hour. The
 widget never paints, because an iPhone widget has too little memory for it. New paintings come after a walk, when a new moon begins, and
-when the app is opened in another season or theme. Until the app has painted, the widget shows a painting that ships with the app.
+when the app is opened in another season or theme. For somebody without the widget only one light by day and one at night are painted,
+and all six once they look at how to add it. Until the app has painted anything, the widget is the one from before Ink.
 
 **Private:** the pictures stay on the phone. The shared folder holds pictures and a place rounded to one degree for sunrise. When a walk is
 deleted or archived, pictures that show it are removed at once, by the same edition check as everywhere else.

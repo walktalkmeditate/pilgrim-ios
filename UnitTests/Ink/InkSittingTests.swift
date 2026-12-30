@@ -165,7 +165,14 @@ final class InkSittingPlaceTests: XCTestCase {
 
     override func tearDown() async throws { fakes.files.clean() }
 
-    private func place(_ studio: EmakiStudio) -> InkSittingPlace { InkSittingPlace(near: (40, 0), studio: studio) { self.clock } }
+    private var whilePausing: (InkSittingPlace) -> Void = { _ in }
+
+    private func place(_ studio: EmakiStudio) -> InkSittingPlace {
+        var place: InkSittingPlace?
+        let made = InkSittingPlace(near: (40, 0), studio: studio, now: { self.clock }, pause: { _ in if let place { self.whilePausing(place) } })
+        place = made
+        return made
+    }
 
     /// The studio rests for the length of a walk, and this is the one thing it gets up for.
     func testItIsPaintedDuringAWalk() async {
@@ -196,6 +203,20 @@ final class InkSittingPlaceTests: XCTestCase {
         XCTAssertNil(place.image)
         XCTAssertNotNil(place.moon)
         XCTAssertNotNil(place.sitting, "the breath needs a place all the same")
+    }
+
+    /// Light words on land that is still light could not be read.
+    func testTheWordsTurnLightOnlyOnceTheLandIsDark() async {
+        clock = EmakiWalks.hour(16.5, day: 10, of: 334)
+        let place = place(fakes.studio())
+        await place.open(on: .light, tall: 2174)
+        XCTAssertFalse(place.isDark)
+        var before: Bool?
+        whilePausing = { before = $0.isDark }
+        clock += 3 * 3600
+        await place.look()
+        XCTAssertEqual(before, false, "while the land still fades")
+        XCTAssertTrue(place.isDark)
     }
 
     func testItFollowsTheEveningButNotEveryMinute() async {

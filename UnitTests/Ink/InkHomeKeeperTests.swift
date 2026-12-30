@@ -1,0 +1,139 @@
+import XCTest
+@testable import Pilgrim
+
+@MainActor
+final class InkHomeKeeperTests: XCTestCase {
+    private var fakes: EmakiStudioFakes!
+    private var shelf: InkHomeShelf!
+    private var reloads = 0
+    private let now = EmakiWalks.hour(12, day: 5, of: 334)
+
+    override func setUp() async throws {
+        fakes = EmakiStudioFakes()
+        shelf = InkHomeShelf(folder: URL.temporaryDirectory.appending(path: "home-\(UUID().uuidString)"))
+        fakes.walks = EmakiWalks.moon(334, count: 3) { walk, _ in walk.line = EmakiWalks.loop }
+        reloads = 0
+    }
+
+    override func tearDown() async throws {
+        fakes.files.clean()
+        if let folder = shelf.folder { try? FileManager.default.removeItem(at: folder) }
+    }
+
+    private func keeper(_ studio: EmakiStudio, sizes: Set<InkHomeSize> = Set(InkHomeSize.allCases)) -> InkHomeKeeper {
+        InkHomeKeeper(shelf: shelf, studio: studio, now: { self.now }, sizes: { sizes }, reload: { self.reloads += 1 })
+    }
+
+    private func refresh(_ keeper: InkHomeKeeper, _ studio: EmakiStudio, papers: (InkPaper, InkPaper) = (.light, .light)) async throws {
+        let roll = try await studio.open(now: now)
+        keeper.refresh(roll, on: InkLand(roll.book), papers: papers)
+        await keeper.finish()
+    }
+
+    func testEverySizeInEveryLightAndOnlyOnce() async throws {
+        let studio = fakes.studio(), keeper = keeper(studio)
+        try await refresh(keeper, studio)
+        XCTAssertEqual(fakes.homes.count, 18)
+        XCTAssertEqual(Set(fakes.homes.prefix(3).map(\.light)).count, 1, "all sizes in the light it is now first")
+        let note = shelf.note
+        XCTAssertTrue(note.isOn)
+        XCTAssertEqual(shelf.lights(.small, "light", land: note.land), Set(InkHomeLight.allCases))
+        XCTAssertEqual(note.latitude, 40)
+        let before = reloads
+        try await refresh(keeper, studio)
+        XCTAssertEqual(fakes.homes.count, 18, "nothing has changed")
+        XCTAssertEqual(reloads, before)
+    }
+
+    func testAPhoneThatGoesDarkHasBothPapers() async throws {
+        let studio = fakes.studio(), keeper = keeper(studio, sizes: [.small])
+        try await refresh(keeper, studio, papers: (.light, .dark))
+        XCTAssertEqual(shelf.lights(.small, "dark", land: shelf.note.land), Set(InkHomeLight.allCases))
+        XCTAssertEqual([shelf.note.paper, shelf.note.darkPaper], ["light", "dark"])
+    }
+
+    /// Whoever adds the widget tomorrow finds their own land at once.
+    func testWithoutAWidgetThereIsOneLightForTheDayAndOneForTheNight() async throws {
+        let studio = fakes.studio(), keeper = keeper(studio, sizes: [])
+        try await refresh(keeper, studio)
+        for size in InkHomeSize.allCases { XCTAssertEqual(shelf.lights(size, "light", land: shelf.note.land), [.day, .night]) }
+        XCTAssertTrue(shelf.note.isOn)
+    }
+
+    func testANewWalkBringsAnotherLandAndTheOldPicturesGo() async throws {
+        let studio = fakes.studio(), keeper = keeper(studio, sizes: [])
+        try await refresh(keeper, studio)
+        let before = shelf.note.land
+        fakes.walks.append(EmakiWalks.walk(EmakiWalks.hour(9, day: 4, of: 334)) { ($0.line, $0.km, $0.mark) = (EmakiWalks.loop, 9, .transformative) })
+        try await refresh(keeper, studio)
+        XCTAssertNotEqual(shelf.note.land, before)
+        XCTAssertFalse(shelf.names.contains { $0.hasPrefix(before) })
+    }
+
+    func testAWalkThatIsForgottenIsGoneFromTheHomeScreenToo() async throws {
+        let folder = URL.temporaryDirectory.appending(path: "shelf-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let emaki = EmakiShelf(folder: folder, ledgerFile: EmakiLedgerFile(url: folder.appending(path: "ledger.json")), home: shelf)
+        let studio = fakes.studio()
+        try await refresh(keeper(studio), studio)
+        XCTAssertFalse(shelf.names.isEmpty)
+        emaki.forget(walksFrom: [now])
+        XCTAssertTrue(shelf.names.isEmpty)
+    }
+
+    func testNothingFromBeforeAWalkWasForgottenIsKept() async throws {
+        let studio = fakes.studio(), keeper = keeper(studio), roll = try await studio.open(now: now)
+        fakes.shelf.forget(walksFrom: [now])
+        keeper.refresh(roll, on: InkLand(roll.book), papers: (.light, .light))
+        await keeper.finish()
+        XCTAssertTrue(shelf.names.isEmpty)
+    }
+
+    func testAPaintingThatFailsLeavesTheWidgetAsItWas() async throws {
+        fakes.fails = true
+        let studio = fakes.studio(), keeper = keeper(studio)
+        try await refresh(keeper, studio)
+        XCTAssertFalse(shelf.note.isOn)
+        XCTAssertEqual(reloads, 0)
+    }
+
+    func testTheWalkerIsAwayForTheLengthOfAWalk() {
+        let keeper = keeper(fakes.studio())
+        keeper.walk(true)
+        XCTAssertEqual(shelf.note.walkingSince, now)
+        keeper.walk(true)
+        XCTAssertEqual(reloads, 1)
+        keeper.walk(false)
+        XCTAssertNil(shelf.note.walkingSince)
+        XCTAssertEqual(reloads, 2)
+    }
+
+    func testInkOffIsOffAtOnce() async throws {
+        let studio = fakes.studio(), keeper = keeper(studio, sizes: [])
+        try await refresh(keeper, studio)
+        keeper.turnOff()
+        XCTAssertFalse(shelf.note.isOn)
+        let before = reloads
+        keeper.turnOff()
+        XCTAssertEqual(reloads, before)
+    }
+
+    func testLanternsForTheComingDays() {
+        let calendar = InkYear.calendar, lastYear = calendar.date(byAdding: .year, value: -1, to: now)!, soon = calendar.date(byAdding: .day, value: 3, to: lastYear)!
+        let walks = [EmakiWalks.walk(soon), EmakiWalks.walk(calendar.date(byAdding: .day, value: 200, to: lastYear)!)]
+        let parts = calendar.dateComponents([.month, .day], from: soon)
+        XCTAssertEqual(InkHomeKeeper.lanterns(walks, from: now), [InkHomeMoment.day(parts.month!, parts.day!): walks[0].id])
+    }
+
+    func testEverySizeIsPaintedAsLargeAsItMayBe() throws {
+        let walk = EmakiBook.painted(EmakiWalks.walk(now) { $0.line = EmakiWalks.loop }, at: 0, sun: 12) { _ in nil }
+        for size in InkHomeSize.allCases {
+            let scene = InkHomeScene(
+                land: .init(dayOfYear: 280, water: walk, mark: .init(trace: InkTrace(kind: .redTree), seed: 3)), size: size, paper: .dark, light: .dusk)
+            let image = try XCTUnwrap(InkPainter.paint(scene))
+            XCTAssertEqual(image.width, size.pixels)
+            XCTAssertLessThan(image.width * image.height, 718_080, "the system refuses larger ones")
+        }
+        XCTAssertNotNil(InkPainter.wholeMoon())
+    }
+}

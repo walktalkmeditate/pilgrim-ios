@@ -40,6 +40,7 @@ actor EmakiStudio {
         var paintScene: @Sendable (InkScene, _ isBare: Bool) -> CGImage? = { InkPainter.paint($0, isBare: $1) }
         var paintToday: @Sendable (InkToday, Int) -> CGImage? = { InkPainter.paint($0, window: $1) }
         var paintSitting: @Sendable (InkSitting) -> CGImage? = { InkPainter.paint($0) }
+        var paintHome: @Sendable (InkHomeScene) -> CGImage? = { InkPainter.paint($0) }
         var isShared: @Sendable (UUID) -> Bool = { ShareService.cachedShare(for: $0).map { !$0.isExpired } ?? false }
 
         static let standard = Sources(
@@ -171,6 +172,15 @@ actor EmakiStudio {
             guard EmakiWork.isWanted(), edition == shelf.edition, let image = sources.paintPage(page), edition == shelf.edition else { return nil }
             return image
         }
+    }
+
+    /// The land for the home screen, in one light. Nil when it is no longer wanted.
+    func image(of home: InkHomeScene) -> CGImage? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? sources.paintHome(home) : nil }
+    }
+
+    func wholeMoon() -> CGImage? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? InkPainter.wholeMoon() : nil }
     }
 
     func lantern(isDark: Bool) -> CGImage? {

@@ -280,7 +280,7 @@ struct MeditationView: View {
                     if let name {
                         Text(name)
                             .font(.custom("CormorantGaramond-SemiBold", size: 21, relativeTo: .body))
-                            .foregroundColor(Color(uiColor: InkColors.ink(place.sitting?.land.isDarkAbove == true ? .dark : .light)))
+                            .foregroundColor(Color(uiColor: InkColors.ink(place.isDarkAbove ? .dark : .light)))
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 24)
                             .padding(.top, UIScreen.main.bounds.height * 0.1)
