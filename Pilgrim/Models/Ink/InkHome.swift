@@ -131,6 +131,8 @@ struct InkHomeNote: Codable, Equatable, Sendable {
     var isSouthern = false
     /// Which pictures belong together. Another land has another.
     var land = ""
+    /// Whether there is a lake to touch.
+    var hasWater = false
     /// When the walk began that is on now.
     var walkingSince: Date?
     /// Somebody has looked at how to add the widget, so every size is painted before it is there.
@@ -225,7 +227,7 @@ final class InkHomeShelf: @unchecked Sendable {
         remove(folder?.appending(path: "Land"))
         wished = nil
         var note = note
-        (note.land, note.lanterns, note.latitude, note.longitude) = ("", [:], nil, nil)
+        (note.land, note.hasWater, note.lanterns, note.latitude, note.longitude) = ("", false, [:], nil, nil)
         self.note = note
     }
 

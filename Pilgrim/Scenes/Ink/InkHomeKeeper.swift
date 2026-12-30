@@ -80,7 +80,7 @@ final class InkHomeKeeper {
             }
             // From the first light on there is something to show in every size that is on the home screen.
             if !isNoted, shown.isEmpty ? light == .day || light == .night : true {
-                note(roll, last, papers, key)
+                note(roll, last, papers, key, hasWater: scene.water != nil)
                 isNoted = true
             }
         }
@@ -88,10 +88,11 @@ final class InkHomeKeeper {
         if isPainted { reload() }
     }
 
-    private func note(_ roll: EmakiRoll, _ last: EmakiWalk?, _ papers: (InkPaper, InkPaper), _ key: String) {
+    private func note(_ roll: EmakiRoll, _ last: EmakiWalk?, _ papers: (InkPaper, InkPaper), _ key: String, hasWater: Bool) {
         var note = shelf.note
         let before = note
         (note.isOn, note.paper, note.darkPaper, note.land) = (true, papers.0.rawValue, papers.1.rawValue, key)
+        note.hasWater = hasWater
         (note.latitude, note.longitude) = (last?.latitude?.rounded(), last?.longitude?.rounded())
         note.isSouthern = last?.latitude.map { $0 < 0 } ?? (Hemisphere.current == .southern)
         note.lanterns = Self.lanterns(roll.book.walks, from: now())

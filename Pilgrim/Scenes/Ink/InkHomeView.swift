@@ -66,7 +66,7 @@ struct InkHomeView: View {
                 moon(scale)
                 if moment.walker == .away { footprints(scale) }
                 if moment.lantern != nil { lantern(scale) }
-                water(scale)
+                if note.hasWater || moment.lantern != nil { water(scale) }
                 walker(scale)
             }
             .frame(width: 1000 * scale, height: size.tall * scale, alignment: .topLeading)
@@ -152,18 +152,8 @@ struct InkHomeView: View {
     private func water(_ scale: CGFloat) -> some View {
         let lake = size.lake, tall = lake.width * lake.tilt
         return ZStack {
-            // It grows until it has passed the shore, and nothing beyond the shore is drawn. A widget knows only the system's own
-            // transitions, and none of them could let it fade on its way.
-            ZStack {
-                Ellipse()
-                    .stroke(.white.opacity(0.8), lineWidth: 1)
-                    .frame(width: lake.width * 1.1 * scale, height: tall * 1.1 * scale)
-                    .id(rings)
-                    .transition(.asymmetric(insertion: .scale(scale: 0.02), removal: .identity))
-            }
-            .frame(width: lake.width * 0.84 * scale, height: tall * 0.74 * scale)
-            .clipShape(Ellipse())
-            .animation(.easeOut(duration: 1.9), value: rings)
+            ring(leaves: rings.isMultiple(of: 2), scale)
+            ring(leaves: !rings.isMultiple(of: 2), scale)
             // A lantern is too small for a finger, so on its day the whole lake leads to its walk.
             Group {
                 if let walk = moment.lantern {
@@ -178,6 +168,18 @@ struct InkHomeView: View {
         }
         .frame(width: lake.width * scale, height: max(44, tall * scale))
         .position(x: lake.x * scale, y: lake.y * scale)
+    }
+
+    /// Two take turns: with each touch one grows until it has faded, and the other waits, too small to be seen. Kept this plain because
+    /// a widget draws nothing at all of a ring that is clipped to the shore, and knows no transition of ours. The simulator shows
+    /// none of it moving.
+    private func ring(leaves: Bool, _ scale: CGFloat) -> some View {
+        Ellipse()
+            .stroke(.white, lineWidth: 1.2)
+            .frame(width: size.lake.width * 0.86 * scale, height: size.lake.width * size.lake.tilt * 0.78 * scale)
+            .scaleEffect(leaves ? 1 : 0.02)
+            .opacity(leaves ? 0 : 0.9)
+            .animation(leaves ? .easeOut(duration: 1.9) : .linear(duration: 0.01), value: rings)
     }
 
     private func lantern(_ scale: CGFloat) -> some View {

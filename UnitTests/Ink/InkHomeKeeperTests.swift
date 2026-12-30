@@ -53,6 +53,16 @@ final class InkHomeKeeperTests: XCTestCase {
         XCTAssertEqual([shelf.note.paper, shelf.note.darkPaper], ["light", "dark"])
     }
 
+    /// A ring on bare land would be a riddle.
+    func testTheWidgetKnowsWhetherThereIsALake() async throws {
+        let studio = fakes.studio(), keeper = keeper(studio, sizes: [])
+        try await refresh(keeper, studio)
+        XCTAssertTrue(shelf.note.hasWater)
+        fakes.walks = EmakiWalks.moon(334, count: 2)
+        try await refresh(keeper, studio)
+        XCTAssertFalse(shelf.note.hasWater)
+    }
+
     /// Whoever adds the widget tomorrow finds their own land at once.
     func testWithoutAWidgetThereIsOneLightForTheDayAndOneForTheNight() async throws {
         let studio = fakes.studio(), keeper = keeper(studio, sizes: [])
