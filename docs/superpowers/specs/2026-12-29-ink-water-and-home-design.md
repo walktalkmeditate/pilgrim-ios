@@ -47,7 +47,11 @@ numbers. No rain or snow from the last walk either: a picture may stay for weeks
   what it left there. The same on the wallpaper.
 - **A lantern on the water**, *added:* on a day somebody walked in another year. The whole lake then leads to that walk,
   because the lantern is too small for a finger, and there are no rings that day. The same on the wallpaper, where it only floats.
-- **Sizes:** small, medium and large. The new tall size of iOS 27 waits until the app is built for iOS 27.
+- **Sizes:** small, medium and large, and on iPhones with iOS 27 the tall one that takes most of a page (*added*).
+- **The moon on the lake**, *added:* on nights when at least nine tenths of the moon are lit, it lies on the water with its broken light. Only on a
+  round walk's lake.
+- **Touch the walker and they bow**, *added*, iPhone: tried on a real iPhone before it stays.
+- **Tonight's moon on the iPhone's lock screen**, *added:* a small round widget, the moon in its phase over the walker's hat. It works with Ink off, too.
 - **Tinted and clear home screens** on iPhone show the painting in one color. It must still read there.
 
 **How it stays right for weeks without opening the app.** The app paints the land in six lights without moon or walker, for the sizes in
@@ -66,7 +70,8 @@ deleted or archived, pictures that show it are removed at once, by the same edit
 - **Waking the phone:** the walker takes a few steps for about two seconds, then all is still. Asleep, or behind an app, it draws nothing.
 - **Tapping the water** sends out one ring.
 - **The air of the season**, *added after the owner saw it on their phone:* each time the phone wakes, snow, petals, fireflies or leaves move for about
-  eight seconds, as on Path, and then all is still.
+  eight seconds, as on Path, and then all is still. By day in summer it is dragonflies. For a day after a walk in rain or snow, that falls instead.
+  Between the seasons the air is clear. Back from an app, it moves only after a minute.
 - **From sky to land**, *added:* the lock screen shows the moon and the stars, and unlocking comes down to the walker and the trail, as from Path to the
   Journal. Where a phone keeps its own lock screen picture, the home screen begins at the land.
 - **Along the valley**, *added:* swiping between home screens moves near hills more than far mountains. The OnePlus's home screen does not tell
@@ -78,7 +83,7 @@ deleted or archived, pictures that show it are removed at once, by the same edit
 
 ## 4. Left out
 
-Shortcuts on iPhone (too much to set up), a widget with settings, words or streaks on the widget, lock screen widgets, a choice of lake,
+Shortcuts on iPhone (too much to set up), a widget with settings, words or streaks on the widget, a choice of lake,
 the note to next year (declined 2026-12-29), a tap on each turn of the breath (offered and not chosen 2026-12-29).
 
 ## 5. One thing only the owner can do

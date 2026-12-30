@@ -29,6 +29,10 @@ struct PilgrimHomeWidget: Widget {
 
     let kind: String = "PilgrimHomeWidget"
 
+    private static var families: [WidgetFamily] {
+        if #available(iOS 27.0, *) { [.systemSmall, .systemMedium, .systemLarge, .systemExtraLargePortrait] } else { [.systemSmall, .systemMedium, .systemLarge] }
+    }
+
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: PilgrimHomeProvider()) { entry in
             PilgrimHomeWidgetView(entry: entry)
@@ -39,7 +43,7 @@ struct PilgrimHomeWidget: Widget {
         .contentMarginsDisabled()
         .configurationDisplayName("Pilgrim")
         .description("With Ink on, your own painted land by the hour. Otherwise a quiet mantra for your walk.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies(Self.families)
     }
 
     // MARK: - Adaptive colors
@@ -78,6 +82,7 @@ struct PilgrimHomeEntry: TimelineEntry {
     let phrase: String
     var note = InkHomeNote()
     var rings = 0
+    var greetings = 0
 }
 
 // MARK: - Timeline Provider
@@ -115,19 +120,19 @@ struct PilgrimHomeProvider: TimelineProvider {
     }
 
     private func entry(at date: Date) -> PilgrimHomeEntry {
-        PilgrimHomeEntry(date: date, phrase: Self.phrase(for: date), note: InkHomeShelf.standard.note, rings: InkHomeShelf.standard.rings)
+        PilgrimHomeEntry(date: date, phrase: Self.phrase(for: date), note: InkHomeShelf.standard.note, rings: InkHomeShelf.standard.rings, greetings: InkHomeShelf.standard.greetings)
     }
 
     /// Now, and then every full hour for half a day. The system asks again when they run out.
-    static func hours(from now: Date, note: InkHomeNote, rings: Int) -> Timeline<PilgrimHomeEntry> {
+    static func hours(from now: Date, note: InkHomeNote, rings: Int, greetings: Int) -> Timeline<PilgrimHomeEntry> {
         let hour = Calendar.current.dateInterval(of: .hour, for: now)?.start ?? now
         let dates = [now] + (1...12).map { hour.addingTimeInterval(Double($0) * 3600) }
-        return Timeline(entries: dates.map { PilgrimHomeEntry(date: $0, phrase: phrase(for: $0), note: note, rings: rings) }, policy: .atEnd)
+        return Timeline(entries: dates.map { PilgrimHomeEntry(date: $0, phrase: phrase(for: $0), note: note, rings: rings, greetings: greetings) }, policy: .atEnd)
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<PilgrimHomeEntry>) -> Void) {
         let shelf = InkHomeShelf.standard
-        guard !shelf.note.isOn else { return completion(Self.hours(from: Date(), note: shelf.note, rings: shelf.rings)) }
+        guard !shelf.note.isOn else { return completion(Self.hours(from: Date(), note: shelf.note, rings: shelf.rings, greetings: shelf.greetings)) }
         // Emit one entry per day at local midnight, seven days ahead.
         // System schedules view updates at the entry boundaries. Policy
         // .after(endOfWeek) tells WidgetKit to request a fresh timeline
@@ -157,13 +162,14 @@ struct PilgrimHomeWidgetView: View {
         switch family {
         case .systemSmall: .small
         case .systemMedium: .medium
-        default: .large
+        case .systemLarge: .large
+        default: .page
         }
     }
 
     var body: some View {
         if InkHomeView.isReady(entry.note, size) {
-            InkHomeView(moment: InkHomeMoment(at: entry.date, entry.note), note: entry.note, rings: entry.rings, size: size)
+            InkHomeView(moment: InkHomeMoment(at: entry.date, entry.note), note: entry.note, rings: entry.rings, greetings: entry.greetings, size: size)
         } else {
             mantra.padding()
         }

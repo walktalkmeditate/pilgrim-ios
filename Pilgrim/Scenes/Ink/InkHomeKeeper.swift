@@ -61,14 +61,14 @@ final class InkHomeKeeper {
     private func paint(_ roll: EmakiRoll, on land: InkLand, papers: (InkPaper, InkPaper)) async {
         let scene = InkHomeScene.Land(of: roll, on: land, now: now()), key = scene.key, all = papers.0 == papers.1 ? [papers.0] : [papers.0, papers.1]
         guard await figures(on: all) else { return }
-        let shown = shelf.note.isAsked ? Set(InkHomeSize.allCases) : await sizes(), last = roll.book.walks.last { $0.latitude != nil }
+        let shown = shelf.note.isAsked ? Set(InkHomeSize.here) : await sizes(), last = roll.book.walks.last { $0.latitude != nil }
         var isNoted = false, isPainted = false
         // The light it is now first, so that the widget changes over soon.
         let light = InkHomeLight.closest(to: InkToday.sun(at: now(), last)) ?? .day
         for light in [light] + InkHomeLight.allCases.filter({ $0 != light }) {
             for paper in all {
                 // For a size that nobody has put on the home screen yet, day and night are enough to begin with.
-                for size in InkHomeSize.allCases where shown.contains(size) || light == .day || light == .night {
+                for size in InkHomeSize.here where shown.contains(size) || light == .day || light == .night {
                     guard !Task.isCancelled else { return }
                     let url = shelf.picture(size, paper.rawValue, light, land: key)
                     if let url, FileManager.default.fileExists(atPath: url.path) { continue }
@@ -80,7 +80,7 @@ final class InkHomeKeeper {
             }
             // From the first light on there is something to show in every size that is on the home screen.
             if !isNoted, shown.isEmpty ? light == .day || light == .night : true {
-                note(roll, last, papers, key, hasWater: scene.water != nil)
+                note(roll, last, papers, key, scene)
                 isNoted = true
             }
         }
@@ -88,11 +88,12 @@ final class InkHomeKeeper {
         if isPainted { reload() }
     }
 
-    private func note(_ roll: EmakiRoll, _ last: EmakiWalk?, _ papers: (InkPaper, InkPaper), _ key: String, hasWater: Bool) {
+    private func note(_ roll: EmakiRoll, _ last: EmakiWalk?, _ papers: (InkPaper, InkPaper), _ key: String, _ scene: InkHomeScene.Land) {
         var note = shelf.note
         let before = note
         (note.isOn, note.paper, note.darkPaper, note.land) = (true, papers.0.rawValue, papers.1.rawValue, key)
-        note.hasWater = hasWater
+        note.hasWater = scene.water != nil
+        note.mirrors = Dictionary(uniqueKeysWithValues: InkHomeSize.here.compactMap { size in scene.mirror(in: size).map { (size.rawValue, $0) } })
         (note.latitude, note.longitude) = (last?.latitude?.rounded(), last?.longitude?.rounded())
         note.isSouthern = last?.latitude.map { $0 < 0 } ?? (Hemisphere.current == .southern)
         note.lanterns = Self.lanterns(roll.book.walks, from: now())
@@ -117,6 +118,10 @@ final class InkHomeKeeper {
         if let url = shelf.moon, !FileManager.default.fileExists(atPath: url.path) {
             guard let moon = await studio.wholeMoon(), !Task.isCancelled else { return false }
             keep(moon, as: .png, at: url)
+        }
+        if let url = shelf.mirror, !FileManager.default.fileExists(atPath: url.path) {
+            guard let mirror = await studio.mirror(), !Task.isCancelled else { return false }
+            keep(mirror, as: .png, at: url)
         }
         for paper in papers {
             for isNight in [false, true] {
@@ -149,7 +154,7 @@ final class InkHomeKeeper {
                     case .systemSmall: .small
                     case .systemMedium: .medium
                     case .systemLarge: .large
-                    default: nil
+                    default: if #available(iOS 27.0, *), widget.family == .systemExtraLargePortrait { .page } else { nil }
                     }
                 }))
             }

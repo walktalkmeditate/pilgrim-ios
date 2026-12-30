@@ -34,15 +34,15 @@ final class InkHomeKeeperTests: XCTestCase {
     func testEverySizeInEveryLightAndOnlyOnce() async throws {
         let studio = fakes.studio(), keeper = keeper(studio)
         try await refresh(keeper, studio)
-        XCTAssertEqual(fakes.homes.count, 18)
-        XCTAssertEqual(Set(fakes.homes.prefix(3).map(\.light)).count, 1, "all sizes in the light it is now first")
+        XCTAssertEqual(fakes.homes.count, InkHomeSize.here.count * 6)
+        XCTAssertEqual(Set(fakes.homes.prefix(InkHomeSize.here.count).map(\.light)).count, 1, "all sizes in the light it is now first")
         let note = shelf.note
         XCTAssertTrue(note.isOn)
         XCTAssertEqual(shelf.lights(.small, "light", land: note.land), Set(InkHomeLight.allCases))
         XCTAssertEqual(note.latitude, 40)
         let before = reloads
         try await refresh(keeper, studio)
-        XCTAssertEqual(fakes.homes.count, 18, "nothing has changed")
+        XCTAssertEqual(fakes.homes.count, InkHomeSize.here.count * 6, "nothing has changed")
         XCTAssertEqual(reloads, before)
     }
 
@@ -58,16 +58,18 @@ final class InkHomeKeeperTests: XCTestCase {
         let studio = fakes.studio(), keeper = keeper(studio, sizes: [])
         try await refresh(keeper, studio)
         XCTAssertTrue(shelf.note.hasWater)
+        XCTAssertEqual(Set(shelf.note.mirrors.keys), Set(InkHomeSize.here.map(\.rawValue)))
         fakes.walks = EmakiWalks.moon(334, count: 2)
         try await refresh(keeper, studio)
         XCTAssertFalse(shelf.note.hasWater)
+        XCTAssertTrue(shelf.note.mirrors.isEmpty)
     }
 
     /// Whoever adds the widget tomorrow finds their own land at once.
     func testWithoutAWidgetThereIsOneLightForTheDayAndOneForTheNight() async throws {
         let studio = fakes.studio(), keeper = keeper(studio, sizes: [])
         try await refresh(keeper, studio)
-        for size in InkHomeSize.allCases { XCTAssertEqual(shelf.lights(size, "light", land: shelf.note.land), [.day, .night]) }
+        for size in InkHomeSize.here { XCTAssertEqual(shelf.lights(size, "light", land: shelf.note.land), [.day, .night]) }
         XCTAssertTrue(shelf.note.isOn)
     }
 
@@ -174,5 +176,6 @@ final class InkHomeKeeperTests: XCTestCase {
             XCTAssertLessThan(image.width * image.height, 718_080, "the system refuses larger ones")
         }
         XCTAssertNotNil(InkPainter.wholeMoon())
+        XCTAssertEqual(InkPainter.reflection().map { [$0.width, $0.height] }, [420, 520])
     }
 }

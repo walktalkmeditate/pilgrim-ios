@@ -131,14 +131,3 @@ struct InkHomeGuide: View {
         }
     }
 }
-
-private struct InkHat: Shape {
-    func path(in box: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: box.midX, y: box.minY))
-            path.addLine(to: CGPoint(x: box.maxX, y: box.maxY))
-            path.addLine(to: CGPoint(x: box.minX, y: box.maxY))
-            path.closeSubpath()
-        }
-    }
-}

@@ -14,6 +14,17 @@ struct InkRingIntent: AppIntent {
     }
 }
 
+/// A touch on the walker. They bow.
+struct InkGreetIntent: AppIntent {
+    static let title: LocalizedStringResource = "Greet the walker"
+    static let isDiscoverable = false
+
+    func perform() async throws -> some IntentResult {
+        InkHomeShelf.standard.greetings += 1
+        return .result()
+    }
+}
+
 /// A touch on the water while a lantern floats there opens the app, which then finds here whose lantern it was. A link would be simpler, but the system gives
 /// the app the address of the whole widget instead.
 struct InkLanternIntent: AppIntent {
@@ -38,6 +49,7 @@ struct InkHomeView: View {
     let moment: InkHomeMoment
     let note: InkHomeNote
     let rings: Int
+    var greetings = 0
     let size: InkHomeSize
 
     @Environment(\.colorScheme) private var scheme
@@ -65,6 +77,7 @@ struct InkHomeView: View {
                 }
                 moon(scale)
                 if moment.walker == .away { footprints(scale) }
+                if moment.isMoonOnWater, let place = note.mirrors[size.rawValue], place.count == 3 { mirror(place, scale) }
                 if moment.lantern != nil { lantern(scale) }
                 if note.hasWater || moment.lantern != nil { water(scale) }
                 walker(scale)
@@ -112,22 +125,60 @@ struct InkHomeView: View {
         .position(x: place.x * scale, y: place.y * scale)
     }
 
+    /// The full moon as it lies on the lake.
+    private func mirror(_ place: [Double], _ scale: CGFloat) -> some View {
+        // The picture is 420 by 520, with a moon of 122 whose middle is 130 from the top.
+        let k = place[2] / 122 * scale
+        return picture(shelf.mirror)
+            .frame(width: 420 * k, height: 520 * k)
+            .opacity(0.88)
+            .position(x: place[0] * scale, y: place[1] * scale + 130 * k)
+            .transition(.opacity)
+            .accessibilityHidden(true)
+    }
+
     // MARK: - The walker
 
     @ViewBuilder
     private func walker(_ scale: CGFloat) -> some View {
         switch moment.walker {
         case .away: EmptyView()
-        case .sitting: figure(.sitting, size.seat, scale).transition(.opacity)
-        case .walking(let part): figure(.standing, size.walker(at: part), scale).transition(.opacity)
+        case .sitting: greeting(.sitting, size.seat, scale).transition(.opacity)
+        case .walking(let part): greeting(.standing, size.walker(at: part), scale).transition(.opacity)
         }
     }
 
+    /// Two of them take turns, as the rings do: whoever is there bows and is gone at the lowest point, and the other comes up from it.
+    /// Down and up again is more than a widget can do with one.
+    private func greeting(_ pose: InkHomeShelf.Figure, _ place: (x: Double, y: Double, height: Double), _ scale: CGFloat) -> some View {
+        let wide = max(44, place.height * 0.8 * scale), right = min(place.x * scale + wide / 2, (size.lake.x - size.lake.width / 2) * scale)
+        return ZStack(alignment: .topLeading) {
+            bowing(isThere: greetings.isMultiple(of: 2), pose, place, scale)
+            bowing(isThere: !greetings.isMultiple(of: 2), pose, place, scale)
+            Button(intent: InkGreetIntent()) { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Greet the walker")
+                .frame(width: wide, height: max(44, place.height * scale))
+                // Beside the water, which has a touch of its own.
+                .position(x: right - wide / 2, y: (place.y - place.height * 0.45) * scale)
+        }
+    }
+
+    private func bowing(isThere: Bool, _ pose: InkHomeShelf.Figure, _ place: (x: Double, y: Double, height: Double), _ scale: CGFloat) -> some View {
+        figure(pose, place, scale, bow: isThere ? 0 : 17, isThere: isThere)
+    }
+
     /// The pictures are 280 by 320, for a walker of 240 whose feet are at (134, 298).
-    private func figure(_ figure: InkHomeShelf.Figure, _ place: (x: Double, y: Double, height: Double), _ scale: CGFloat) -> some View {
+    private func figure(
+        _ figure: InkHomeShelf.Figure, _ place: (x: Double, y: Double, height: Double), _ scale: CGFloat, bow: Double, isThere: Bool
+    ) -> some View {
         let k = place.height / 240 * scale
         return picture(shelf.figure(figure, paper, isNight: isNight))
             .frame(width: 280 * k, height: 320 * k)
+            .rotationEffect(.degrees(bow), anchor: UnitPoint(x: 134.0 / 280, y: 298.0 / 320))
+            .animation(isThere ? .easeOut(duration: 0.8).delay(0.74) : .easeInOut(duration: 0.7), value: greetings)
+            .opacity(isThere ? 1 : 0)
+            .animation(.linear(duration: 0.02).delay(0.72), value: greetings)
             .position(x: place.x * scale + 6 * k, y: place.y * scale - 138 * k)
     }
 
@@ -192,7 +243,7 @@ struct InkHomeView: View {
 }
 
 /// The part of the moon that the sun reaches.
-private struct InkLitMoon: Shape {
+struct InkLitMoon: Shape {
     let lit: Double
     let isRightSide: Bool
 
@@ -205,6 +256,19 @@ private struct InkLitMoon: Shape {
         return Path { path in
             path.addLines(turns.map { point($0, 1) } + turns.reversed().map { point($0, 1 - 2 * lit) })
             path.closeSubpath()
+        }
+    }
+}
+
+/// The walker's hat, with the same curves as the painted one.
+struct InkHat: Shape {
+    func path(in box: CGRect) -> Path {
+        func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: box.minX + x * box.width, y: box.minY + y * box.height) }
+        return Path { path in
+            path.move(to: at(0, 0.86))
+            path.addQuadCurve(to: at(0.5, 0), control: at(0.38, 0.42))
+            path.addQuadCurve(to: at(1, 0.86), control: at(0.62, 0.42))
+            path.addQuadCurve(to: at(0, 0.86), control: at(0.5, 1.14))
         }
     }
 }

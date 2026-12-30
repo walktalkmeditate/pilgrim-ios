@@ -61,6 +61,28 @@ final class InkHomeTests: XCTestCase {
         XCTAssertNil(moment(6, 21, 12) { $0.lanterns = ["06-20": walk] }.lantern)
     }
 
+    /// The moon was full on 31 May 2026.
+    func testTheMoonIsOnTheWaterOnlyOnNightsWhenItIsFull() {
+        XCTAssertTrue(moment(5, 31, 23).isMoonOnWater)
+        XCTAssertFalse(moment(5, 31, 12).isMoonOnWater, "not by day")
+        XCTAssertFalse(moment(6, 14, 23).isMoonOnWater, "nor without a moon")
+    }
+
+    /// The whole of it, or it would shine on the shore.
+    func testTheMoonLiesInsideTheLakeInEverySize() throws {
+        let walk = EmakiBook.painted(EmakiWalks.walk(date(6, 1, 12)) { $0.line = EmakiWalks.loop }, at: 0, sun: 12) { _ in nil }
+        let land = InkHomeScene.Land(dayOfYear: 200, water: walk, mark: nil)
+        for size in InkHomeSize.allCases {
+            let place = try XCTUnwrap(land.mirror(in: size)), shore = CGMutablePath()
+            shore.addLines(between: EmakiStage.shore(of: walk.route, x: size.lake.x, y: size.lake.y, width: size.lake.width, tilt: size.lake.tilt))
+            // Its broken light reaches 2.5 times as far down as it is wide to one side.
+            for (x, y) in [(-1.0, 0.0), (1, 0), (0, -0.62), (0, 2.5)] {
+                XCTAssertTrue(shore.contains(CGPoint(x: place[0] + x * place[2], y: place[1] + y * place[2])), "\(size)")
+            }
+            XCTAssertGreaterThan(place[2], size.lake.width * 0.04, "and large enough to be seen")
+        }
+    }
+
     // MARK: - The lights
 
     func testTheClosestLightThatIsPainted() {

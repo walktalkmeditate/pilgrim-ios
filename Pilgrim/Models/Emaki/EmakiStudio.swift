@@ -179,6 +179,10 @@ actor EmakiStudio {
         EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? sources.paintHome(home) : nil }
     }
 
+    func mirror() -> CGImage? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? InkPainter.reflection() : nil }
+    }
+
     func wholeMoon() -> CGImage? {
         EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? InkPainter.wholeMoon() : nil }
     }

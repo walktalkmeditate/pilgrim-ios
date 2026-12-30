@@ -25,7 +25,8 @@ struct InkSitting: Equatable, Sendable {
         let room = EmakiMath.clamp((tall - 1779) / 395), horizon = Self.horizon(tall)
         place = (500, horizon + EmakiMath.mix(430, 487, room), 900, EmakiMath.mix(0.5, 0.56, room))
         shore = EmakiStage.shore(of: route, x: place.x, y: place.y, width: place.width, tilt: place.tilt)
-        moon = Self.widest(of: shore)
+        let widest = Self.widest(of: shore)
+        moon = (widest.x, widest.y, EmakiMath.clamp(widest.away * 0.62, 66, 122))
         seat = Self.seat(tall)
     }
 
@@ -79,22 +80,22 @@ struct InkSitting: Equatable, Sendable {
     }
 
     /// The middle of a bent lake may be land, so the moon looks for the place farthest from every shore.
-    private static func widest(of shore: [CGPoint]) -> (x: Double, y: Double, radius: Double) {
+    static func widest(of shore: [CGPoint]) -> (x: Double, y: Double, away: Double) {
         let path = CGMutablePath()
         path.addLines(between: shore)
         path.closeSubpath()
         let box = path.boundingBox
-        var best = (x: Double(box.midX), y: Double(box.midY), radius: 0.0)
+        var best = (x: Double(box.midX), y: Double(box.midY), away: 0.0)
         for row in 1..<20 {
             for column in 1..<32 {
                 let point = CGPoint(x: box.minX + box.width * CGFloat(column) / 32, y: box.minY + box.height * CGFloat(row) / 20)
                 guard path.contains(point) else { continue }
                 // The water is seen from the side, so down is farther than it looks.
                 let away = shore.map { hypot($0.x - point.x, ($0.y - point.y) * 1.5) }.min() ?? 0
-                if away > best.radius { best = (point.x, point.y, away) }
+                if away > best.away { best = (point.x, point.y, away) }
             }
         }
-        return (best.x, best.y, EmakiMath.clamp(best.radius * 0.62, 66, 122))
+        return best
     }
 }
 

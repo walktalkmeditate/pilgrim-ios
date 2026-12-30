@@ -40,15 +40,44 @@ extension InkHomeScene.Land {
     }
 }
 
+extension InkHomeScene.Land {
+    /// Where the moon lies on the lake in this size: the widest water. Nil on a stream, which is too narrow for it.
+    func mirror(in size: InkHomeSize) -> [Double]? {
+        guard let water, water.isLoop else { return nil }
+        let shore = EmakiStage.shore(of: water.route, x: size.lake.x, y: size.lake.y, width: size.lake.width, tilt: size.lake.tilt)
+        let place = InkSitting.widest(of: shore), lake = CGMutablePath()
+        lake.addLines(between: shore)
+        lake.closeSubpath()
+        // Its broken light reaches far down, and must not lie on the land.
+        let bottom = stride(from: place.y, to: size.lake.y + size.lake.width, by: 1).first { !lake.contains(CGPoint(x: place.x, y: $0)) } ?? place.y
+        let top = stride(from: place.y, to: size.lake.y - size.lake.width, by: -1).first { !lake.contains(CGPoint(x: place.x, y: $0)) } ?? place.y
+        let radius = min(place.away * 0.6, size.lake.width * 0.11, (bottom - top) * 0.92 / 3.2)
+        return [place.x, top + (bottom - top) * 0.04 + radius * 0.66, radius]
+    }
+}
+
 extension InkPainter {
     /// Slow enough that callers must stay off the main thread.
     static func paint(_ scene: InkHomeScene) -> CGImage? {
+        let tall = Int(scene.size.tall)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB), let sheet = CGContext(
+            data: nil, width: EmakiCanvas.width, height: tall, bitsPerComponent: 8, bytesPerRow: EmakiCanvas.width * 4, space: space,
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        for window in 0...(tall - 1) / EmakiCanvas.height {
+            guard let image = paint(scene, window: window) else { return nil }
+            sheet.draw(image, in: CGRect(x: 0, y: tall - (window + 1) * EmakiCanvas.height, width: EmakiCanvas.width, height: EmakiCanvas.height))
+        }
+        return resized(sheet.makeImage(), to: scene.size.pixels)
+    }
+
+    private static func paint(_ scene: InkHomeScene, window: Int) -> CGImage? {
         guard let stage = stage() else { return nil }
         let today = scene.today, size = scene.size, canvas = stage.canvas, isDark = today.paper != .light, land = ground(of: today)
         let light = isDark || today.night > 0.5 ? nightWater : land, snow = today.hasSnow ? 0.75 : 0
         canvas.paper = paper
         canvas.damp = 1
         canvas.isWindow = true
+        canvas.top = Double(window) * EmakiCanvas.h
         canvas.fill(paper)
         stage.ground = .on(day: today.dayOfYear)
         canvas.paintSky(of: today)
@@ -60,18 +89,28 @@ extension InkPainter {
         for (x, height, down, seed) in [(20.0, 230.0, 90.0, 21.3), (1000, 190, 96, 33.7)] {
             paintRidge(x, 330, height * size.hills, base: size.horizon + down * size.hills, seed: seed, tone: 0.66, snow: snow * 0.6, on: stage)
         }
+        if size == .page {
+            // Something to look at on the long way down.
+            for (x, width, height, down, seed) in [(960.0, 420.0, 90.0, 560.0, 11.1), (60, 460, 100, 720, 4.2)] {
+                paintRidge(x, width, height, base: size.horizon + down, seed: seed, tone: 0.3, sharp: 0.45, mist: 1.05, snow: snow * 0.5, on: stage)
+            }
+        }
         canvas.darken(today)
-        if let water = scene.land.water {
+        let lake = size.lake.y - canvas.top
+        if let water = scene.land.water, lake > -300, lake < EmakiCanvas.h + 300 {
             stage.veiled(light) {
-                stage.paintLake(water, x: size.lake.x, y: size.lake.y, width: size.lake.width, tilt: size.lake.tilt, depth: 0.55, tone: isDark ? 0.75 : 0.95)
+                stage.paintLake(water, x: size.lake.x, y: lake, width: size.lake.width, tilt: size.lake.tilt, depth: 0.55, tone: isDark ? 0.75 : 0.95)
             }
         }
         stage.veiled(isDark ? nightTrail : land) { paintTrail(of: size, night: today.night, on: stage, tone: isDark ? 0.45 : 0.75) }
         if let mark = scene.land.mark {
             let place = InkPage.Mark(x: 900, base: 0, height: size.figure * 0.9, trace: mark.trace, dayOfYear: today.dayOfYear, seed: mark.seed)
-            stage.veiled(light) { stage.paint(place, y: size.lake.y + size.lake.width * size.lake.tilt * 0.72, on: land, isNight: isDark || today.night > 0.5) }
+            let y = lake + size.lake.width * size.lake.tilt * 0.72
+            if y > -60, y - place.height * 1.6 < EmakiCanvas.h {
+                stage.veiled(light) { stage.paint(place, y: y, on: land, isNight: isDark || today.night > 0.5) }
+            }
         }
-        return canvas.image().flatMap { resized($0.cropping(to: CGRect(x: 0, y: 0, width: 1000, height: size.tall)), to: size.pixels) }
+        return canvas.image()
     }
 
     private static func paintTrail(of size: InkHomeSize, night: Double, on stage: EmakiStage, tone: Double) {
@@ -80,7 +119,7 @@ extension InkPainter {
         stage.ground.land = EmakiGround.on(day: 300).land
         stage.paintFlow((0...120).map { step in
             let part = Double(step) / 120, place = size.trail(part)
-            return EmakiRiverPoint(x: place.x, y: place.y, halfWidth: EmakiMath.mix(2.5, size.trailWidth, part))
+            return EmakiRiverPoint(x: place.x, y: place.y - stage.canvas.top, halfWidth: EmakiMath.mix(2.5, size.trailWidth, part))
         }, tone: tone)
         (stage.ground.water, stage.ground.land) = (water, bank)
     }

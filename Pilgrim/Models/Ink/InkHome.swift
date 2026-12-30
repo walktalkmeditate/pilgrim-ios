@@ -6,13 +6,18 @@ import Foundation
 ///
 /// Every measure is on a picture 1000 wide, downward from its top.
 enum InkHomeSize: String, CaseIterable, Codable, Sendable {
-    case small, medium, large
+    /// `page` takes most of a home screen, from iOS 27 on.
+    case small, medium, large, page
+
+    /// Those that this phone can show.
+    static let here: [InkHomeSize] = { if #available(iOS 27.0, *) { allCases } else { [.small, .medium, .large] } }()
 
     var tall: Double {
         switch self {
         case .small: 1000
         case .medium: 467
         case .large: 1047
+        case .page: 1647
         }
     }
 
@@ -22,6 +27,7 @@ enum InkHomeSize: String, CaseIterable, Codable, Sendable {
         case .small: 560
         case .medium: 1000
         case .large: 820
+        case .page: 660
         }
     }
 
@@ -30,6 +36,7 @@ enum InkHomeSize: String, CaseIterable, Codable, Sendable {
         case .small: 500
         case .medium: 215
         case .large: 480
+        case .page: 760
         }
     }
 
@@ -39,6 +46,7 @@ enum InkHomeSize: String, CaseIterable, Codable, Sendable {
         case .small: 0.9
         case .medium: 0.44
         case .large: 0.85
+        case .page: 1.25
         }
     }
 
@@ -48,6 +56,7 @@ enum InkHomeSize: String, CaseIterable, Codable, Sendable {
         case .small: 330
         case .medium: 165
         case .large: 235
+        case .page: 330
         }
     }
 
@@ -56,6 +65,7 @@ enum InkHomeSize: String, CaseIterable, Codable, Sendable {
         case .small: (742, 224, 74)
         case .medium: (742, 99, 74)
         case .large: (742, 204, 74)
+        case .page: (742, 330, 92)
         }
     }
 
@@ -64,6 +74,7 @@ enum InkHomeSize: String, CaseIterable, Codable, Sendable {
         case .small: (690, 700, 440, 0.26)
         case .medium: (700, 318, 380, 0.17)
         case .large: (710, 700, 400, 0.3)
+        case .page: (690, 1040, 480, 0.34)
         }
     }
 
@@ -73,6 +84,7 @@ enum InkHomeSize: String, CaseIterable, Codable, Sendable {
         case .small: 26
         case .medium: 15
         case .large: 20
+        case .page: 28
         }
     }
 
@@ -82,6 +94,7 @@ enum InkHomeSize: String, CaseIterable, Codable, Sendable {
         case .small: ((430, 585), (330, 1060), 70)
         case .medium: ((380, 262), (170, 508), 70)
         case .large: ((470, 575), (420, 1130), 90)
+        case .page: ((470, 885), (380, 1740), 130)
         }
         return (from.0 + (to.0 - from.0) * part + sin(pow(part, 0.6) * 5.6) * bend * part, from.1 + (to.1 - from.1) * part)
     }
@@ -133,6 +146,8 @@ struct InkHomeNote: Codable, Equatable, Sendable {
     var land = ""
     /// Whether there is a lake to touch.
     var hasWater = false
+    /// Where the moon lies on that lake on the nights when it is full, by size: across, down and how large. Only a round walk has room for it.
+    var mirrors: [String: [Double]] = [:]
     /// When the walk began that is on now.
     var walkingSince: Date?
     /// Somebody has looked at how to add the widget, so every size is painted before it is there.
@@ -151,6 +166,8 @@ struct InkHomeMoment: Equatable, Sendable {
     var isRightSide: Bool
     var walker: Walker
     var lantern: UUID?
+    /// A few nights of each month the moon is on the water, too.
+    var isMoonOnWater: Bool { sun < -6 && lit > 0.9 }
 
     /// They come down the trail as the day passes, and after dark they sit by the water. During a walk they are with their person.
     init(at date: Date, _ note: InkHomeNote, zone: TimeZone = .current) {
@@ -202,6 +219,8 @@ final class InkHomeShelf: @unchecked Sendable {
     }
 
     var moon: URL? { folder?.appending(path: "Figures/moon.png") }
+    /// The moon as it lies on water.
+    var mirror: URL? { folder?.appending(path: "Figures/mirror.png") }
 
     func lights(_ size: InkHomeSize, _ paper: String, land: String) -> Set<InkHomeLight> {
         Set(InkHomeLight.allCases.filter { picture(size, paper, $0, land: land).map { FileManager.default.fileExists(atPath: $0.path) } ?? false })
@@ -227,7 +246,7 @@ final class InkHomeShelf: @unchecked Sendable {
         remove(folder?.appending(path: "Land"))
         wished = nil
         var note = note
-        (note.land, note.hasWater, note.lanterns, note.latitude, note.longitude) = ("", false, [:], nil, nil)
+        (note.land, note.hasWater, note.mirrors, note.lanterns, note.latitude, note.longitude) = ("", false, [:], [:], nil, nil)
         self.note = note
     }
 
@@ -258,11 +277,19 @@ final class InkHomeShelf: @unchecked Sendable {
         }
     }
 
-    /// Goes up with each touch of the water.
+    /// They go up with each touch of the water, and of the walker.
     var rings: Int {
-        get { folder.flatMap { try? String(contentsOf: $0.appending(path: "rings"), encoding: .utf8) }.flatMap(Int.init) ?? 0 }
-        set { try? keep(Data(String(newValue).utf8), at: folder?.appending(path: "rings")) }
+        get { count("rings") }
+        set { keep(newValue, as: "rings") }
     }
+
+    var greetings: Int {
+        get { count("greetings") }
+        set { keep(newValue, as: "greetings") }
+    }
+
+    private func count(_ name: String) -> Int { folder.flatMap { try? String(contentsOf: $0.appending(path: name), encoding: .utf8) }.flatMap(Int.init) ?? 0 }
+    private func keep(_ count: Int, as name: String) { try? keep(Data(String(count).utf8), at: folder?.appending(path: name)) }
 }
 
 extension Notification.Name {
