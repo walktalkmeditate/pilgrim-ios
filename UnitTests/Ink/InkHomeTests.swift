@@ -122,6 +122,13 @@ final class InkHomeTests: XCTestCase {
         XCTAssertEqual(shelf.names, ["b_large_dark_noon.jpg"])
     }
 
+    /// The pictures hold the shapes of routes, and stay on this phone.
+    func testNothingOfItGoesIntoABackup() throws {
+        let shelf = shelf()
+        try shelf.keep(Data([1]), at: shelf.picture(.small, "light", .day, land: "a"))
+        XCTAssertEqual(try shelf.folder?.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+    }
+
     func testWithoutAFolderNothingBreaks() throws {
         let shelf = InkHomeShelf(folder: nil)
         shelf.note = InkHomeNote(isOn: true)

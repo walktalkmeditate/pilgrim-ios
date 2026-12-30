@@ -206,8 +206,12 @@ final class InkHomeShelf: @unchecked Sendable {
     }
 
     func keep(_ data: Data, at url: URL?) throws {
-        guard let url else { return }
+        guard let url, var folder else { return }
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // Other than the app's caches, a shared folder would go into the phone's backup.
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
         try data.write(to: url, options: .atomic)
     }
 

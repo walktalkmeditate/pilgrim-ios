@@ -82,6 +82,17 @@ final class InkHomeKeeperTests: XCTestCase {
         XCTAssertTrue(shelf.names.isEmpty)
     }
 
+    /// The walk may go in the very moment its picture is written.
+    func testWhatIsWrittenAfterAWalkWasForgottenIsNotKept() {
+        let before = fakes.shelf.edition
+        var written = 0
+        fakes.shelf.unlessForgotten(since: before) { written += 1 }
+        XCTAssertEqual(written, 1)
+        fakes.shelf.forget(walksFrom: [now])
+        fakes.shelf.unlessForgotten(since: before) { written += 1 }
+        XCTAssertEqual(written, 1)
+    }
+
     /// What the widget shows was drawn hours ahead, and would stay without this.
     func testAWalkThatIsForgottenIsTakenOffTheHomeScreenAtOnce() async {
         let keeper = keeper(fakes.studio())

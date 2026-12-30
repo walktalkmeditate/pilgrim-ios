@@ -74,7 +74,7 @@ final class InkHomeKeeper {
                     if let url, FileManager.default.fileExists(atPath: url.path) { continue }
                     let image = await studio.image(of: InkHomeScene(land: scene, size: size, paper: paper, light: light))
                     guard let image, !Task.isCancelled, roll.edition == studio.shelf.edition else { return }
-                    keep(image, as: .jpeg, at: url)
+                    studio.shelf.unlessForgotten(since: roll.edition) { keep(image, as: .jpeg, at: url) }
                     isPainted = true
                 }
             }
@@ -96,7 +96,7 @@ final class InkHomeKeeper {
         note.isSouthern = last?.latitude.map { $0 < 0 } ?? (Hemisphere.current == .southern)
         note.lanterns = Self.lanterns(roll.book.walks, from: now())
         guard note != before else { return }
-        shelf.note = note
+        studio.shelf.unlessForgotten(since: roll.edition) { shelf.note = note }
         reload()
     }
 

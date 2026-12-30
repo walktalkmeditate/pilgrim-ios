@@ -130,6 +130,9 @@ final class EmakiShelf: @unchecked Sendable {
 
     // MARK: - Forgetting
 
+    /// For what is kept elsewhere and shows the same walks. Nothing can be forgotten while it is written.
+    func unlessForgotten(since edition: Int, _ write: () -> Void) { lock.withLock { if edition == forgettings { write() } } }
+
     /// Call it once the database no longer has what these walks held. `photos` are those that went with them.
     func forget(walksFrom dates: [Date], photos: Set<String> = []) {
         guard !dates.isEmpty else { return }
