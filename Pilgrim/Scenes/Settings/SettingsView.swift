@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var depth = InkDepth()
     /// The painting at the top is still behind the clock.
     @State private var isUnderSky = true
+    private var isNamed: Bool { inkPaper == nil || !isUnderSky }
     /// How high the land at the top lies when Ink is on.
     private var landHeight: CGFloat { max(0, page.width * InkSettingsTop.words - page.covered) }
     @StateObject private var permissionVM = PermissionStatusViewModel()
@@ -78,13 +79,14 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    // The sky needs no name over it, and the tab below has it. It is only not seen: a bar without
-                    // anything in it is lower, and the page would move when Ink is turned off.
+                    // The sky needs no name over it. The name is only not seen there: a bar without anything in it is lower,
+                    // and the page would move when Ink is turned off.
                     Text("Settings")
                         .font(Constants.Typography.heading)
                         .foregroundColor(.ink)
-                        .opacity(inkPaper == nil ? 1 : 0)
-                        .accessibilityHidden(inkPaper != nil)
+                        .opacity(isNamed ? 1 : 0)
+                        .animation(.easeInOut(duration: 0.2), value: isNamed)
+                        .accessibilityHidden(!isNamed)
                 }
             }
             .onAppear {
