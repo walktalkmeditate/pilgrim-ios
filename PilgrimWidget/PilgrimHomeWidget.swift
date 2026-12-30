@@ -9,9 +9,9 @@
 //  no Pilgrim option and the app is flagged as incomplete.
 //
 //  Beyond unblocking review, this is a quiet piece of daily presence:
-//  with Ink on it is Path itself, from pictures the app leaves in the
-//  App Group (see InkHome.swift). Otherwise, or until the app has
-//  painted, a short walking mantra that rotates once per day.
+//  Path itself, by the hour. With Ink on it is painted from the walks,
+//  in pictures the app leaves in the App Group (see InkHome.swift).
+//  Otherwise it is the land that comes with the app, in `Plain`.
 //
 //  Pilgrim
 //  Copyright (C) 2025-2026 Walk Talk Meditate contributors
@@ -42,36 +42,15 @@ struct PilgrimHomeWidget: Widget {
         }
         .contentMarginsDisabled()
         .configurationDisplayName("Pilgrim")
-        .description("With Ink on, your own painted land by the hour. Otherwise a quiet mantra for your walk.")
+        .description("The walker on the trail, under tonight's moon. With Ink on, the land is your own.")
         .supportedFamilies(Self.families)
     }
 
-    // MARK: - Adaptive colors
-    //
-    // The widget can appear on any wallpaper / in any color scheme, so
-    // these need to adapt between light and dark mode. Values are copied
-    // verbatim from the main app's parchment / ink / fog asset catalog
-    // entries (Assets.xcassets/{parchment,ink,fog}.colorset/Contents.json);
-    // kept inline because the widget extension doesn't share an asset
-    // catalog with the iOS target. Keep these in sync if the catalog
-    // values change.
-
-    static let parchment = Color(UIColor { traits in
+    /// Seen for a moment at most, behind the picture. The same as the app's parchment.
+    private static let parchment = Color(UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.110, green: 0.098, blue: 0.078, alpha: 1.0)
             : UIColor(red: 0.961, green: 0.941, blue: 0.910, alpha: 1.0)
-    })
-
-    static let ink = Color(UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.941, green: 0.922, blue: 0.882, alpha: 1.0)
-            : UIColor(red: 0.173, green: 0.141, blue: 0.086, alpha: 1.0)
-    })
-
-    static let fog = Color(UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.580, green: 0.557, blue: 0.533, alpha: 1.0)
-            : UIColor(red: 0.541, green: 0.506, blue: 0.459, alpha: 1.0)
     })
 }
 
@@ -79,7 +58,6 @@ struct PilgrimHomeWidget: Widget {
 
 struct PilgrimHomeEntry: TimelineEntry {
     let date: Date
-    let phrase: String
     var note = InkHomeNote()
     var rings = 0
     var greetings = 0
@@ -88,66 +66,25 @@ struct PilgrimHomeEntry: TimelineEntry {
 // MARK: - Timeline Provider
 
 struct PilgrimHomeProvider: TimelineProvider {
+    private let shelf = InkHomeShelf.standard
 
-    /// Rotating mantras, one per day, indexed by day-of-year. Keeps the
-    /// widget feeling alive without requiring any shared data access.
-    /// Short enough to fit in a small widget without truncation.
-    private static let phrases = [
-        "Walk well.",
-        "Every step is enough.",
-        "Begin where you are.",
-        "Slow is a speed.",
-        "Breathe with your feet.",
-        "Presence, step by step.",
-        "The path is the way.",
-        "Nowhere to arrive.",
-        "Solvitur ambulando.",
-        "One step is plenty."
-    ]
+    func placeholder(in context: Context) -> PilgrimHomeEntry { PilgrimHomeEntry(date: Date()) }
 
-    static func phrase(for date: Date) -> String {
-        let dayOfYear = Calendar.current.ordinality(of: .day, in: .year, for: date) ?? 1
-        return phrases[dayOfYear % phrases.count]
-    }
-
-    func placeholder(in context: Context) -> PilgrimHomeEntry {
-        PilgrimHomeEntry(date: Date(), phrase: "Walk well.")
-    }
-
-    func getSnapshot(in context: Context, completion: @escaping (PilgrimHomeEntry) -> Void) {
-        let now = Date()
-        completion(entry(at: now))
-    }
-
-    private func entry(at date: Date) -> PilgrimHomeEntry {
-        PilgrimHomeEntry(date: date, phrase: Self.phrase(for: date), note: InkHomeShelf.standard.note, rings: InkHomeShelf.standard.rings, greetings: InkHomeShelf.standard.greetings)
-    }
+    func getSnapshot(in context: Context, completion: @escaping (PilgrimHomeEntry) -> Void) { completion(entries(from: Date(), hours: 0)[0]) }
 
     /// Now, and then every full hour for half a day. The system asks again when they run out.
-    static func hours(from now: Date, note: InkHomeNote, rings: Int, greetings: Int) -> Timeline<PilgrimHomeEntry> {
-        let hour = Calendar.current.dateInterval(of: .hour, for: now)?.start ?? now
-        let dates = [now] + (1...12).map { hour.addingTimeInterval(Double($0) * 3600) }
-        return Timeline(entries: dates.map { PilgrimHomeEntry(date: $0, phrase: phrase(for: $0), note: note, rings: rings, greetings: greetings) }, policy: .atEnd)
+    func getTimeline(in context: Context, completion: @escaping (Timeline<PilgrimHomeEntry>) -> Void) {
+        let now = Date()
+        // Before the first unlock their own land cannot be read. It is there soon after.
+        completion(Timeline(entries: entries(from: now, hours: 12), policy: shelf.isLocked ? .after(now.addingTimeInterval(900)) : .atEnd))
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<PilgrimHomeEntry>) -> Void) {
-        let shelf = InkHomeShelf.standard
-        guard !shelf.note.isOn else { return completion(Self.hours(from: Date(), note: shelf.note, rings: shelf.rings, greetings: shelf.greetings)) }
-        // Emit one entry per day at local midnight, seven days ahead.
-        // System schedules view updates at the entry boundaries. Policy
-        // .after(endOfWeek) tells WidgetKit to request a fresh timeline
-        // when the week runs out, so the mantra cycle continues.
-        let calendar = Calendar.current
-        var entries: [PilgrimHomeEntry] = []
-        let startOfToday = calendar.startOfDay(for: Date())
-        for dayOffset in 0..<7 {
-            guard let date = calendar.date(byAdding: .day, value: dayOffset, to: startOfToday) else {
-                continue
-            }
-            entries.append(PilgrimHomeEntry(date: date, phrase: Self.phrase(for: date)))
+    private func entries(from now: Date, hours: Int) -> [PilgrimHomeEntry] {
+        let note = shelf.note, rings = shelf.rings, greetings = shelf.greetings
+        let hour = Calendar.current.dateInterval(of: .hour, for: now)?.start ?? now
+        return ([now] + (0..<hours).map { hour.addingTimeInterval(Double($0 + 1) * 3600) }).map {
+            PilgrimHomeEntry(date: $0, note: note, rings: rings, greetings: greetings)
         }
-        let refreshDate = calendar.date(byAdding: .day, value: 7, to: startOfToday) ?? Date().addingTimeInterval(7 * 86400)
-        completion(Timeline(entries: entries, policy: .after(refreshDate)))
     }
 }
 
@@ -168,33 +105,9 @@ struct PilgrimHomeWidgetView: View {
     }
 
     var body: some View {
-        if InkHomeView.isReady(entry.note, size) {
-            InkHomeView(moment: InkHomeMoment(at: entry.date, entry.note), note: entry.note, rings: entry.rings, greetings: entry.greetings, size: size)
-        } else {
-            mantra.padding()
-        }
-    }
-
-    private var mantra: some View {
-        VStack(spacing: family == .systemMedium ? 12 : 10) {
-            Image(systemName: "figure.walk")
-                .font(.system(size: family == .systemMedium ? 32 : 26, weight: .light))
-                .foregroundColor(PilgrimHomeWidget.ink)
-
-            Text(entry.phrase)
-                // Cormorant Garamond (display/body) role. The widget target
-                // doesn't bundle the brand font files, so per the AF74
-                // accepted-with-reason fallback we approximate the serif with
-                // .system(design: .serif). See PilgrimWidgetLiveActivity.swift
-                // for the full rationale.
-                .font(.system(family == .systemMedium ? .callout : .caption, design: .serif))
-                .italic()
-                .foregroundColor(PilgrimHomeWidget.fog)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, 8)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        let shown = InkHomeShown(size, entry.note)
+        InkHomeView(moment: InkHomeMoment(at: entry.date, shown.note), note: shown.note, rings: entry.rings, greetings: entry.greetings, size: size, shelf: shown.shelf)
+            // While the system waits for the first hour it would paint gray over the land.
+            .unredacted()
     }
 }

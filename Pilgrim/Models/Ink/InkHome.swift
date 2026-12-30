@@ -156,6 +156,44 @@ struct InkHomeNote: Codable, Equatable, Sendable {
     var lanterns: [String: UUID] = [:]
 }
 
+extension InkHomeNote {
+    /// After an update the widget is drawn before the app has been open, with the note of the version before. What that one did not
+    /// know yet is as if nobody had said anything, and the rest still counts.
+    init(from decoder: Decoder) throws {
+        let kept = try decoder.container(keyedBy: CodingKeys.self)
+        func read<Value: Decodable>(_ key: CodingKeys) -> Value? { (try? kept.decodeIfPresent(Value.self, forKey: key)) ?? nil }
+        self.init()
+        isOn = read(.isOn) ?? isOn
+        paper = read(.paper) ?? paper
+        darkPaper = read(.darkPaper) ?? darkPaper
+        latitude = read(.latitude)
+        longitude = read(.longitude)
+        isSouthern = read(.isSouthern) ?? isSouthern
+        land = read(.land) ?? land
+        hasWater = read(.hasWater) ?? hasWater
+        mirrors = read(.mirrors) ?? mirrors
+        walkingSince = read(.walkingSince)
+        isAsked = read(.isAsked) ?? isAsked
+        lanterns = read(.lanterns) ?? lanterns
+    }
+}
+
+/// What a widget of one size shows: their own land, or the one that comes with the app, so that there is always one.
+struct InkHomeShown {
+    let shelf: InkHomeShelf
+    let note: InkHomeNote
+
+    init(_ size: InkHomeSize, _ note: InkHomeNote, own: InkHomeShelf = .standard, plain: InkHomeShelf = .plain) {
+        if own.isReady(note, size) {
+            (shelf, self.note) = (own, note)
+            return
+        }
+        var land = plain.note
+        (land.latitude, land.longitude, land.isSouthern, land.walkingSince) = (note.latitude, note.longitude, note.isSouthern, note.walkingSince)
+        (shelf, self.note) = (plain, land)
+    }
+}
+
 /// The picture for one hour.
 struct InkHomeMoment: Equatable, Sendable {
     enum Walker: Equatable, Sendable { case walking(Double), sitting, away }
@@ -201,29 +239,39 @@ struct InkHomeMoment: Equatable, Sendable {
 final class InkHomeShelf: @unchecked Sendable {
     static let group = "group.org.walktalkmeditate.pilgrim"
     static let standard = InkHomeShelf(folder: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appending(path: "Ink"))
+    /// The land that comes with the app: `PilgrimWidget/Plain`, which only the widget carries.
+    static let plain = InkHomeShelf(folder: Bundle.main.resourceURL, isFlat: true)
 
     enum Figure: String, CaseIterable { case standing, sitting, lantern }
 
     /// Nil when the phone has no such folder. Then there is nothing to read, and the widget is as it was before Ink.
     let folder: URL?
-    init(folder: URL?) { self.folder = folder }
+    /// A bundle has all of its files in one place.
+    private let isFlat: Bool
+    init(folder: URL?, isFlat: Bool = false) { (self.folder, self.isFlat) = (folder, isFlat) }
+
+    private func url(_ name: String, in group: String) -> URL? { folder?.appending(path: isFlat ? name : "\(group)/\(name)") }
 
     // MARK: - Pictures
 
     func picture(_ size: InkHomeSize, _ paper: String, _ light: InkHomeLight, land: String) -> URL? {
-        folder?.appending(path: "Land/\(land)_\(size.rawValue)_\(paper)_\(light.rawValue).jpg")
+        url("\(land)_\(size.rawValue)_\(paper)_\(light.rawValue).jpg", in: "Land")
     }
 
     func figure(_ figure: Figure, _ paper: String, isNight: Bool) -> URL? {
-        folder?.appending(path: "Figures/\(figure.rawValue)_\(paper)_\(isNight ? "night" : "day").png")
+        url("\(figure.rawValue)_\(paper)_\(isNight ? "night" : "day").png", in: "Figures")
     }
 
-    var moon: URL? { folder?.appending(path: "Figures/moon.png") }
+    var moon: URL? { url("moon.png", in: "Figures") }
     /// The moon as it lies on water.
-    var mirror: URL? { folder?.appending(path: "Figures/mirror.png") }
+    var mirror: URL? { url("mirror.png", in: "Figures") }
 
     func lights(_ size: InkHomeSize, _ paper: String, land: String) -> Set<InkHomeLight> {
         Set(InkHomeLight.allCases.filter { picture(size, paper, $0, land: land).map { FileManager.default.fileExists(atPath: $0.path) } ?? false })
+    }
+
+    func isReady(_ note: InkHomeNote, _ size: InkHomeSize) -> Bool {
+        note.isOn && !note.land.isEmpty && !lights(size, note.paper, land: note.land).isEmpty
     }
 
     func keep(_ data: Data, at url: URL?) throws {
@@ -267,6 +315,12 @@ final class InkHomeShelf: @unchecked Sendable {
         set {
             do { try keep(JSONEncoder().encode(newValue), at: folder?.appending(path: "note.json")) } catch { print("[InkHomeShelf] \(error)") }
         }
+    }
+
+    /// There is a note, but nobody may read it before the phone has been unlocked once after a start.
+    var isLocked: Bool {
+        guard let url = folder?.appending(path: "note.json"), FileManager.default.fileExists(atPath: url.path) else { return false }
+        return (try? Data(contentsOf: url)) == nil
     }
 
     /// The walk whose lantern was touched. Whoever opens it takes it away.

@@ -27,7 +27,7 @@ fixtures. Measured on the iPhone SE and the OnePlus. One branch and pull request
 | 2 | The three compositions without moon and walker, in six lights | Fixtures shared by both phones |
 | 3 | The day as plain values: which light, which moon, where the walker is, for any hour | Tests: polar day and night, new moon, a clock change, both hemispheres |
 | 4 | The widget on iPhone, in tinted and clear too, and on Android | Screenshots side by side at five hours. iPhone widget memory under its limit |
-| 5 | Ink off gives back today's widget, and a phone that has not painted yet shows the shipped one | Tests |
+| 5 | Without Ink, or before the first painting, the widget has the land that comes with the app (`PilgrimWidget/Plain`, `assets/ink_plain`) | Tests; an old note and an update replayed in the simulator |
 | 6 | The ring, the footprints during a walk, the lantern of another year and the steps at the hour | A walk that crashes or is discarded brings the walker back. Tapping the lantern opens its walk |
 | 7 | The row in Settings and its card | Screenshots, screen readers |
 

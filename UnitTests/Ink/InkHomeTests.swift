@@ -1,3 +1,5 @@
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 @testable import Pilgrim
 
@@ -125,6 +127,107 @@ final class InkHomeTests: XCTestCase {
         shelf.rings += 1
         shelf.rings += 1
         XCTAssertEqual(shelf.rings, 2)
+    }
+
+    /// After an update the widget is drawn before the app is opened, from what the version before has left.
+    func testANoteFromAnotherVersionIsRead() throws {
+        let shelf = shelf(), url = try XCTUnwrap(shelf.folder).appending(path: "note.json")
+        try shelf.keep(Data(#"{"isOn":true,"land":"abc","isSouthern":true}"#.utf8), at: url)
+        XCTAssertEqual(shelf.note, InkHomeNote(isOn: true, isSouthern: true, land: "abc"))
+        try shelf.keep(Data(#"{"isOn":true,"land":"abc","mirrors":3,"later":[1]}"#.utf8), at: url)
+        XCTAssertEqual(shelf.note, InkHomeNote(isOn: true, land: "abc"))
+    }
+
+    /// Until the phone has been unlocked once after a start, nothing in the folder can be read.
+    func testANoteThatCannotBeReadYetIsAskedForAgain() throws {
+        let shelf = shelf()
+        XCTAssertFalse(shelf.isLocked, "there is none")
+        shelf.note.isOn = true
+        XCTAssertFalse(shelf.isLocked)
+        let path = try XCTUnwrap(shelf.folder).appending(path: "note.json").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: path)
+        XCTAssertTrue(shelf.isLocked)
+    }
+
+    // MARK: - The land that comes with the app
+
+    /// The widget's own folder inside of the app.
+    private func plain() throws -> InkHomeShelf {
+        InkHomeShelf(folder: try XCTUnwrap(Bundle.main.builtInPlugInsURL).appending(path: "PilgrimWidgetExtension.appex"), isFlat: true)
+    }
+
+    func testThereIsAlwaysALandToShow() throws {
+        let plain = try plain(), land = plain.note.land
+        XCTAssertFalse(land.isEmpty)
+        for size in InkHomeSize.allCases {
+            XCTAssertNotNil(plain.note.mirrors[size.rawValue])
+            for paper in ["light", "dark"] {
+                XCTAssertTrue(plain.lights(size, paper, land: land).isSuperset(of: [.night, .day]), "\(size) \(paper)")
+            }
+        }
+        for paper in ["light", "dark"] {
+            for isNight in [false, true] {
+                for figure in [InkHomeShelf.Figure.standing, .sitting] {
+                    XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(plain.figure(figure, paper, isNight: isNight)).path))
+                }
+            }
+        }
+        for url in [plain.moon, plain.mirror] { XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(url).path)) }
+    }
+
+    func testThePlainLandIsShownUntilTheirOwnIsThere() throws {
+        let shelf = shelf(), plain = try plain()
+        shelf.note = InkHomeNote(latitude: 48, longitude: 2, isSouthern: true, lanterns: ["06-20": UUID()])
+        let off = InkHomeShown(.medium, shelf.note, own: shelf, plain: plain)
+        XCTAssertTrue(off.shelf === plain)
+        XCTAssertEqual(off.note.land, plain.note.land)
+        XCTAssertEqual([off.note.latitude, off.note.longitude], [48, 2], "but by their own sun")
+        XCTAssertTrue(off.note.isSouthern)
+        XCTAssertTrue(off.note.lanterns.isEmpty, "and none of their walks is on it")
+
+        (shelf.note.isOn, shelf.note.land) = (true, "abc")
+        XCTAssertTrue(InkHomeShown(.medium, shelf.note, own: shelf, plain: plain).shelf === plain, "not painted yet")
+        try shelf.keep(Data([1]), at: shelf.picture(.medium, "light", .day, land: "abc"))
+        XCTAssertTrue(InkHomeShown(.medium, shelf.note, own: shelf, plain: plain).shelf === shelf)
+        XCTAssertTrue(InkHomeShown(.small, shelf.note, own: shelf, plain: plain).shelf === plain)
+    }
+
+    /// Paints what is in `PilgrimWidget/Plain`, for when the brush changes:
+    /// `TEST_RUNNER_INK_PLAIN=/some/folder xcodebuild test -only-testing:UnitTests/InkHomeTests/testPaintThePlainLand …`
+    func testPaintThePlainLand() throws {
+        guard let path = ProcessInfo.processInfo.environment["INK_PLAIN"] else { throw XCTSkip("only when the brush has changed") }
+        let folder = URL(filePath: path), shelf = InkHomeShelf(folder: folder, isFlat: true)
+        let shore = (0...200).map { step in
+            let turn = Double(step) / 200 * 2 * .pi, far = 1 + 0.13 * sin(turn * 2 + 0.7) + 0.1 * sin(turn * 3 + 2) + 0.045 * sin(turn * 7 + 1)
+            return [0.5 + 0.46 * cos(turn) * far, 0.5 + 0.42 * sin(turn) * far]
+        }
+        var walk = EmakiBook.painted(EmakiWalks.walk(date(6, 1, 12)) { $0.line = EmakiWalks.loop }, at: 0, sun: 12) { _ in nil }
+        walk.route = shore
+        let land = InkHomeScene.Land(dayOfYear: 285, water: walk, mark: .init(trace: InkTrace(kind: .redTree), seed: 1234))
+        func keep(_ image: CGImage?, _ type: UTType, at url: URL?) throws {
+            let data = NSMutableData(), to = try XCTUnwrap(CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(to, try XCTUnwrap(image), [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
+            XCTAssertTrue(CGImageDestinationFinalize(to))
+            try shelf.keep(data as Data, at: url)
+        }
+        for paper in [InkPaper.light, .dark] {
+            for size in InkHomeSize.allCases {
+                // On dark paper one hour looks much like another.
+                for light in paper == .light ? [InkHomeLight.night, .dusk, .day] : [.night, .day] {
+                    try keep(InkPainter.paint(InkHomeScene(land: land, size: size, paper: paper, light: light)), .jpeg, at: shelf.picture(size, paper.rawValue, light, land: "plain"))
+                }
+            }
+            for isNight in [false, true] {
+                let walker = try XCTUnwrap(InkWalker.paint(on: paper, isNight: isNight))
+                try keep(walker.first, .png, at: shelf.figure(.standing, paper.rawValue, isNight: isNight))
+                try keep(walker.last, .png, at: shelf.figure(.sitting, paper.rawValue, isNight: isNight))
+            }
+        }
+        try keep(InkPainter.wholeMoon(), .png, at: shelf.moon)
+        try keep(InkPainter.reflection(), .png, at: shelf.mirror)
+        var note = InkHomeNote(isOn: true, land: "plain", hasWater: true)
+        note.mirrors = Dictionary(uniqueKeysWithValues: InkHomeSize.allCases.compactMap { size in land.mirror(in: size).map { (size.rawValue, $0) } })
+        shelf.note = note
     }
 
     func testAWalkThatIsForgottenLeavesNoPictureAndNoPlace() throws {

@@ -306,6 +306,17 @@ final class InkPathTests: ScreenshotTestCase {
         saveScreen("home_back")
     }
 
+    /// After the test that leaves the widgets where they are.
+    func testWithoutInkTheWidgetIsPathToo() {
+        launch("light", ink: false)
+        Thread.sleep(forTimeInterval: 4)
+        XCUIDevice.shared.press(.home)
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCTAssertTrue(home.buttons["Touch the water"].firstMatch.waitForExistence(timeout: 15), "the land that comes with the app, without anybody's lantern")
+        Thread.sleep(forTimeInterval: 2)
+        saveScreen("home_plain")
+    }
+
     func testTheWayToTheWidgetIsInSettings() {
         launch("light")
         tapTab("Settings")

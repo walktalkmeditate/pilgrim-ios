@@ -51,18 +51,14 @@ struct InkHomeView: View {
     let rings: Int
     var greetings = 0
     let size: InkHomeSize
+    var shelf = InkHomeShelf.standard
 
     @Environment(\.colorScheme) private var scheme
 
-    private var shelf: InkHomeShelf { .standard }
     private var paper: String { scheme == .dark ? note.darkPaper : note.paper }
     private var light: InkHomeLight? { InkHomeLight.closest(to: moment.sun, of: shelf.lights(size, paper, land: note.land)) }
     private var isNight: Bool { moment.sun < -6 }
     private var isDark: Bool { paper != "light" || isNight }
-
-    static func isReady(_ note: InkHomeNote, _ size: InkHomeSize) -> Bool {
-        note.isOn && !note.land.isEmpty && !InkHomeShelf.standard.lights(size, note.paper, land: note.land).isEmpty
-    }
 
     var body: some View {
         GeometryReader { room in

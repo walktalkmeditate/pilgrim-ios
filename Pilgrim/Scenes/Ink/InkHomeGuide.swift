@@ -60,7 +60,7 @@ struct InkHomeGuide: View {
     /// A day in twenty seconds, from morning until the walker sits by the water.
     @ViewBuilder
     private var day: some View {
-        if InkHomeView.isReady(note, .medium) {
+        if InkHomeShelf.standard.isReady(note, .medium) {
             TimelineView(.periodic(from: opened, by: isStill ? 3600 : 2)) { time in
                 let hour = isStill ? 0 : (time.date.timeIntervalSince(opened) / 2).rounded(.down).truncatingRemainder(dividingBy: 10)
                 let start = Calendar.current.startOfDay(for: opened)

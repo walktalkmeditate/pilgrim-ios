@@ -37,7 +37,11 @@ The same small painting on both: hour, moon, season, the largest water of this m
 numbers. No rain or snow from the last walk either: a picture may stay for weeks, and yesterday's rain must not stay with it.
 
 - **The walker walks through the day.** Far away at dawn, close at dusk. After dark they sit by the water.
-- **Nothing to set up.** The Pilgrim widget people already have becomes the painting when Ink is on, and is as today when Ink is off.
+- **Nothing to set up.** The Pilgrim widget people already have becomes the painting. The daily quote is gone (*owner, 2026-12-30*).
+- **There is always a land.** One comes with the app: the same hills, trail and lake, with the moon and the walker by the hour. It is there with Ink off,
+  before the first walk and before the first painting. With Ink on, their own takes its place. On Android the numbers of the last walk stay for whoever has
+  Ink off and has walked; iPhone never had them.
+- **An update must not lose it.** The widget is drawn after an update before the app has been open, so it reads the note of any version before.
 - **Adding it.** iPhone: a row in Settings under Ink opens a card with three pictures: hold the home screen, Edit and Add Widget, Pilgrim. No app may add a widget by itself on iPhone.
   Android: the same row adds it after one confirmation.
 - **Tapping it** opens Path. *Added:* tapping the water sends out one ring instead, for at most the two seconds an iPhone widget may move.
@@ -58,7 +62,7 @@ numbers. No rain or snow from the last walk either: a picture may stay for weeks
 use, and keeps them where the widget can read them. The widget puts tonight's moon and the walker on top and changes once an hour. The
 widget never paints, because an iPhone widget has too little memory for it. New paintings come after a walk, when a new moon begins, and
 when the app is opened in another season or theme. For somebody without the widget only one light by day and one at night are painted,
-and all six once they look at how to add it. Until the app has painted anything, the widget is the one from before Ink.
+and all six once they look at how to add it. Until the app has painted anything, the widget has the land that comes with the app.
 
 **Private:** the pictures stay on the phone. The shared folder holds pictures and a place rounded to one degree for sunrise. When a walk is
 deleted or archived, pictures that show it are removed at once, by the same edition check as everywhere else.

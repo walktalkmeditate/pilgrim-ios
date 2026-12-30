@@ -27,12 +27,14 @@ final class InkHomeKeeper {
         forgetting = NotificationCenter.default.publisher(for: EmakiShelf.forgot, object: studio.shelf).receive(on: DispatchQueue.main).sink { _ in reload() }
     }
 
-    /// With Ink off the widget is as it was before Ink, at once.
-    func turnOff() {
+    /// With Ink off the widget has the land that comes with the app, at once. The moon over it is lit as it is here.
+    func turnOff(isSouthern: Bool = Hemisphere.current == .southern) {
         work?.cancel()
         work = nil
-        guard shelf.note.isOn else { return }
-        shelf.note.isOn = false
+        var note = shelf.note
+        (note.isOn, note.isSouthern) = (false, isSouthern)
+        guard note != shelf.note else { return }
+        shelf.note = note
         reload()
     }
 

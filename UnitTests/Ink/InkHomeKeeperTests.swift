@@ -159,6 +159,16 @@ final class InkHomeKeeperTests: XCTestCase {
         XCTAssertEqual(reloads, before)
     }
 
+    /// The moon is lit from the other side there, with Ink off, too.
+    func testTheWidgetKnowsTheHalfOfTheWorldWithoutInk() {
+        let keeper = keeper(fakes.studio(), sizes: [])
+        keeper.turnOff(isSouthern: true)
+        XCTAssertTrue(shelf.note.isSouthern)
+        XCTAssertEqual(reloads, 1)
+        keeper.turnOff(isSouthern: true)
+        XCTAssertEqual(reloads, 1)
+    }
+
     func testLanternsForTheComingDays() {
         let calendar = InkYear.calendar, lastYear = calendar.date(byAdding: .year, value: -1, to: now)!, soon = calendar.date(byAdding: .day, value: 3, to: lastYear)!
         let walks = [EmakiWalks.walk(soon), EmakiWalks.walk(calendar.date(byAdding: .day, value: 200, to: lastYear)!)]
