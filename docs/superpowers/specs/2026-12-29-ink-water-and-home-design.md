@@ -1,7 +1,7 @@
 # Ink: sit by your own water, and Path on the home screen
 
 **Date:** 2026-12-29
-**Status:** Approved by the owner on 2026-12-29 with the additions marked *added*. Being built
+**Status:** Approved by the owner on 2026-12-29 with the additions marked *added*. Built on both phones, on branches
 **Ships in:** 2.3.0 with Ink, iPhone and Android together
 **Builds on:** `2026-12-28-ink-path-journal-design.md`. Same brush, same land
 
@@ -41,6 +41,7 @@ numbers. No rain or snow from the last walk either: a picture may stay for weeks
 - **Adding it.** iPhone: a row in Settings under Ink opens a card with three pictures: hold the home screen, Edit and Add Widget, Pilgrim. No app may add a widget by itself on iPhone.
   Android: the same row adds it after one confirmation.
 - **Tapping it** opens Path. *Added:* tapping the water sends out one ring instead, for at most the two seconds an iPhone widget may move.
+- **The ring** is two plain rings taking turns: a widget draws nothing at all of one that is clipped to the shore. No lake, no ring.
 - **Movement**, *added:* when the hour changes, the walker takes their steps and the light fades over, if somebody is looking.
 - **The walker goes with you**, *added:* during a walk there are only footprints leading away along the trail. After the walk they are back, beside
   what it left there. The same on the wallpaper.
@@ -64,9 +65,12 @@ deleted or archived, pictures that show it are removed at once, by the same edit
 - It is Path itself without the choices: same land, same light, the trail down to the lower edge.
 - **Waking the phone:** the walker takes a few steps for about two seconds, then all is still. Asleep, or behind an app, it draws nothing.
 - **Tapping the water** sends out one ring.
+- **The air of the season**, *added after the owner saw it on their phone:* each time the phone wakes, snow, petals, fireflies or leaves move for about
+  eight seconds, as on Path, and then all is still.
 - **From sky to land**, *added:* the lock screen shows the moon and the stars, and unlocking comes down to the walker and the trail, as from Path to the
   Journal. Where a phone keeps its own lock screen picture, the home screen begins at the land.
-- **Along the valley**, *added:* swiping between home screens moves near hills more than far mountains.
+- **Along the valley**, *added:* swiping between home screens moves near hills more than far mountains. The OnePlus's home screen does not tell
+  wallpapers about swiping, so nothing moves there.
 - **A light for the night**, *added:* plugged in after dark, a lantern is lit beside the sitting walker.
 - **The phone's colors:** Android 12 and later can take its accent colors from the painting.
 - Power saving and reduced motion: a still picture. It is painted again when the hour's light changes and the phone is awake.

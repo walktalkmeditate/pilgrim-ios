@@ -1,7 +1,8 @@
 # Ink, water and home screen: build plan
 
 **Spec:** `docs/superpowers/specs/2026-12-29-ink-water-and-home-design.md`
-**Status:** The owner said go on 2026-12-29, on new branches, without pushing or releasing. Step 1 is being built
+**Status:** All three steps are built on both phones, on local branches `feat/ink-water-home`, reviewed once each, and tried on an iPhone SE and a
+OnePlus. Open: the wallpaper's moving air, a day of battery on each phone, a real walk with a sitting, and the App Group for store builds
 
 **Rules:** iPhone and Android together. With Ink off nothing changes, and a test holds that. Failing test first. Only made-up walks in
 fixtures. Measured on the iPhone SE and the OnePlus. One branch and pull request per phone.
