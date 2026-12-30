@@ -475,6 +475,12 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         }
     }
 
+    private var isPainted: Bool {
+        guard let land, land.pageCount > 0 else { return true }
+        func page(_ y: CGFloat) -> Int { min(land.pageCount - 1, max(0, Int(up(at: y, land) / InkPage.height))) }
+        return (page(scroll.contentOffset.y + view.bounds.height)...page(scroll.contentOffset.y)).allSatisfy { journal.images[$0] != nil }
+    }
+
     func y(_ up: Double) -> CGFloat { land.map { y(up, $0) } ?? 0 }
 
     /// Where nothing may glide the land changes behind a little mist.
@@ -483,8 +489,12 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         let target = way.position(for: landTop / scale + land.height - up)
         UIView.animate(withDuration: 0.35) { self.mist.alpha = 1 } completion: { _ in
             self.scroll.contentOffset.y = target * self.scale
-            UIView.animate(withDuration: 0.45) { self.mist.alpha = 0 }
-            arrived()
+            Task {
+                // Far away nothing may be painted yet, and there would be only bare paper behind the mist.
+                for _ in 0..<50 where !self.isPainted { try? await Task.sleep(for: .milliseconds(50)) }
+                UIView.animate(withDuration: 0.45) { self.mist.alpha = 0 }
+                arrived()
+            }
         }
     }
 
