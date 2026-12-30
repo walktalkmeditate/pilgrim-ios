@@ -15,7 +15,9 @@ final class InkPathTests: ScreenshotTestCase {
     private func launch(_ paper: String, textSize: String = "L", ink: Bool = true) {
         app.launchArguments = [
             "--demo-mode", "-appearanceMode", paper,
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(textSize)", "-AppleLocale", "en_US", "-AppleLanguages", "(en-US)"
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(textSize)", "-AppleLocale", "en_US", "-AppleLanguages", "(en-US)",
+            // Or the stream plays through the speakers of whoever sits at this Mac.
+            "-soundsEnabled", "<false/>"
         ]
         if ink { app.launchArguments += ["-inkEnabled", "<true/>"] }
         app.launch()
