@@ -1,7 +1,7 @@
 # Ink, water and home screen: build plan
 
 **Spec:** `docs/superpowers/specs/2026-12-29-ink-water-and-home-design.md`
-**Status:** Waiting for the owner's go. Nothing built
+**Status:** The owner said go on 2026-12-29, on new branches, without pushing or releasing. Step 1 is being built
 
 **Rules:** iPhone and Android together. With Ink off nothing changes, and a test holds that. Failing test first. Only made-up walks in
 fixtures. Measured on the iPhone SE and the OnePlus. One branch and pull request per phone.
@@ -14,8 +14,9 @@ fixtures. Measured on the iPhone SE and the OnePlus. One branch and pull request
 | 2 | Painting the place at every hour and on all three papers | Fixtures shared by both phones |
 | 3 | The breath as plain values: how open the moon is and where the ring is, for a rhythm and a moment | Tests for all seven rhythms, voice slowing, a rhythm changed while sitting |
 | 4 | The screen with Ink on, in a view of its own beside today's. Meditation intervals untouched | Existing meditation tests pass unchanged. Done, swipe away and leaving the app each record one sitting |
-| 5 | What falls every five minutes, and the end | Tests for the moments. Reduced motion shows none |
-| 6 | Half an hour of sitting on both phones | Memory flat, no timer or layer left afterward, battery noted |
+| 5 | The water settling, as plain values over ten minutes, and the painting that follows the light | Tests: when a new painting is wanted, never two on the way at once |
+| 6 | What falls every five minutes, and the end | Tests for the moments. Reduced motion shows none |
+| 7 | Half an hour of sitting on both phones | Memory flat, no timer or layer left afterward, battery noted |
 
 ## Step 2: the widget
 
@@ -26,7 +27,8 @@ fixtures. Measured on the iPhone SE and the OnePlus. One branch and pull request
 | 3 | The day as plain values: which light, which moon, where the walker is, for any hour | Tests: polar day and night, new moon, a clock change, both hemispheres |
 | 4 | The widget on iPhone, in tinted and clear too, and on Android | Screenshots side by side at five hours. iPhone widget memory under its limit |
 | 5 | Ink off gives back today's widget, and a phone that has not painted yet shows the shipped one | Tests |
-| 6 | The row in Settings and its card | Screenshots, screen readers |
+| 6 | The ring, the footprints during a walk, the lantern of another year and the steps at the hour | A walk that crashes or is discarded brings the walker back. Tapping the lantern opens its walk |
+| 7 | The row in Settings and its card | Screenshots, screen readers |
 
 ## Step 3: the Android wallpaper
 
@@ -35,6 +37,7 @@ fixtures. Measured on the iPhone SE and the OnePlus. One branch and pull request
 | 1 | The service: paints away from the main thread, draws only while visible | Test counts frames: none when hidden, none two seconds after waking |
 | 2 | The walker's steps, the ring, the colors | Tests, then a look on the OnePlus |
 | 3 | The button in Settings, preview and confirmation | Tried on the OnePlus. The owner's current wallpaper is changed only with their word |
-| 4 | A day of use | Battery share noted |
+| 4 | From sky to land, along the valley and the night light | Late frames counted on the OnePlus, unlocking tried there with and without a separate lock screen picture |
+| 5 | A day of use | Battery share noted |
 
 Then a review of the whole, both full test suites, screenshots of both phones side by side, and a look together before any pull request.

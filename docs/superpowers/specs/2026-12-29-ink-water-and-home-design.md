@@ -1,7 +1,7 @@
 # Ink: sit by your own water, and Path on the home screen
 
 **Date:** 2026-12-29
-**Status:** Shown to the owner as a living study. Not approved, nothing built
+**Status:** Approved by the owner on 2026-12-29 with the additions marked *added*. Being built
 **Ships in:** 2.3.0 with Ink, iPhone and Android together
 **Builds on:** `2026-12-28-ink-path-journal-design.md`. Same brush, same land
 
@@ -17,6 +17,8 @@ the active walk in both cases.
 | Its name | "By the water of October 12", for a few seconds after sitting down |
 | Breath | The moon on the water takes the place of the breathing circle, in all seven rhythms. In: it opens and brightens. Out: it draws together, and one ring travels to the shore. Rhythm None: it lies still |
 | Moon | Always whole, because it is the breath and not tonight's moon. The sky above has none, so that the two never disagree |
+| The water settles, *added* | At first a breeze breaks the moon into pieces. Over ten minutes the water calms and the moon becomes whole. Only time does this, the same for everyone, and nothing measures how well somebody sits |
+| Night falls, *added* | When the light outside changes during the sitting, the painting follows: one new painting at most every ten minutes, faded in over a minute. Stars come with the dark |
 | Every five minutes | One thing comes down onto the water: petal, firefly, leaf or snowflake by season. It replaces today's flash at 5, 10, 15, 20 and 30 minutes |
 | Voice guide | The breath slows as today, and the moon dims a little while the voice speaks |
 | Done | The moon sinks into the water, the closing words come up where the timer was, and the walk returns. Same lengths as today |
@@ -26,7 +28,8 @@ the active walk in both cases.
 
 The lake is painted once when sitting down. A walk is on, and the studio rests during a walk, so this one painting needs an exception
 of its own. Until it is ready the moon breathes on plain paper. After that only the moon, one ring and at most one falling thing are
-drawn: three layers for a sitting of any length, and each ends with the screen.
+drawn: a few layers for a sitting of any length, and each ends with the screen. While the light changes there are two paintings for a
+minute, never three.
 
 ## 2. The widget, on both phones
 
@@ -37,7 +40,11 @@ left there. No words, no numbers.
 - **Nothing to set up.** The Pilgrim widget people already have becomes the painting when Ink is on, and is as today when Ink is off.
 - **Adding it.** iPhone: a row in Settings under Ink opens a card with three pictures: hold the home screen, Edit and Add Widget, Pilgrim. No app may add a widget by itself on iPhone.
   Android: the same row adds it after one confirmation.
-- **Tapping it** opens Path.
+- **Tapping it** opens Path. *Added:* tapping the water sends out one ring instead, for at most the two seconds an iPhone widget may move.
+- **Movement**, *added:* when the hour changes, the walker takes their steps and the light fades over, if somebody is looking.
+- **The walker goes with you**, *added:* during a walk there are only footprints leading away along the trail. After the walk they are back, beside
+  what it left there. The same on the wallpaper.
+- **A lantern on the water**, *added:* on a day somebody walked in another year. Tapping it opens that walk. The same on the wallpaper, where it only floats.
 - **Sizes:** small, medium and large. The new tall size of iOS 27 waits until the app is built for iOS 27.
 - **Tinted and clear home screens** on iPhone show the painting in one color. It must still read there.
 
@@ -55,6 +62,10 @@ deleted or archived, pictures that show it are removed at once, by the same edit
 - It is Path itself without the choices: same land, same light, the trail down to the lower edge.
 - **Waking the phone:** the walker takes a few steps for about two seconds, then all is still. Asleep, or behind an app, it draws nothing.
 - **Tapping the water** sends out one ring.
+- **From sky to land**, *added:* the lock screen shows the moon and the stars, and unlocking comes down to the walker and the trail, as from Path to the
+  Journal. Where a phone keeps its own lock screen picture, the home screen begins at the land.
+- **Along the valley**, *added:* swiping between home screens moves near hills more than far mountains.
+- **A light for the night**, *added:* plugged in after dark, a lantern is lit beside the sitting walker.
 - **The phone's colors:** Android 12 and later can take its accent colors from the painting.
 - Power saving and reduced motion: a still picture. It is painted again when the hour's light changes and the phone is awake.
 - iPhone has no counterpart: no iPhone app may set the wallpaper. The widget is the iPhone's way. This is a listed difference.
@@ -62,7 +73,7 @@ deleted or archived, pictures that show it are removed at once, by the same edit
 ## 4. Left out
 
 Shortcuts on iPhone (too much to set up), a widget with settings, words or streaks on the widget, lock screen widgets, a choice of lake,
-the note to next year (declined 2026-12-29).
+the note to next year (declined 2026-12-29), a tap on each turn of the breath (offered and not chosen 2026-12-29).
 
 ## 5. One thing only the owner can do
 
