@@ -8,6 +8,9 @@ final class InkPathTests: ScreenshotTestCase {
         app = XCUIApplication()
     }
 
+    /// An app that is left walking is started again by the system, without the arguments of the next test.
+    override func tearDownWithError() throws { app.terminate() }
+
     /// With `ink` the switch is held on for this launch only, so that the other tests find the Journal as it is.
     private func launch(_ paper: String, textSize: String = "L", ink: Bool = true) {
         app.launchArguments = [
@@ -217,6 +220,40 @@ final class InkPathTests: ScreenshotTestCase {
         XCTAssertTrue(app.buttons["ink_whole_walk"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 2)
         capture("path_9_remembered")
+    }
+
+    private func sit(on paper: String, _ look: () -> Void) {
+        launch(paper)
+        XCTAssertTrue(startWalk(prefix: "sit_"))
+        app.buttons["Meditate"].firstMatch.tap()
+        look()
+        app.buttons["Done"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 3)
+        capture("sit_\(paper)_done")
+        let end = app.buttons["End"].firstMatch
+        XCTAssertTrue(end.waitForExistence(timeout: 15), "and the walk goes on")
+        endWalk(end)
+        Thread.sleep(forTimeInterval: 3)
+    }
+
+    func testSittingByOnesOwnWater() {
+        sit(on: "light") {
+            let moon = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'The moon on the water'")).firstMatch
+            XCTAssertTrue(moon.waitForExistence(timeout: 5))
+            capture("sit_light_0")
+            for number in 1...4 {
+                Thread.sleep(forTimeInterval: 3)
+                capture("sit_light_\(number)")
+            }
+            XCTAssertTrue((moon.value as? String ?? "").hasPrefix("By the water of"), "a walk of one's own, and which one")
+        }
+    }
+
+    func testSittingUnderTheStars() {
+        sit(on: "constellation") {
+            Thread.sleep(forTimeInterval: 10)
+            capture("sit_stars")
+        }
     }
 
     func testPathInOtherLights() {

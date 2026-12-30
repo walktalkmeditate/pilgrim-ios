@@ -39,6 +39,7 @@ actor EmakiStudio {
         var paintPage: @Sendable (InkPage) -> CGImage? = { InkPainter.paint($0) }
         var paintScene: @Sendable (InkScene, _ isBare: Bool) -> CGImage? = { InkPainter.paint($0, isBare: $1) }
         var paintToday: @Sendable (InkToday, Int) -> CGImage? = { InkPainter.paint($0, window: $1) }
+        var paintSitting: @Sendable (InkSitting) -> CGImage? = { InkPainter.paint($0) }
         var isShared: @Sendable (UUID) -> Bool = { ShareService.cachedShare(for: $0).map { !$0.isExpired } ?? false }
 
         static let standard = Sources(
@@ -76,13 +77,17 @@ actor EmakiStudio {
         set { resting.withLock { $0 = newValue } }
     }
 
-    private var isWanted: @Sendable () -> Bool {
-        { [resting] in !Task.isCancelled && !resting.withLock { $0 } }
+    private var isWanted: @Sendable () -> Bool { isWanted(evenResting: false) }
+
+    private func isWanted(evenResting: Bool) -> @Sendable () -> Bool {
+        { [resting] in !Task.isCancelled && (evenResting || !resting.withLock { $0 }) }
     }
 
     /// Reads the walks as they are now and decides every moon.
-    func open(now: Date = Date()) async throws -> EmakiRoll {
-        try await EmakiWork.$asking.withValue(.init(isWanted: isWanted)) {
+    ///
+    /// `evenResting` is for somebody who sits down during a walk.
+    func open(now: Date = Date(), evenResting: Bool = false) async throws -> EmakiRoll {
+        try await EmakiWork.$asking.withValue(.init(isWanted: isWanted(evenResting: evenResting))) {
             while true {
                 try EmakiWork.check()
                 let edition = shelf.edition
@@ -137,6 +142,18 @@ actor EmakiStudio {
     /// Nil when it is no longer wanted. It is not kept: it takes a moment, and only one is ever looked at.
     func image(of scene: InkScene, isBare: Bool = false) -> CGImage? {
         EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? sources.paintScene(scene, isBare) : nil }
+    }
+
+    /// Where somebody sits during a walk, with the walker and the moon on the water. The one thing the studio gets up for while it rests.
+    func image(of sitting: InkSitting) -> CGImage? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted(evenResting: true))) { EmakiWork.isWanted() ? sources.paintSitting(sitting) : nil }
+    }
+
+    func figures(for sitting: InkSitting) -> (walker: CGImage, moon: CGImage)? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted(evenResting: true))) {
+            guard let walker = InkWalker.paint(on: sitting.paper, isNight: sitting.land.night > 0.5)?.last, let moon = InkPainter.reflection() else { return nil }
+            return (walker, moon)
+        }
     }
 
     /// One window of Path. Nil when it is no longer wanted. It is not kept: in an hour the light is another.

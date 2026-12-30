@@ -30,7 +30,7 @@ extension InkPainter {
     }
 
     /// What the land looks like here with nothing on it.
-    private static func ground(of today: InkToday) -> EmakiPigment {
+    static func ground(of today: InkToday) -> EmakiPigment {
         guard today.paper == .light else { return land(on: today.paper) }
         var color = paper
         for channel in 0..<3 { color[channel] *= exp(-EmakiCanvas.dusk * today.night * EmakiPigment.indigo[channel]) }
@@ -39,7 +39,7 @@ extension InkPainter {
 
     // MARK: - The land
 
-    private static func paintRidge(
+    static func paintRidge(
         _ x: Double, _ width: Double, _ height: Double, base: Double, seed: Double, tone: Double, sharp: Double = 1.3, mist: Double = 1,
         snow: Double = 0, on stage: EmakiStage
     ) {
@@ -50,7 +50,7 @@ extension InkPainter {
             sharp: sharp, mist: mist))
     }
 
-    private static func paintMountains(of today: InkToday, on stage: EmakiStage) {
+    static func paintMountains(of today: InkToday, on stage: EmakiStage) {
         let far = today.horizon, k = today.scale, snow = today.hasSnow ? 0.75 : 0
         for (x, width, height, down, seed, tone, sharp) in [
             (120.0, 330.0, 250.0, 10.0, 8.7, 0.34, 1.3), (860, 360, 330, 14, 2.1, 0.38, 1.7), (480, 300, 130, 16, 5.4, 0.36, 1.3)
@@ -170,14 +170,14 @@ extension InkPainter {
 }
 
 extension InkToday {
-    fileprivate var hasSnow: Bool { dayOfYear > 335 || dayOfYear < 60 || weather == .snow }
+    var hasSnow: Bool { dayOfYear > 335 || dayOfYear < 60 || weather == .snow }
 }
 
 extension EmakiCanvas {
     /// How much darker the land is at night.
     fileprivate static let dusk = 0.62
 
-    fileprivate func paintSky(of today: InkToday) {
+    func paintSky(of today: InkToday) {
         let start = self.top, far = today.horizon
         let light = EmakiLight.at(sun: today.sunElevation), ground = EmakiGround.on(day: today.dayOfYear), noise = EmakiNoise.shared
         let day = EmakiMath.smoothstep(-12, -2, today.sunElevation), radius = today.moonRadius, moon = InkMoonDisc(today)
@@ -210,7 +210,7 @@ extension EmakiCanvas {
     }
 
     /// Night on the land, and the papers that are always read by moonlight. The moon and its sky keep more of their light.
-    fileprivate func darken(_ today: InkToday) {
+    func darken(_ today: InkToday) {
         let start = top, noise = EmakiNoise.shared, far = today.horizon, moon = InkMoonDisc(today), radius = today.moonRadius
         if today.paper == .light {
             guard today.night > 0 else { return }
@@ -301,16 +301,18 @@ private struct InkMoonDisc {
         radius = today.moonRadius
         side = today.moon.isRightSide ? 1 : -1
         edge = 2 * today.moon.lit - 1
+        isHidden = today.moon.isHidden
     }
 
     private let side: Double
+    private let isHidden: Bool
 
     func distance(_ x: Double, _ y: Double) -> Double { ((x - self.x) * (x - self.x) + (y - self.y) * (y - self.y)).squareRoot() }
 
     /// 1 on the lit part, with a soft line between light and shadow.
     func light(_ x: Double, _ y: Double) -> Double {
         let away = distance(x, y)
-        guard away < radius + 3 else { return 0 }
+        guard away < radius + 3, !isHidden else { return 0 }
         let noise = EmakiNoise.shared, ragged = noise(x * 0.05, y * 0.05) - 0.5, down = y - self.y
         let half = max(0, radius * radius - down * down).squareRoot(), shadow = -half * edge + ragged * 3
         return (1 - EmakiMath.smoothstep(radius + ragged * 1.6 - 1.4, radius + ragged * 1.6 + 1.4, away))

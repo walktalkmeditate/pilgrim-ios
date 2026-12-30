@@ -1,0 +1,72 @@
+import CoreGraphics
+import Foundation
+import Observation
+
+/// Where somebody sits with Ink on: which water, and its painting for the hour it is.
+@MainActor @Observable
+final class InkSittingPlace {
+    /// Known before anything is painted, because the breath needs a place at once.
+    private(set) var sitting: InkSitting?
+    private(set) var image: CGImage?
+    private(set) var walker: CGImage?
+    private(set) var moon: CGImage?
+    /// The walk whose water this is. Nil at the pond.
+    private(set) var walkedAt: Date?
+
+    /// The least time between two paintings while the light changes.
+    static let patience = 600.0
+
+    @ObservationIgnored private var last: EmakiWalk?
+    @ObservationIgnored private var isSouthern = false
+    @ObservationIgnored private var route: [[Double]]?
+    @ObservationIgnored private var paintedAt = Date.distantPast
+    @ObservationIgnored private var isPainting = false
+    private let here: (latitude: Double, longitude: Double)?
+    private let studio: EmakiStudio
+    private let now: () -> Date
+
+    init(near here: (latitude: Double, longitude: Double)?, studio: EmakiStudio = .shared, now: @escaping () -> Date = Date.init) {
+        (self.here, self.studio, self.now) = (here, studio, now)
+    }
+
+    /// Above the words the land is dark at night on every paper.
+    var isDark: Bool { image == nil ? sitting?.paper != .light : sitting?.land.isDarkBelow ?? false }
+
+    func open(on paper: InkPaper, tall: Double) async {
+        guard sitting?.paper != paper || sitting?.tall != tall else { return }
+        // On another paper it is another painting, and the words are already in another color.
+        image = nil
+        if sitting == nil {
+            let first = place(on: paper, tall: tall)
+            sitting = first
+            // The breath begins at once, on paper.
+            moon = await studio.figures(for: first)?.moon
+            let walks = (try? await studio.open(now: now(), evenResting: true))?.book.walks ?? [], water = InkSitting.water(of: walks, near: here)
+            (last, route, walkedAt) = (walks.last { $0.latitude != nil }, water?.line?.route, water?.start)
+        }
+        await paint(place(on: paper, tall: tall))
+    }
+
+    /// Whether the light is another by now. Asked once a minute.
+    func look() async {
+        guard let sitting, image != nil, !isPainting, now().timeIntervalSince(paintedAt) >= Self.patience else { return }
+        let next = place(on: sitting.paper, tall: sitting.tall)
+        if next.isAnotherLight(than: sitting) { await paint(next) }
+    }
+
+    private func paint(_ next: InkSitting) async {
+        isPainting = true
+        defer { isPainting = false }
+        sitting = image == nil ? next : sitting
+        guard let painted = await studio.image(of: next), let figures = await studio.figures(for: next), !Task.isCancelled else { return }
+        (sitting, image, walker, moon, paintedAt) = (next, painted, figures.walker, figures.moon, now())
+    }
+
+    private func place(on paper: InkPaper, tall: Double) -> InkSitting {
+        let now = now(), latitude = here?.latitude ?? last?.latitude, isSouthern = latitude.map { $0 < 0 } ?? (Hemisphere.current == .southern)
+        let sun = here.map { SolarHorizon.solarAltitude(date: now, latitude: $0.latitude, longitude: $0.longitude) } ?? InkToday.sun(at: now, last)
+        return InkSitting(
+            paper: paper, tall: tall, dayOfYear: EmakiAlmanac.dayOfYear(LunationCalendar.lunation(containing: now), isSouthern: isSouthern),
+            sunElevation: sun.rounded(), route: route)
+    }
+}

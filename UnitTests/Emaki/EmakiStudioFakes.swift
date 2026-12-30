@@ -24,6 +24,8 @@ final class EmakiStudioFakes: @unchecked Sendable {
     private(set) var windows: [(today: InkToday, window: Int)] = []
     /// Single walks, and whether they were painted without what they brought.
     private(set) var scenes: [Bool] = []
+    private(set) var sittings: [InkSitting] = []
+    var fails = false
     private(set) var known: [Int] = []
 
     func studio() -> EmakiStudio {
@@ -60,6 +62,10 @@ final class EmakiStudioFakes: @unchecked Sendable {
                 windows.append((today, window))
                 whilePainting()
                 return EmakiWork.isWanted() ? EmakiSample.painting().image : nil
+            },
+            paintSitting: { [self] sitting in
+                sittings.append(sitting)
+                return EmakiWork.isWanted() && !fails ? EmakiSample.painting().image : nil
             }))
     }
 }

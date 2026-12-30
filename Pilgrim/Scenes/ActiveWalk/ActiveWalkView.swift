@@ -219,12 +219,13 @@ struct ActiveWalkView: View {
         }) {
             MeditationView(
                 soundManagement: viewModel.soundManagement,
-                suggestedSitting: viewModel.suggestedSitting
+                suggestedSitting: viewModel.suggestedSitting,
+                near: viewModel.currentLocation.map { ($0.latitude, $0.longitude) }
             ) { endDate in
                 viewModel.endMeditationSilently(endDate: endDate)
                 showMeditation = false
             }
-            .constellationDecorated(nebulae: false)
+            .constellationDecorated(nebulae: false, isOn: !UserPreferences.inkEnabled.value)
         }
         .sheet(isPresented: $showOptions) {
             WalkOptionsSheet(

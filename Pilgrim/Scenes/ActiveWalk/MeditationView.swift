@@ -9,7 +9,20 @@ struct MeditationView: View {
     let suggestedSitting: SuggestedSitting?
     let onDismiss: (Date) -> Void
 
+    /// `here` is where the walker is now, for the water to sit by with Ink on.
+    init(
+        soundManagement: SoundManagement, suggestedSitting: SuggestedSitting?, near here: (latitude: Double, longitude: Double)? = nil,
+        onDismiss: @escaping (Date) -> Void
+    ) {
+        (self.soundManagement, self.suggestedSitting, self.onDismiss) = (soundManagement, suggestedSitting, onDismiss)
+        _place = State(initialValue: UserPreferences.inkEnabled.value ? InkSittingPlace(near: here) : nil)
+    }
+
+    @State private var place: InkSittingPlace?
+
     @State private var phase: BreathPhase = .inhale
+    @State private var breath = InkBreath.still
+    @State private var isNamed = false
     @State private var circleScale: CGFloat = 0.45
     @State private var isActive = true
     @State private var isClosing = false
@@ -50,39 +63,43 @@ struct MeditationView: View {
 
     var body: some View {
         ZStack {
-            background
-            particleLayer
-            rippleLayer
-            voiceRingLayer
+            if let place {
+                InkSittingStage(
+                    place: place, breath: breath, fallen: Int(clock.elapsed / InkFall.every), isListening: voiceSoften > 0, isClosing: closingPhase != .none)
+            } else {
+                background
+                particleLayer
+                rippleLayer
+                voiceRingLayer
+            }
 
             VStack(spacing: 0) {
-                Spacer()
+                if place == nil { Spacer() }
 
-                breathingCircle
-                    .opacity(closingPhase == .dissolving || closingPhase == .summary || closingPhase == .fadeOut ? 0 : 1)
-                    .scaleEffect(closingPhase == .dissolving ? 0.1 : 1)
+                breathingPlace
                     .overlay(alignment: .bottom) { meditationOptionsAffordance }
                     .onLongPressGesture(minimumDuration: 1.0) {
                         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                         showMeditationOptions = true
                     }
                     .accessibilityElement()
-                    .accessibilityLabel("Breathing circle")
+                    .accessibilityLabel(place == nil ? "Breathing circle" : "The moon on the water")
+                    .accessibilityValue(name ?? "")
                     .accessibilityHint("Follows your breath pacing")
                     .accessibilityAction(named: "Meditation options") { showMeditationOptions = true }
 
                 if closingPhase == .summary {
                     closingSummary
-                        .padding(.top, 32)
+                        .padding(.top, place == nil ? 32 : 0)
                         .transition(.opacity)
                 } else {
                     if !rhythm.isNone {
                         breathCountLabel
-                            .padding(.top, 16)
+                            .padding(.top, place == nil ? 16 : 0)
                     }
 
                     sessionTimer
-                        .padding(.top, 8)
+                        .padding(.top, place == nil ? 8 : 2)
 
                     if let suggestedSitting {
                         sittingCaption(suggestedSitting.caption)
@@ -90,24 +107,25 @@ struct MeditationView: View {
                     }
 
                     soundscapeLabel
-                        .padding(.top, 8)
+                        .padding(.top, place == nil ? 8 : 4)
                 }
 
-                Spacer()
+                Spacer(minLength: 0).layoutPriority(-2)
 
                 if !isClosing {
                     doneButton
-                        .padding(.bottom, 40)
+                        .padding(.bottom, place == nil ? 40 : 18)
                         .transition(.opacity)
                 }
             }
             .opacity(contentOpacity)
+            .ignoresSafeArea(edges: place == nil ? [] : .top)
         }
-        .overlay(Color.parchment.opacity(fadeOverlay))
+        .overlay((place == nil ? Color.parchment : Color(uiColor: InkColors.paper(place?.sitting?.paper ?? .light))).opacity(fadeOverlay).ignoresSafeArea(edges: place == nil ? [] : .all))
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             startBreathCycle()
-            spawnParticles()
+            if place == nil { spawnParticles() }
             autoStartGuideIfEnabled()
         }
         .onDisappear {
@@ -232,7 +250,7 @@ struct MeditationView: View {
     }
 
     private func emitRipple() {
-        guard !rhythm.isNone else { return }
+        guard !rhythm.isNone, place == nil else { return }
         if rippleRings.count > 3 { rippleRings.removeFirst() }
         let ring = RippleRing(id: UUID(), size: 160 * circleScale, opacity: 0.3)
         rippleRings.append(ring)
@@ -251,6 +269,52 @@ struct MeditationView: View {
     }
 
     // MARK: - Breathing Circle
+
+    /// The circle, or with Ink on the painted water, which lies behind everything and is only touched and read here.
+    @ViewBuilder
+    private var breathingPlace: some View {
+        if let place {
+            GeometryReader { _ in Color.clear.contentShape(Rectangle()) }
+                // In the sky, where nothing else stands.
+                .overlay(alignment: .top) {
+                    if let name {
+                        Text(name)
+                            .font(.custom("CormorantGaramond-SemiBold", size: 21, relativeTo: .body))
+                            .foregroundColor(Color(uiColor: InkColors.ink(place.sitting?.land.isDarkAbove == true ? .dark : .light)))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
+                            .padding(.top, UIScreen.main.bounds.height * 0.1)
+                            .opacity(isNamed ? 1 : 0)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .frame(maxHeight: UIScreen.main.bounds.height * InkSittingStage.words(in: UIScreen.main.bounds.size))
+                .layoutPriority(-1)
+                .task(id: place.image == nil) {
+                    guard place.image != nil else { return }
+                    withAnimation(.easeIn(duration: 1.5).delay(0.8)) { isNamed = true }
+                    try? await Task.sleep(for: .seconds(9))
+                    withAnimation(.easeOut(duration: 2.5)) { isNamed = false }
+                }
+        } else {
+            breathingCircle
+                .opacity(closingPhase == .none ? 1 : 0)
+                .scaleEffect(closingPhase == .dissolving ? 0.1 : 1)
+        }
+    }
+
+    private var name: String? {
+        place?.walkedAt.map { walked in
+            let isThisYear = Calendar.current.isDate(walked, equalTo: Date(), toGranularity: .year)
+            return "By the water of \(walked.formatted(isThisYear ? .dateTime.month(.wide).day() : .dateTime.month(.wide).day().year()))"
+        }
+    }
+
+    /// Fog is quiet on paper, and could not be read on a painting.
+    private func faint(_ amount: Double) -> Color {
+        guard let place else { return Color.fog.opacity(amount) }
+        return Color(uiColor: InkColors.quiet(place.isDark ? .dark : .light)).opacity(min(1, amount + 0.45))
+    }
 
     private var breathingCircle: some View {
         ZStack {
@@ -313,11 +377,11 @@ struct MeditationView: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(Constants.Typography.caption)
-                .foregroundColor(Color.fog.opacity(0.4))
+                .foregroundColor(faint(0.4))
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
         }
-        .offset(y: 30)
+        .offset(y: place == nil ? 30 : 2)
         .opacity(closingPhase == .none ? 1 : 0)
         .accessibilityHidden(true)
     }
@@ -327,7 +391,7 @@ struct MeditationView: View {
     private var breathCountLabel: some View {
         Text("\(breathCount)")
             .font(Constants.Typography.caption)
-            .foregroundColor(Color.fog.opacity(0.4))
+            .foregroundColor(faint(0.4))
             .monospacedDigit()
             .accessibilityLabel("\(breathCount) breaths")
     }
@@ -350,15 +414,15 @@ struct MeditationView: View {
                 if let name {
                     if soundscapePlayer.isMuted {
                         Text("♪ Paused")
-                            .foregroundColor(Color.fog.opacity(0.2))
-                            .strikethrough(color: Color.fog.opacity(0.2))
+                            .foregroundColor(faint(0.2))
+                            .strikethrough(color: faint(0.2))
                     } else {
                         Text("♪ \(name)")
-                            .foregroundColor(Color.fog.opacity(0.35))
+                            .foregroundColor(faint(0.35))
                     }
                 } else {
                     Text("♪ Silence")
-                        .foregroundColor(Color.fog.opacity(0.25))
+                        .foregroundColor(faint(0.25))
                 }
             }
             .font(Constants.Typography.caption)
@@ -394,14 +458,14 @@ struct MeditationView: View {
     private func sittingCaption(_ text: String) -> some View {
         Text(text)
             .font(Constants.Typography.caption)
-            .foregroundColor(Color.fog.opacity(0.4))
+            .foregroundColor(faint(0.4))
             .accessibilityLabel(text)
     }
 
     private var sessionTimer: some View {
         Text(formatTime(clock.elapsed))
             .font(Constants.Typography.statValue)
-            .foregroundColor(Color.fog)
+            .foregroundColor(faint(1))
             .monospacedDigit()
             .accessibilityLabel("Session time \(formatTime(clock.elapsed))")
     }
@@ -420,11 +484,11 @@ struct MeditationView: View {
         VStack(spacing: 16) {
             Text(formatTime(clock.elapsed))
                 .font(Constants.Typography.timer)
-                .foregroundColor(Color.ink)
+                .foregroundColor(place == nil ? Color.ink : faint(1))
 
             Text(closingPhrase)
                 .font(Constants.Typography.body)
-                .foregroundColor(Color.fog)
+                .foregroundColor(faint(1))
         }
         .padding(.bottom, 48)
     }
@@ -435,18 +499,226 @@ struct MeditationView: View {
         Button(action: beginClosingCeremony) {
             Text("Done")
                 .font(Constants.Typography.button)
-                .foregroundColor(Color.fog)
+                .foregroundColor(faint(1))
                 .padding(.horizontal, 48)
                 .padding(.vertical, 14)
                 .background(
                     Capsule()
-                        .stroke(Color.fog.opacity(0.3), lineWidth: 1)
+                        .stroke(faint(0.3), lineWidth: 1)
                 )
         }
         .disabled(isClosing)
     }
 
-    // MARK: - Meditation Options Sheet
+    // MARK: - Closing Ceremony
+
+    private func beginClosingCeremony() {
+        guard !isClosing else { return }
+        // Capture end-of-meditation synchronously at Done-tap. The ceremony
+        // plays for 6.5s before onDismiss fires; recording Date() at dismiss
+        // time inflates the walk's meditation interval by the ceremony's
+        // full duration. closingEndDate mirrors it so the onDisappear
+        // fallback reports the same moment if iOS tears down the view mid-
+        // ceremony.
+        let endDate = Date()
+        closingEndDate = endDate
+        voicePlayingCancellable?.cancel()
+        voicePlayingCancellable = nil
+        meditationGuide?.stopGuiding()
+        meditationGuide = nil
+
+        isClosing = true
+        isActive = false
+        clock.stop()
+        closingPhrase = Self.closingPhrases.randomElement() ?? "Be at peace"
+
+        soundManagement.onMeditationEnd()
+
+        closingPhase = .dissolving
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            guard self.isClosing else { return }
+            self.closingPhase = .summary
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) {
+            guard self.isClosing else { return }
+            self.closingPhase = .fadeOut
+            withAnimation(.easeInOut(duration: 1.5)) {
+                self.fadeOverlay = 1
+            }
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6.5) {
+            guard self.isClosing, !self.hasDismissed else { return }
+            self.hasDismissed = true
+            self.onDismiss(endDate)
+        }
+    }
+
+    // MARK: - Voice Playback
+
+    private func onVoiceStart() {
+        breathSpeedMultiplier = 2.0
+        withAnimation(.easeInOut(duration: 2.0)) {
+            voiceSoften = 1.0
+        }
+        emitVoiceRings()
+        voiceRingPulse = true
+    }
+
+    private func onVoiceEnd() {
+        breathSpeedMultiplier = 1.0
+        voiceRingPulse = false
+        withAnimation(.easeInOut(duration: 3.0)) {
+            voiceSoften = 0
+        }
+        fadeOutVoiceRings()
+    }
+
+    private func emitVoiceRings() {
+        guard place == nil else { return }
+        voiceRings.removeAll()
+        for i in 0..<4 {
+            let ring = VoiceRing(
+                id: UUID(),
+                size: CGFloat(300 + i * 50),
+                opacity: 0.12 - Double(i) * 0.02,
+                irregularity: CGFloat.random(in: -1...1)
+            )
+            voiceRings.append(ring)
+        }
+    }
+
+    private func fadeOutVoiceRings() {
+        withAnimation(.easeOut(duration: 1.5)) {
+            for i in voiceRings.indices {
+                voiceRings[i].opacity = 0
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            voiceRings.removeAll()
+        }
+    }
+
+    // MARK: - Breath Cycle
+
+    private func startBreathCycle() {
+        breathGeneration += 1
+        rippleRings.removeAll()
+        isHolding = false
+
+        if rhythm.isNone {
+            phase = .inhale
+            breath = .still
+            withAnimation(.easeInOut(duration: 2.0)) {
+                circleScale = 0.7
+            }
+            return
+        }
+        breathIn()
+    }
+
+    private func turn(to next: BreathPhase, lasting seconds: Double) {
+        phase = next
+        breath = InkBreath(phase: next, began: CACurrentMediaTime(), lasts: seconds)
+    }
+
+    private func breathIn() {
+        guard isActive else { return }
+        let gen = breathGeneration
+        if phase == .exhale || phase == .holdOut {
+            breathCount += 1
+            checkMilestone()
+        }
+        let duration = rhythm.inhale * breathSpeedMultiplier
+        turn(to: .inhale, lasting: duration)
+        withAnimation(.easeInOut(duration: duration)) {
+            circleScale = 1.0
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
+            guard self.isActive, self.breathGeneration == gen else { return }
+            self.emitRipple()
+            if self.rhythm.holdIn > 0 {
+                self.holdAfterInhale()
+            } else {
+                self.breathOut()
+            }
+        }
+    }
+
+    private static let milestoneSeconds: Set<Int> = [300, 600, 900, 1200, 1800]
+
+    private func checkMilestone() {
+        let elapsed = Int(clock.elapsed)
+        for m in Self.milestoneSeconds {
+            if elapsed >= m && elapsed < m + 20 {
+                withAnimation(.easeInOut(duration: 1.5)) { milestoneFlash = 1.0 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                    withAnimation(.easeOut(duration: 1.5)) { self.milestoneFlash = 0 }
+                }
+                return
+            }
+        }
+    }
+
+    private func holdAfterInhale() {
+        guard isActive else { return }
+        let gen = breathGeneration
+        turn(to: .holdIn, lasting: rhythm.holdIn * breathSpeedMultiplier)
+        holdIntensity = 1.0
+        isHolding = true
+        let duration = rhythm.holdIn * breathSpeedMultiplier
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
+            guard self.isActive, self.breathGeneration == gen else { return }
+            self.isHolding = false
+            self.breathOut()
+        }
+    }
+
+    private func breathOut() {
+        guard isActive else { return }
+        let gen = breathGeneration
+        let duration = rhythm.exhale * breathSpeedMultiplier
+        turn(to: .exhale, lasting: duration)
+        withAnimation(.easeInOut(duration: duration)) {
+            circleScale = 0.45
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
+            guard self.isActive, self.breathGeneration == gen else { return }
+            if self.rhythm.holdOut > 0 {
+                self.holdAfterExhale()
+            } else {
+                self.breathIn()
+            }
+        }
+    }
+
+    private func holdAfterExhale() {
+        guard isActive else { return }
+        let gen = breathGeneration
+        turn(to: .holdOut, lasting: rhythm.holdOut * breathSpeedMultiplier)
+        holdIntensity = 0.6
+        isHolding = true
+        let duration = rhythm.holdOut * breathSpeedMultiplier
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
+            guard self.isActive, self.breathGeneration == gen else { return }
+            self.isHolding = false
+            self.breathIn()
+        }
+    }
+
+    private func formatTime(_ seconds: TimeInterval) -> String {
+        let total = Int(max(0, seconds))
+        let m = total / 60
+        let s = total % 60
+        return String(format: "%d:%02d", m, s)
+    }
+}
+
+// MARK: - Meditation Options Sheet
+
+extension MeditationView {
 
     private var meditationOptionsSheet: some View {
         VStack(spacing: 16) {
@@ -661,204 +933,6 @@ struct MeditationView: View {
             }
         }
     }
-
-    // MARK: - Closing Ceremony
-
-    private func beginClosingCeremony() {
-        guard !isClosing else { return }
-        // Capture end-of-meditation synchronously at Done-tap. The ceremony
-        // plays for 6.5s before onDismiss fires; recording Date() at dismiss
-        // time inflates the walk's meditation interval by the ceremony's
-        // full duration. closingEndDate mirrors it so the onDisappear
-        // fallback reports the same moment if iOS tears down the view mid-
-        // ceremony.
-        let endDate = Date()
-        closingEndDate = endDate
-        voicePlayingCancellable?.cancel()
-        voicePlayingCancellable = nil
-        meditationGuide?.stopGuiding()
-        meditationGuide = nil
-
-        isClosing = true
-        isActive = false
-        clock.stop()
-        closingPhrase = Self.closingPhrases.randomElement() ?? "Be at peace"
-
-        soundManagement.onMeditationEnd()
-
-        closingPhase = .dissolving
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-            guard self.isClosing else { return }
-            self.closingPhase = .summary
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) {
-            guard self.isClosing else { return }
-            self.closingPhase = .fadeOut
-            withAnimation(.easeInOut(duration: 1.5)) {
-                self.fadeOverlay = 1
-            }
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6.5) {
-            guard self.isClosing, !self.hasDismissed else { return }
-            self.hasDismissed = true
-            self.onDismiss(endDate)
-        }
-    }
-
-    // MARK: - Voice Playback
-
-    private func onVoiceStart() {
-        breathSpeedMultiplier = 2.0
-        withAnimation(.easeInOut(duration: 2.0)) {
-            voiceSoften = 1.0
-        }
-        emitVoiceRings()
-        voiceRingPulse = true
-    }
-
-    private func onVoiceEnd() {
-        breathSpeedMultiplier = 1.0
-        voiceRingPulse = false
-        withAnimation(.easeInOut(duration: 3.0)) {
-            voiceSoften = 0
-        }
-        fadeOutVoiceRings()
-    }
-
-    private func emitVoiceRings() {
-        voiceRings.removeAll()
-        for i in 0..<4 {
-            let ring = VoiceRing(
-                id: UUID(),
-                size: CGFloat(300 + i * 50),
-                opacity: 0.12 - Double(i) * 0.02,
-                irregularity: CGFloat.random(in: -1...1)
-            )
-            voiceRings.append(ring)
-        }
-    }
-
-    private func fadeOutVoiceRings() {
-        withAnimation(.easeOut(duration: 1.5)) {
-            for i in voiceRings.indices {
-                voiceRings[i].opacity = 0
-            }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            voiceRings.removeAll()
-        }
-    }
-
-    // MARK: - Breath Cycle
-
-    private func startBreathCycle() {
-        breathGeneration += 1
-        rippleRings.removeAll()
-        isHolding = false
-
-        if rhythm.isNone {
-            phase = .inhale
-            withAnimation(.easeInOut(duration: 2.0)) {
-                circleScale = 0.7
-            }
-            return
-        }
-        breathIn()
-    }
-
-    private func breathIn() {
-        guard isActive else { return }
-        let gen = breathGeneration
-        if phase == .exhale || phase == .holdOut {
-            breathCount += 1
-            checkMilestone()
-        }
-        phase = .inhale
-        let duration = rhythm.inhale * breathSpeedMultiplier
-        withAnimation(.easeInOut(duration: duration)) {
-            circleScale = 1.0
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
-            guard self.isActive, self.breathGeneration == gen else { return }
-            self.emitRipple()
-            if self.rhythm.holdIn > 0 {
-                self.holdAfterInhale()
-            } else {
-                self.breathOut()
-            }
-        }
-    }
-
-    private static let milestoneSeconds: Set<Int> = [300, 600, 900, 1200, 1800]
-
-    private func checkMilestone() {
-        let elapsed = Int(clock.elapsed)
-        for m in Self.milestoneSeconds {
-            if elapsed >= m && elapsed < m + 20 {
-                withAnimation(.easeInOut(duration: 1.5)) { milestoneFlash = 1.0 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                    withAnimation(.easeOut(duration: 1.5)) { self.milestoneFlash = 0 }
-                }
-                return
-            }
-        }
-    }
-
-    private func holdAfterInhale() {
-        guard isActive else { return }
-        let gen = breathGeneration
-        phase = .holdIn
-        holdIntensity = 1.0
-        isHolding = true
-        let duration = rhythm.holdIn * breathSpeedMultiplier
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
-            guard self.isActive, self.breathGeneration == gen else { return }
-            self.isHolding = false
-            self.breathOut()
-        }
-    }
-
-    private func breathOut() {
-        guard isActive else { return }
-        let gen = breathGeneration
-        phase = .exhale
-        let duration = rhythm.exhale * breathSpeedMultiplier
-        withAnimation(.easeInOut(duration: duration)) {
-            circleScale = 0.45
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
-            guard self.isActive, self.breathGeneration == gen else { return }
-            if self.rhythm.holdOut > 0 {
-                self.holdAfterExhale()
-            } else {
-                self.breathIn()
-            }
-        }
-    }
-
-    private func holdAfterExhale() {
-        guard isActive else { return }
-        let gen = breathGeneration
-        phase = .holdOut
-        holdIntensity = 0.6
-        isHolding = true
-        let duration = rhythm.holdOut * breathSpeedMultiplier
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
-            guard self.isActive, self.breathGeneration == gen else { return }
-            self.isHolding = false
-            self.breathIn()
-        }
-    }
-
-    private func formatTime(_ seconds: TimeInterval) -> String {
-        let total = Int(max(0, seconds))
-        let m = total / 60
-        let s = total % 60
-        return String(format: "%d:%02d", m, s)
-    }
 }
 
 // MARK: - Supporting Types
@@ -881,33 +955,6 @@ private class SessionClock: ObservableObject {
     }
 
     deinit { stop() }
-}
-
-private enum BreathPhase {
-    case inhale, holdIn, exhale, holdOut
-}
-
-struct BreathRhythm: Identifiable {
-    let id: Int
-    let name: String
-    let label: String
-    let description: String
-    let inhale: Double
-    let holdIn: Double
-    let exhale: Double
-    let holdOut: Double
-
-    var isNone: Bool { inhale == 0 }
-
-    static let all: [BreathRhythm] = [
-        BreathRhythm(id: 0, name: "Calm", label: "5 / 7", description: "Long exhale for gentle relaxation", inhale: 5, holdIn: 0, exhale: 7, holdOut: 0),
-        BreathRhythm(id: 1, name: "Equal", label: "4 / 4", description: "Balanced and simple", inhale: 4, holdIn: 0, exhale: 4, holdOut: 0),
-        BreathRhythm(id: 2, name: "Relaxing", label: "4-7-8", description: "Deep relaxation with held breath", inhale: 4, holdIn: 7, exhale: 8, holdOut: 0),
-        BreathRhythm(id: 3, name: "Box", label: "4-4-4-4", description: "Four equal phases for focus", inhale: 4, holdIn: 4, exhale: 4, holdOut: 4),
-        BreathRhythm(id: 4, name: "Coherent", label: "5 / 5", description: "Heart rate variability training", inhale: 5, holdIn: 0, exhale: 5, holdOut: 0),
-        BreathRhythm(id: 5, name: "Deep calm", label: "3 / 6", description: "Short inhale, slow release", inhale: 3, holdIn: 0, exhale: 6, holdOut: 0),
-        BreathRhythm(id: 6, name: "None", label: "—", description: "Still focus point, open meditation", inhale: 0, holdIn: 0, exhale: 0, holdOut: 0)
-    ]
 }
 
 private enum ClosingPhase {

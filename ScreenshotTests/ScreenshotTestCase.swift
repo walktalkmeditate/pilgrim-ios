@@ -46,7 +46,9 @@ class ScreenshotTestCase: XCTestCase {
         }
     }
 
-    func startWalkAndCapture(prefix: String) {
+    /// Walks on in `WALK_SECONDS`, with the numbers open.
+    @discardableResult
+    func startWalk(prefix: String) -> Bool {
         tapTab("Path")
         Thread.sleep(forTimeInterval: 1)
 
@@ -59,7 +61,7 @@ class ScreenshotTestCase: XCTestCase {
         }
         guard walkButton.waitForExistence(timeout: 3), walkButton.isHittable else {
             capture("\(prefix)02_walk_start_fallback")
-            return
+            return false
         }
         walkButton.tap()
 
@@ -84,6 +86,11 @@ class ScreenshotTestCase: XCTestCase {
         let topCoord = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
         bottomCoord.press(forDuration: 0.1, thenDragTo: topCoord)
         Thread.sleep(forTimeInterval: 1)
+        return true
+    }
+
+    func startWalkAndCapture(prefix: String) {
+        guard startWalk(prefix: prefix) else { return }
 
         capture("\(prefix)02_active_walk")
 
@@ -99,16 +106,20 @@ class ScreenshotTestCase: XCTestCase {
 
         let endButton = app.buttons["End"].firstMatch
         if endButton.waitForExistence(timeout: 5) {
-            // The buttons slide back in after a meditation, and a tap on a moving one is lost.
-            Thread.sleep(forTimeInterval: 3)
-            endButton.tap()
-            let confirmEnd = app.alerts.buttons["End Walk"]
-            XCTAssertTrue(confirmEnd.waitForExistence(timeout: 5), "ending a walk asks first")
-            confirmEnd.tap()
+            endWalk(endButton)
             // The seal stays for two and a half seconds.
             Thread.sleep(forTimeInterval: 1)
             capture("\(prefix)08_goshuin_seal")
         }
+    }
+
+    func endWalk(_ endButton: XCUIElement) {
+        // The buttons slide back in after a meditation, and a tap on a moving one is lost.
+        Thread.sleep(forTimeInterval: 3)
+        endButton.tap()
+        let confirmEnd = app.alerts.buttons["End Walk"]
+        XCTAssertTrue(confirmEnd.waitForExistence(timeout: 5), "ending a walk asks first")
+        confirmEnd.tap()
     }
 
     func capture(_ name: String) {
