@@ -19,6 +19,8 @@ enum InkBranch {
     /// Where it grows from, and where the thread is tied.
     static let root = CGPoint(1030, 1052), knot = CGPoint(885, 1100)
     static let tag = CGPoint(886, 1330), tagRadius = 76.0
+    /// Farther out hangs the paper lantern, on a shorter thread.
+    static let lanternKnot = CGPoint(776, 1126), lanternThread = 34.0
     /// How high above the lower edge the leaves are, and how far in they reach.
     static let leaves = 290.0...540.0, reach = 690.0
     private static let mostLift = 250.0, mostDip = 60.0, air = 10.0

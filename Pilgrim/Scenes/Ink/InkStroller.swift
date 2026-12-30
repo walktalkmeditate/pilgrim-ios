@@ -151,7 +151,7 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
     // MARK: - Walking
 
     func begin() {
-        guard stroll == nil, land.isInJournal, land.land != nil else { return }
+        guard stroll == nil, land.isInJournal, !land.asker.isDusk, land.land != nil else { return }
         UserPreferences.inkStrolled.value = true
         show(hint, nil)
         settle()
@@ -257,7 +257,7 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
 
     /// At most three times ever, and never again once they were sent off.
     func looksBack() {
-        guard !UserPreferences.inkStrolled.value, UserPreferences.inkStrollHints.value < 3, stroll == nil, !isHeld else { return }
+        guard !land.asker.isDusk, !UserPreferences.inkStrolled.value, UserPreferences.inkStrollHints.value < 3, stroll == nil, !isHeld else { return }
         UserPreferences.inkStrollHints.value += 1
         show(hint, "Hold the walker", over: land.walker.center.y + 14 + hint.font.lineHeight)
         UIView.animate(withDuration: 0.9, delay: 3.6, options: .beginFromCurrentState) { self.hint.alpha = 0.01 }

@@ -159,6 +159,44 @@ final class InkPathTests: ScreenshotTestCase {
         XCTAssertTrue(!lake.exists || abs(lake.frame.minY - before) > 40, "the land has moved on")
     }
 
+    /// The lantern makes dusk, a word lights its walks, a light opens its walk, and touched again the lantern makes it day.
+    func testTheLandIsAskedAtDusk() {
+        launch("light")
+        let lantern = app.buttons["ink_lantern"].firstMatch, field = app.textFields["ink_ask"].firstMatch
+        XCTAssertTrue(lantern.waitForExistence(timeout: 5))
+        capture("ask_0_day")
+        lantern.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2)
+        capture("ask_1_dusk")
+        field.tap()
+        field.typeText("gate\n")
+        let lamp = app.buttons["ink_lamp"].firstMatch
+        XCTAssertTrue(lamp.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 4)
+        capture("ask_2_lights")
+        let next = app.buttons["ink_next_light"].firstMatch
+        if next.exists {
+            next.tap()
+            Thread.sleep(forTimeInterval: 4)
+            capture("ask_3_next")
+        }
+        lamp.tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(field.isHittable, "a light opens its walk")
+        capture("ask_4_walk")
+        app.buttons["ink_close_walk"].firstMatch.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "and coming back it is still dusk")
+        field.tap()
+        field.typeText("x\n")
+        XCTAssertTrue(app.staticTexts["The land stays dark."].waitForExistence(timeout: 4))
+        capture("ask_5_dark")
+        lantern.tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertFalse(field.exists)
+        capture("ask_6_day")
+    }
+
     func testAtNight() {
         launch("dark")
         capture("ink_4_dark")

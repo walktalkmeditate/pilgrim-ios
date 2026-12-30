@@ -32,6 +32,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
     }
     private(set) lazy var stroller = InkStroller(self)
     let ambience = InkAmbience()
+    private(set) lazy var asker = InkAsker(self)
     private var isLeaving = false, isCrossing = false
     /// What moves by itself, and whether it does now.
     var calm = InkCalm() {
@@ -90,7 +91,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         view.addSubview(scroll)
         addChild(choices)
         choices.view.backgroundColor = .clear
-        [ground, painting, lights, life, words, friend, walker, choices.view].forEach(scroll.addSubview)
+        [ground, painting, lights, life, asker.dusk, words, friend, walker, asker.lamps, choices.view].forEach(scroll.addSubview)
         friend.alpha = 0
         choices.didMove(toParent: self)
         stroller.lie(in: scroll, beside: view)
@@ -100,7 +101,11 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
             if stroller.stroll == nil { stroller.begin() } else { stroller.stop() }
         }
         scroll.addGestureRecognizer(stroller.hold)
+        asker.front.frame = view.bounds
+        asker.front.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(asker.front)
         view.addSubview(branch)
+        branch.onAsk = { [weak self] in self?.asker.toggle() }
         branch.hasAir = { [weak self] in self?.strength ?? 0 > 0 }
         view.addSubview(clockMist)
         mist.alpha = 0
@@ -249,6 +254,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
     /// `isSeen` when the walker looks on. From Settings there is nothing to see of the way.
     func go(to side: Side, isSeen: Bool) {
         if side != self.side { sitting.visit() }
+        if side == .path { asker.day() }
         self.side = side
         calm.isOnPath = side == .path
         calm.lastTouch = CACurrentMediaTime()
@@ -427,7 +433,10 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         return up(at: way.walker(at: position) * scale, land)
     }
 
-    func isWalker(at point: CGPoint) -> Bool { isInJournal && !walker.isHidden && walker.body.contains(walker.convert(point, from: scroll)) }
+    /// The walker lights a lantern of their own.
+    func duskChanged() { UIView.animate(withDuration: 1.2) { self.melt() } }
+
+    func isWalker(at point: CGPoint) -> Bool { isInJournal && !asker.isDusk && !walker.isHidden && walker.body.contains(walker.convert(point, from: scroll)) }
 
     /// Gets them up from the ground. True once they stand.
     func rise(_ seconds: Double) -> Bool {
@@ -437,7 +446,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
     }
 
     func water(at point: CGPoint) -> InkLand.Place? {
-        guard isInJournal, let land, scale > 0 else { return nil }
+        guard isInJournal, !asker.isDusk, let land, scale > 0 else { return nil }
         return land.water(x: point.x / scale, up: up(at: point.y, land), reach: 24 / scale)
     }
 
@@ -537,7 +546,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
             life.isDark = paper != .light
             let height = land.map { y(0, $0) } ?? size.height
             scroll.contentSize = CGSize(width: size.width, height: height)
-            [ground, life, words].forEach { $0.frame = CGRect(x: 0, y: 0, width: size.width, height: height) }
+            [ground, life, asker.dusk, words, asker.lamps].forEach { $0.frame = CGRect(x: 0, y: 0, width: size.width, height: height) }
             choices.view.frame = CGRect(origin: .zero, size: size)
             painting.frame = CGRect(origin: .zero, size: size)
             lights.frame = painting.frame
@@ -552,6 +561,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
             hide()
             settle()
             if !isUnderWay { rest() }
+            asker.landChanged()
         }
         if let windows { painting.show(windows, isStill: UIAccessibility.isReduceMotionEnabled) }
         if let figures { walker.dress(position < size.height / scale / 2 ? figures.here : figures.below) }
@@ -601,7 +611,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         // The clock stays dark in the light theme, also over a night sky.
         clockMist.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: clock + 12)
         let isNeeded = path.shown.map { $0.isDarkAbove && $0.paper == .light } ?? false
-        clockMist.alpha = isNeeded ? 1 - EmakiMath.smoothstep(0.5, 0.9, position / way.journal) : 0
+        clockMist.alpha = asker.isDusk && paper == .light ? 0.85 : (isNeeded ? 1 - EmakiMath.smoothstep(0.5, 0.9, position / way.journal) : 0)
         branch.alpha = arrived
         branch.isHidden = arrived == 0 || laid?.land == nil
         guard let today = path.shown ?? path.today else { return }
@@ -619,7 +629,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
             standing = feet
         }
         if let figures = path.walker { walker.dress(position < way.journal / 2 ? figures.here : figures.below) }
-        walker.stand(way.walkerHeight(at: position) * scale, lantern: today.sunElevation < 0 ? 1 - EmakiMath.clamp(position / way.journal * 1.4) : 0)
+        walker.stand(way.walkerHeight(at: position) * scale, lantern: max(asker.isDusk ? 1 : 0, today.sunElevation < 0 ? 1 - EmakiMath.clamp(position / way.journal * 1.4) : 0))
         walker.center = CGPoint(x: trail(feet) * scale, y: feet * scale)
         keepCompany(at: feet, today, trail)
     }

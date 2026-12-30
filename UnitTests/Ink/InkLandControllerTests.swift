@@ -226,6 +226,36 @@ final class InkLandControllerTests: XCTestCase {
         XCTAssertNil(ambience.clock)
     }
 
+    func testAtDuskTheWordLightsItsWalksAndByDayNothingIsLeft() async throws {
+        let (controller, land) = try await shown(EmakiWalks.moon(334, count: 19) { walk, index in walk.intention = [0, 9, 17].contains(index) ? "for mother" : nil })
+        controller.calm.isOnScreen = true
+        let asker = controller.asker
+        asker.said = { [:] }
+        asker.recurring = { ["mother"] }
+        asker.toggle()
+        XCTAssertTrue(asker.isDusk)
+        for _ in 0..<200 where asker.asking == nil { try await wait(0.01) }
+        asker.ask("mother")
+        XCTAssertEqual(asker.lights.map(\.place.walk.id), [0, 9, 17].map { land.places[$0].walk.id })
+        func lamps() -> [InkLamp] { asker.lamps.subviews.compactMap { $0 as? InkLamp }.filter(\.isUserInteractionEnabled) }
+        XCTAssertEqual(lamps().count, 3)
+        var opened: UUID?
+        controller.onOpenWalk = { opened = $0 }
+        lamps()[0].sendActions(for: .touchUpInside)
+        XCTAssertEqual(opened, land.places[17].walk.id, "the nearest is the first")
+        controller.stroller.begin()
+        XCTAssertNil(controller.stroller.stroll, "nobody sets off in the dark")
+        asker.ask("father")
+        XCTAssertTrue(lamps().isEmpty)
+        controller.go(to: .path, isSeen: false)
+        XCTAssertFalse(asker.isDusk, "Path is never at dusk")
+        XCTAssertNil(asker.asking, "nothing that was read is kept")
+        try await wait(1.8)
+        XCTAssertTrue(asker.front.isHidden)
+        XCTAssertTrue(asker.lamps.subviews.isEmpty)
+        XCTAssertEqual(controller.words.alpha, 1, accuracy: 0.01)
+    }
+
     func testWithoutWalksThereIsOnlyPath() async {
         let (controller, _) = await opened([], on: .path)
         XCTAssertEqual(controller.scroll.contentSize.height, window.bounds.height)
