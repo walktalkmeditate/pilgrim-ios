@@ -49,6 +49,26 @@ final class InkPathTests: ScreenshotTestCase {
         XCTAssertEqual(toggle.value as? String, value)
     }
 
+    /// The land at the top comes and goes with the switch, and the page is moved by as much.
+    func testTheSwitchStaysUnderTheFinger() {
+        launch("dark", ink: false)
+        flipTheSwitch(to: "0")
+        let toggle = app.switches["ink_toggle"].firstMatch, page = app.scrollViews.firstMatch
+        var moved: [String] = []
+        for down in [90.0, -150.0] {
+            let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.6))
+            from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: down)), withVelocity: .slow, thenHoldForDuration: 0.4)
+            for value in ["1", "0"] {
+                let before = toggle.frame.minY
+                toggle.switches.firstMatch.tap()
+                Thread.sleep(forTimeInterval: 1.6)
+                XCTAssertEqual(toggle.value as? String, value)
+                if abs(toggle.frame.minY - before) > 1 { moved.append("to \(value): \(before) -> \(toggle.frame.minY)") }
+            }
+        }
+        XCTAssertEqual(moved, [])
+    }
+
     private func openAWalk() {
         let screen = app.frame
         for _ in 0..<6 {

@@ -78,12 +78,13 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    // The sky needs no name over it, and the tab below has it.
-                    if inkPaper == nil {
-                        Text("Settings")
-                            .font(Constants.Typography.heading)
-                            .foregroundColor(.ink)
-                    }
+                    // The sky needs no name over it, and the tab below has it. It is only not seen: a bar without
+                    // anything in it is lower, and the page would move when Ink is turned off.
+                    Text("Settings")
+                        .font(Constants.Typography.heading)
+                        .foregroundColor(.ink)
+                        .opacity(inkPaper == nil ? 1 : 0)
+                        .accessibilityHidden(inkPaper != nil)
                 }
             }
             .onAppear {
