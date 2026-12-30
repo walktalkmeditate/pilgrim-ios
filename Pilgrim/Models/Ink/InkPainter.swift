@@ -37,6 +37,7 @@ enum InkPainter {
             canvas.dim(page)
             stage.veiled(nightTrail) { paintTrail(of: page, on: stage, tone: 0.45) }
         }
+        for sun in page.suns ?? [] { canvas.paintSun(sun, of: page) }
         paintDots(of: page, on: stage)
         let isNight = page.paper != .light
         for mark in page.marks {

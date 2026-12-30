@@ -108,6 +108,34 @@ extension EmakiCanvas {
         }
     }
 
+    /// Half a disc at the edge, and light that widens on its way across the trail.
+    func paintSun(_ sun: InkPage.Sun, of page: InkPage) {
+        guard let color = EmakiAlmanac.turningColor(sun.turning) else { return }
+        let noise = EmakiNoise.shared, y0 = page.top - sun.up, isLight = page.paper == .light, radius = 56.0
+        // Exactly the app's color on white paper. A cleaner pigment would be too loud here.
+        let pigment = EmakiPigment(-log(color[0] / 255), -log(color[1] / 255), -log(color[2] / 255))
+        let glow = EmakiPigment(color[0], color[1], color[2]) * (0.72 / 255) + EmakiPigment(0.28, 0.28, 0.25)
+        let inward = sun.x > 500 ? -1.0 : 1.0, fall = (sun.up - sun.reach) / 750
+        rows(EmakiMath.span(y0 - InkPage.Sun.light, y0 + InkPage.Sun.light, limit: Self.height)) { row in
+            let y = Double(row)
+            for column in 0..<Self.width {
+                let x = Double(column), index = row * Self.width + column, away = (x - sun.x) * inward, down = y - y0
+                let distance = (away * away + down * down).squareRoot()
+                let disc = 1 - EmakiMath.smoothstep(radius - 1.6, radius + 1.6, distance), halo = exp(-max(0, distance - radius) / 46) * 0.5
+                // One broad light, broken into rays by the mist.
+                let across = (down - away * fall) / (44 + away * 0.17)
+                let rays = 0.25 + 1.5 * EmakiMath.smoothstep(0.3, 0.72, noise.fractal(across * 1.9 + 7, away * 0.0011, 3))
+                let beam = exp(-across * across * 0.9) * rays * (1 - EmakiMath.smoothstep(380, 980, away)) * 0.4
+                let light = min(1, max(halo, beam) * (1 - disc))
+                if isLight {
+                    self.ink(index, light * 0.7 + disc, pigment)
+                } else {
+                    self.lift(index, light * 0.55 + disc * 0.88, glow)
+                }
+            }
+        }
+    }
+
     /// Paper grows warmer and paler with the years.
     func grow(old page: InkPage) {
         guard page.years > 0 || !page.turns.isEmpty else { return }

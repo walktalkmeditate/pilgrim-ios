@@ -136,7 +136,7 @@ struct ElementBalance {
     }
 }
 
-enum SeasonalMarker: String {
+enum SeasonalMarker: String, Codable {
     case springEquinox, summerSolstice, autumnEquinox, winterSolstice
     case imbolc, beltane, lughnasadh, samhain
 

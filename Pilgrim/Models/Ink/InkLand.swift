@@ -14,6 +14,8 @@ struct InkLand: Equatable, Sendable {
         let intention: String?
         var trace: InkTrace?
         var visits = 1
+        /// Set out on a solstice or an equinox, as it is called where they walked.
+        var turning: SeasonalMarker?
         /// How much of the page's height the water takes, up and down from its middle.
         var half: Double { hasWater ? width * 0.39 : 0 }
         var isLeft: Bool { x < 500 }
@@ -34,6 +36,14 @@ struct InkLand: Equatable, Sendable {
         var isMoonLeft: Bool { index.isMultiple(of: 2) == false }
         /// The trail keeps to the other side of the moon.
         var pass: InkPage.Pass { .init(up: top - 240, x: isMoonLeft ? 742 : 262) }
+    }
+
+    /// The sun of a solstice or an equinox, and where its sign stands.
+    struct Sun: Equatable, Sendable {
+        let turning: SeasonalMarker
+        let x, up, reach: Double
+        /// Below the sun, on the free side of the trail.
+        let sign: Words
     }
 
     /// Where the words about a walk or a moon stand, as wide as they usually are.
@@ -57,6 +67,8 @@ struct InkLand: Equatable, Sendable {
     private(set) var places: [Place] = []
     /// Those of the walks, then those of the moons, and last those of the house.
     private(set) var words: [Words] = []
+    /// Oldest first.
+    private(set) var suns: [Sun] = []
     /// Where it all began. Nil without a walk.
     private(set) var door: InkPage.Door?
     private var painted: [UUID: EmakiMonth.Walk] = [:]
@@ -86,7 +98,7 @@ struct InkLand: Equatable, Sendable {
                 places.append(Place(
                     walk: walk, moon: leaf.moon, x: left ? 218 : 782, up: up + room - (route == nil ? Room.dot : Room.water) * 0.45, hasWater: route != nil,
                     width: 185 + 85 * EmakiMath.clamp(walk.km / 12),
-                    intention: intention, trace: traces[walk.id], visits: visits[index]))
+                    intention: intention, trace: traces[walk.id], visits: visits[index], turning: Self.turning(of: walk, isSouthern: leaf.decided.isSouthern)))
                 if route != nil { painted[walk.id] = EmakiBook.painted(walk, at: 0, sun: 12) { _ in nil } }
                 if route == nil { dots += 1 } else { waters += 1 }
                 up += room
@@ -104,12 +116,35 @@ struct InkLand: Equatable, Sendable {
             // On the left, because the branch hangs on the right.
             door = InkPage.Door(x: x - 190, up: up, dayOfYear: first.dayOfYear)
         }
+        suns = Self.suns(of: places)
         words = places.map { words(of: $0, stretch: stretch) }
         words += moons.map { moon in
             let (left, right) = !moon.hasSky ? (72.0, 430.0) : (moon.isMoonLeft ? (278, 640) : (360, 720))
             return Words(left: left, right: right, top: moon.title, bottom: moon.title - 120 * (1 + (stretch - 1) * 1.6))
         }
         if let door { words.append(Words(left: 270, right: 730, top: door.up - 95, bottom: 320)) }
+    }
+
+    /// Looking it up takes a while, and it can only be near the end of four months.
+    private static func turning(of walk: EmakiWalk, isSouthern: Bool) -> SeasonalMarker? {
+        let day = calendar.dateComponents([.month, .day], from: walk.start)
+        guard (day.month ?? 0) % 3 == 0, (17...26).contains(day.day ?? 0) else { return nil }
+        return TurningDayService.turning(for: walk.start, hemisphere: isSouthern ? .southern : .northern)
+    }
+
+    private static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }()
+
+    /// The sun stands still for three days, and only the first walk of them has it.
+    private static func suns(of places: [Place]) -> [Sun] {
+        zip([nil] + places.map(\.turning), places).compactMap { before, place in
+            guard let turning = place.turning, turning != before else { return nil }
+            let x = place.isLeft ? 1000.0 : 0, middle = place.isLeft ? 948.0 : 52, up = place.up + 52
+            return Sun(turning: turning, x: x, up: up, reach: place.up - 30, sign: Words(left: middle - 28, right: middle + 28, top: up - 62, bottom: up - 172))
+        }
     }
 
     /// The house and what is under it need this much more for larger words.
@@ -254,6 +289,8 @@ struct InkLand: Equatable, Sendable {
         let days = Dictionary(uniqueKeysWithValues: near.map { ($0.index, $0.dayOfYear) })
         let beside = places.indices.filter { shows(places[$0].up, above: 420, below: 420) }
         let here = places.filter { shows($0.up, above: 200, below: 200) }, bare = kept, turns = turns
+        let shining = suns.filter { shows($0.up, above: InkPage.Sun.light, below: InkPage.Sun.light) }
+            .map { InkPage.Sun(turning: $0.turning, x: $0.x, up: $0.up, reach: $0.reach) }
         return InkPage(
             number: number, paper: paper,
             skies: near.filter { $0.hasSky && shows($0.top, above: Self.moonlight.above, below: Self.moonlight.below) }.map {
@@ -277,6 +314,7 @@ struct InkLand: Equatable, Sendable {
                 moon.rule.flatMap { $0 == .noWalks ? nil : InkPage.Rare(rule: $0, foot: moon.foot, top: moon.top) }
             },
             years: turns.count { $0 >= top + 2 * InkPage.turnReach },
-            turns: turns.filter { $0 < top + 2 * InkPage.turnReach && $0 > bottom - 2 * InkPage.turnReach })
+            turns: turns.filter { $0 < top + 2 * InkPage.turnReach && $0 > bottom - 2 * InkPage.turnReach },
+            suns: shining.isEmpty ? nil : shining)
     }
 }

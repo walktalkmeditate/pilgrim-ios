@@ -32,6 +32,18 @@ struct InkPage: Codable, Equatable {
         var foot, top: Double
     }
 
+    /// A low sun at the edge of the page, beside a walk on a solstice or an equinox. Its light falls across the trail.
+    struct Sun: Codable, Equatable {
+        var turning: SeasonalMarker
+        /// One of the two edges.
+        var x, up: Double
+        /// The height its light falls to on the other side.
+        var reach: Double
+
+        /// Farther than this, up or down, nothing of it is seen.
+        static let light = 330.0
+    }
+
     struct Hill: Codable, Equatable {
         var x, base, width, height, seed, tone, sharp, mist, snow, dayOfYear: Double
     }
@@ -91,6 +103,8 @@ struct InkPage: Codable, Equatable {
     /// How many years ago the land above this page was walked, and the heights below which it is one more.
     var years = 0
     var turns: [Double] = []
+    /// Nil and not empty, so that a page without one is kept under the name it always had.
+    var suns: [Sun]?
 
     /// Years back, going over softly from one to the next.
     func age(at up: Double) -> Double {

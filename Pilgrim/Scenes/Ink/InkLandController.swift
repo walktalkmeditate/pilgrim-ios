@@ -542,8 +542,9 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         let titles = land.moons.filter { $0.title >= bottom && $0.title < top }.map { sign(for: $0, in: land) }
         let house = land.door.flatMap { $0.up >= bottom && $0.up < top ? [sign(for: $0, in: land)] : nil } ?? []
         let walks = land.places.reversed().filter { $0.up >= bottom && $0.up < top }.map { sign(for: $0, in: land) }
-        signs[number] = titles + walks + house
-        (titles + walks + house).forEach(words.addSubview)
+        let turnings = land.suns.filter { $0.sign.top >= bottom && $0.sign.top < top }.map { sign(for: $0, in: land) }
+        signs[number] = titles + turnings + walks + house
+        (titles + turnings + walks + house).forEach(words.addSubview)
         // Counted from the top of Path, as everything is that moves.
         func down(_ up: Double) -> Double { landTop / scale + land.height - up }
         life.waters[number] = land.waters(from: bottom, to: top).map { water in
@@ -576,6 +577,12 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         let x: CGFloat = moon.hasSky ? (moon.isMoonLeft ? 278 : 720 - 440) : 72
         title.frame = CGRect(x: x * scale, y: y(moon.title, land), width: width, height: height)
         return title
+    }
+
+    private func sign(for sun: InkLand.Sun, in land: InkLand) -> UIView {
+        let height = (sun.sign.top - sun.sign.bottom) * scale, sign = InkTurningSign(sun.turning, height: height, paper: journal.paper)
+        sign.frame = CGRect(x: sun.sign.left * scale, y: y(sun.sign.top, land), width: (sun.sign.right - sun.sign.left) * scale, height: height)
+        return sign
     }
 
     private func sign(for door: InkPage.Door, in land: InkLand) -> UIView {
