@@ -76,7 +76,7 @@ final class InkHomeTests: XCTestCase {
             let place = try XCTUnwrap(land.mirror(in: size)), shore = CGMutablePath()
             shore.addLines(between: EmakiStage.shore(of: walk.route, x: size.lake.x, y: size.lake.y, width: size.lake.width, tilt: size.lake.tilt))
             // Its broken light reaches 2.5 times as far down as it is wide to one side.
-            for (x, y) in [(-1.0, 0.0), (1, 0), (0, -0.62), (0, 2.5)] {
+            for (x, y) in [(-1.0, 0.0), (1, 0), (0, -0.62), (0, 2.5), (-0.7, 2.5), (0.7, 2.5)] {
                 XCTAssertTrue(shore.contains(CGPoint(x: place[0] + x * place[2], y: place[1] + y * place[2])), "\(size)")
             }
             XCTAssertGreaterThan(place[2], size.lake.width * 0.04, "and large enough to be seen")

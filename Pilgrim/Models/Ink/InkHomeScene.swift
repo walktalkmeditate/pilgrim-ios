@@ -48,10 +48,13 @@ extension InkHomeScene.Land {
         let place = InkSitting.widest(of: shore), lake = CGMutablePath()
         lake.addLines(between: shore)
         lake.closeSubpath()
-        // Its broken light reaches far down, and must not lie on the land.
-        let bottom = stride(from: place.y, to: size.lake.y + size.lake.width, by: 1).first { !lake.contains(CGPoint(x: place.x, y: $0)) } ?? place.y
-        let top = stride(from: place.y, to: size.lake.y - size.lake.width, by: -1).first { !lake.contains(CGPoint(x: place.x, y: $0)) } ?? place.y
-        let radius = min(place.away * 0.6, size.lake.width * 0.11, (bottom - top) * 0.92 / 3.2)
+        let largest = min(place.away * 0.6, size.lake.width * 0.11)
+        // Its broken light reaches far down and to both sides, and none of it may lie on the land.
+        func isWater(_ down: Double) -> Bool { [-0.7, 0, 0.7].allSatisfy { lake.contains(CGPoint(x: place.x + $0 * largest, y: down)) } }
+        let reach = size.lake.width
+        guard let bottom = stride(from: place.y, to: place.y + reach, by: 1).first(where: { !isWater($0) }),
+              let top = stride(from: place.y, to: place.y - reach, by: -1).first(where: { !isWater($0) }), bottom > top else { return nil }
+        let radius = min(largest, (bottom - top) * 0.92 / 3.2)
         return [place.x, top + (bottom - top) * 0.04 + radius * 0.66, radius]
     }
 }
