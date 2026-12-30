@@ -54,16 +54,18 @@ final class InkHomeKeeperTests: XCTestCase {
         XCTAssertEqual([shelf.note.paper, shelf.note.darkPaper], ["light", "dark"])
     }
 
-    /// A ring on bare land would be a riddle.
-    func testTheWidgetKnowsWhetherThereIsALake() async throws {
+    /// Or a touch would do nothing for as long as no walk of this moon has left any.
+    func testThereIsWaterToTouchBeforeTheFirstWalkOfAMoon() async throws {
         let studio = fakes.studio(), keeper = keeper(studio, sizes: [])
         try await refresh(keeper, studio)
+        let lake = shelf.note.mirrors
         XCTAssertTrue(shelf.note.hasWater)
-        XCTAssertEqual(Set(shelf.note.mirrors.keys), Set(InkHomeSize.here.map(\.rawValue)))
-        fakes.walks = EmakiWalks.moon(334, count: 2)
+        XCTAssertEqual(Set(lake.keys), Set(InkHomeSize.here.map(\.rawValue)))
+        fakes.walks = []
         try await refresh(keeper, studio)
-        XCTAssertFalse(shelf.note.hasWater)
-        XCTAssertTrue(shelf.note.mirrors.isEmpty)
+        XCTAssertTrue(shelf.note.hasWater)
+        XCTAssertEqual(Set(shelf.note.mirrors.keys), Set(lake.keys), "the moon lies on the pond, too")
+        XCTAssertNotEqual(shelf.note.mirrors, lake)
     }
 
     /// Whoever adds the widget tomorrow finds their own land at once.

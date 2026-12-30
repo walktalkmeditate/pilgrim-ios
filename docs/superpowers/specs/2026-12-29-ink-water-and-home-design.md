@@ -45,7 +45,8 @@ numbers. No rain or snow from the last walk either: a picture may stay for weeks
 - **Adding it.** iPhone: a row in Settings under Ink opens a card with three pictures: hold the home screen, Edit and Add Widget, Pilgrim. No app may add a widget by itself on iPhone.
   Android: the same row adds it after one confirmation.
 - **Tapping it** opens Path. *Added:* tapping the water sends out one ring instead, for at most the two seconds an iPhone widget may move.
-- **The ring** is two plain rings taking turns: a widget draws nothing at all of one that is clipped to the shore. No lake, no ring.
+- **The ring** is two plain rings taking turns: a widget draws nothing at all of one that is clipped to the shore. Before a moon has any water, the still pond of the sitting lies there,
+  on the Android wallpaper too, so that there is always something to touch (*2026-12-30*). Path in the app stays bare paper then.
 - **Movement**, *added:* when the hour changes, the walker takes their steps and the light fades over, if somebody is looking.
 - **The walker goes with you**, *added:* during a walk there are only footprints leading away along the trail. After the walk they are back, beside
   what it left there. The same on the wallpaper.

@@ -18,10 +18,8 @@ struct InkSitting: Equatable, Sendable {
     /// Without a route it is a small still pond.
     init(paper: InkPaper, tall: Double, dayOfYear: Double, sunElevation: Double, route: [[Double]]?) {
         (self.paper, self.tall, self.dayOfYear, self.sunElevation) = (paper, tall, dayOfYear, sunElevation)
-        let route = route ?? Self.pond
-        water = EmakiMonth.Walk(
-            index: 0, km: 0, climb: 0, sitMinutes: 0, talkMinutes: 0, photos: [], condition: .clear, windSpeed: 0, sunElevation: sunElevation,
-            dwell: [], route: route, profile: nil, mark: nil, seekArrivals: 0, honorArrival: false, waypoints: 0)
+        water = Self.still(route, sunElevation: sunElevation)
+        let route = water.route
         let room = EmakiMath.clamp((tall - 1779) / 395), horizon = Self.horizon(tall)
         place = (500, horizon + EmakiMath.mix(430, 487, room), 900, EmakiMath.mix(0.5, 0.56, room))
         shore = EmakiStage.shore(of: route, x: place.x, y: place.y, width: place.width, tilt: place.tilt)
@@ -72,6 +70,13 @@ struct InkSitting: Equatable, Sendable {
         guard let latitude = walk.latitude, let longitude = walk.longitude else { return .infinity }
         let east = abs((longitude - here.longitude + 540).truncatingRemainder(dividingBy: 360) - 180) * cos(here.latitude * .pi / 180)
         return (hypot(latitude - here.latitude, east) * 1000).rounded()
+    }
+
+    /// Water and nothing else about a walk. Without a route it is a small still pond.
+    static func still(_ route: [[Double]]? = nil, sunElevation: Double = 0) -> EmakiMonth.Walk {
+        EmakiMonth.Walk(
+            index: 0, km: 0, climb: 0, sitMinutes: 0, talkMinutes: 0, photos: [], condition: .clear, windSpeed: 0, sunElevation: sunElevation,
+            dwell: [], route: route ?? pond, profile: nil, mark: nil, seekArrivals: 0, honorArrival: false, waypoints: 0)
     }
 
     private static let pond: [[Double]] = (0..<90).map { step in

@@ -11,7 +11,7 @@ struct InkHomeScene: Equatable, Sendable {
         }
 
         var dayOfYear: Double
-        /// The largest water of this moon, and what its latest walk left.
+        /// The largest water of this moon, or the still pond, and what its latest walk left.
         var water: EmakiMonth.Walk?
         var mark: Mark?
 
@@ -33,10 +33,10 @@ struct InkHomeScene: Equatable, Sendable {
 }
 
 extension InkHomeScene.Land {
-    /// The same water and the same mark as on Path.
+    /// The same water and the same mark as on Path. A moon without water is bare paper there, but here somebody wants to touch it.
     init(of roll: EmakiRoll, on land: InkLand, now: Date) {
         let today = InkToday(of: roll, on: land, paper: .light, mode: .wander, room: .init(stand: 1000, foot: 2174, clock: 0), now: now)
-        self.init(dayOfYear: today.dayOfYear, water: today.water, mark: today.marks.first.map { Mark(trace: $0.trace, seed: $0.seed) })
+        self.init(dayOfYear: today.dayOfYear, water: today.water ?? InkSitting.still(), mark: today.marks.first.map { Mark(trace: $0.trace, seed: $0.seed) })
     }
 }
 
