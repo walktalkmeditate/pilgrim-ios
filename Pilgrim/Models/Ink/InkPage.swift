@@ -22,6 +22,8 @@ struct InkPage: Codable, Equatable {
     /// The house the trail begins at. Its last bend leads from below it to the door.
     struct Door: Codable, Equatable {
         var x, up, dayOfYear: Double
+        /// The middle of its window, from the foot of the house.
+        static let window = (x: 47.0, up: 39.0)
         /// Beside the house, where the trail turns to the door.
         var bend: Double { up + 10 }
     }

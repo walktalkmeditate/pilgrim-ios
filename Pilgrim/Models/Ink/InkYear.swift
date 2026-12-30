@@ -29,6 +29,10 @@ struct InkYear: Equatable, Sendable {
     var pageCount: Int { Int((height / InkPage.height).rounded(.up)) }
     /// A short year begins higher up, and the empty land is below it.
     private func bottom(of number: Int) -> Double { height - Self.head - Double(moons.count - number) * Self.band }
+    /// Where the land of a moon begins.
+    func foot(of number: Int) -> Double { bottom(of: number) }
+    /// Where its trail goes over the last mountain.
+    var passes: [InkPage.Pass] { (moons.last.map { [InkPage.Pass(up: height - 240, x: $0.index.isMultiple(of: 2) ? 262 : 742)] }) ?? [] }
 
     /// Pages as those of the land, from the bottom up.
     func pages(on paper: InkPaper) -> [InkPage] {
@@ -37,7 +41,6 @@ struct InkYear: Equatable, Sendable {
         let sky = InkPage.Sky(
             moon: last.index, top: height, dayOfYear: last.dayOfYear, sunElevation: last.rule == .eclipse ? -16 : sunElevation, isMoonLeft: isLeft,
             isEclipsed: last.rule == .eclipse)
-        let passes = [InkPage.Pass(up: height - 240, x: isLeft ? 742 : 262)]
         let top = InkLand.Moon(
             index: last.index, foot: height - Self.head, top: height, hasSky: true, dayOfYear: last.dayOfYear, sunElevation: sunElevation, isSouthern: false)
         let hills = InkHills.range(of: top) + moons.indices.reversed().flatMap(hills)

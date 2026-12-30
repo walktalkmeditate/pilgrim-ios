@@ -669,6 +669,10 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
                   seed: Int(water.up))
         }
         life.lanterns[number] = land.lanterns(from: bottom, to: top).map { .init(x: $0.x, y: down($0.up), radius: $0.radius) }
+        // At the turn of the year somebody has lit the window. Behind the door are the years, and their films.
+        if let door = land.door, door.up >= bottom, door.up < top, InkFilm.isSeason(Date()) {
+            life.lanterns[number]?.append(.init(x: door.x + InkPage.Door.window.x, y: down(door.up + InkPage.Door.window.up), radius: 30))
+        }
     }
 
     private static func water(of today: InkToday) -> InkLifeView.Water? {

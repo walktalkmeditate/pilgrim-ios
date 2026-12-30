@@ -197,6 +197,26 @@ final class InkPathTests: ScreenshotTestCase {
         capture("ask_6_day")
     }
 
+    /// Beside its picture a year has a film, and it can be shared.
+    func testAYearIsAFilm() {
+        launch("light")
+        app.scrollViews["ink_journal"].pinch(withScale: 0.4, velocity: -2)
+        let film = app.buttons["ink_year_film"].firstMatch, share = app.buttons["ink_years_share"].firstMatch
+        XCTAssertTrue(film.waitForExistence(timeout: 8))
+        for _ in 0..<60 where !share.isEnabled { Thread.sleep(forTimeInterval: 0.5) }
+        app.switches["Share with words"].firstMatch.switches.firstMatch.tap()
+        film.tap()
+        let stage = app.buttons["ink_film"].firstMatch
+        XCTAssertTrue(stage.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 10)
+        capture("film_1")
+        stage.tap()
+        XCTAssertEqual(stage.label, "Play the film")
+        share.tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 90))
+        capture("film_2_share")
+    }
+
     func testAtNight() {
         launch("dark")
         capture("ink_4_dark")

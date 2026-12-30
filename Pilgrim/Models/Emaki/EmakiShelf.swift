@@ -117,6 +117,23 @@ final class EmakiShelf: @unchecked Sendable {
         return write(png, to: url, edition: edition) ? url : nil
     }
 
+    /// Takes a film that was written elsewhere in the meantime. Nil when a walk has gone since then, and the film with it.
+    func share(film: URL, named name: String, edition: Int) -> URL? {
+        let url = folder.appending(path: "Shared/\(name).mp4")
+        return lock.withLock {
+            guard edition == forgettings else {
+                remove(film)
+                return nil
+            }
+            let isThere = attempt {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                remove(url)
+                try FileManager.default.moveItem(at: film, to: url)
+            }
+            return isThere ? url : nil
+        }
+    }
+
     // MARK: - Ledger
 
     func ledger() -> EmakiLedger { ledgerFile.read() }

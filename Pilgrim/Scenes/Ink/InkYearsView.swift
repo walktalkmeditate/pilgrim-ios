@@ -12,6 +12,11 @@ struct InkYearsView: View {
     @State private var hasWords = false
     @State private var shared: URL?
     @State private var isSharing = false
+    @State private var isFilm = false
+    @State private var film: InkFilmPainter?
+    /// How much of the film is written.
+    @State private var part: Double?
+    @State private var writing: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     init(journal: InkJournal, year: Int, onClose: @escaping () -> Void) {
@@ -28,6 +33,7 @@ struct InkYearsView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            kinds
             TabView(selection: $chosen) {
                 ForEach(years.all, id: \.self) { year in
                     page(year).tag(year).task(id: [chosen, years.reading]) { if chosen == year { await years.look(at: year, on: paper) } }
@@ -37,7 +43,16 @@ struct InkYearsView: View {
             footer
         }
         .background(Color(uiColor: InkColors.paper(paper)).ignoresSafeArea())
-        .onChange(of: chosen) { isLarge = false }
+        .onChange(of: chosen) {
+            isLarge = false
+            (film, part) = (nil, nil)
+            writing?.cancel()
+        }
+        .task(id: [isFilm ? 1 : 0, chosen, years.finished.contains(chosen) ? 1 : 0, hasWords ? 1 : 0]) {
+            guard isFilm else { return film = nil }
+            film = await years.film(of: chosen, on: paper, words: hasWords ? line(chosen) : nil)
+        }
+        .onDisappear { writing?.cancel() }
         .sheet(item: $shared) { ShareSheet(items: [$0]) }
         .accessibilityAction(.escape, onClose)
     }
@@ -52,13 +67,39 @@ struct InkYearsView: View {
             HStack {
                 button("Close", "xmark", action: onClose).accessibilityIdentifier("ink_years_close")
                 Spacer()
-                button("Share", "square.and.arrow.up", action: share)
-                    .disabled(!years.finished.contains(chosen) || isSharing)
-                    .accessibilityIdentifier("ink_years_share")
+                if let part {
+                    // The film is painted once more for the file, and a touch gives it up.
+                    Button { writing?.cancel() } label: {
+                        Circle().stroke(ink.opacity(0.2), lineWidth: 2.5).overlay { Circle().trim(from: 0, to: max(0.02, part)).stroke(ink, style: .init(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90)) }
+                            .frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Writing the film, \(Int(part * 100)) percent. Touch to stop")
+                } else {
+                    button("Share", "square.and.arrow.up", action: isFilm ? shareFilm : share)
+                        .disabled(!years.finished.contains(chosen) || isSharing || isFilm && film == nil)
+                        .accessibilityIdentifier("ink_years_share")
+                }
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal, Constants.UI.Padding.small)
+    }
+
+    /// The year as a picture or as a film.
+    private var kinds: some View {
+        HStack(spacing: Constants.UI.Padding.normal) {
+            ForEach([false, true], id: \.self) { kind in
+                Button(kind ? "Film" : "Picture") { withAnimation(isStill ? nil : .easeInOut(duration: 0.4)) { isFilm = kind } }
+                    .font(Constants.Typography.body)
+                    .foregroundStyle(isFilm == kind ? ink : quiet)
+                    .overlay(alignment: .bottom) { if isFilm == kind { Rectangle().fill(ink.opacity(0.5)).frame(height: 1).offset(y: 3) } }
+                    .frame(minWidth: 72, minHeight: 44)
+                    .contentShape(Rectangle())
+                    .accessibilityAddTraits(isFilm == kind ? .isSelected : [])
+                    .accessibilityIdentifier(kind ? "ink_year_film" : "ink_year_picture")
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private func button(_ name: String, _ symbol: String, action: @escaping () -> Void) -> some View {
@@ -74,7 +115,14 @@ struct InkYearsView: View {
 
     private func page(_ year: Int) -> some View {
         GeometryReader { room in
-            if let picture = years.pictures[year] {
+            if isFilm, year == chosen, let film {
+                let shape = Double(InkFilm.wide) / Double(InkFilm.tall), width = min(room.size.width - 40, (room.size.height - 16) * shape)
+                InkFilmView(painter: film, isStill: isStill)
+                    .frame(width: width, height: width / shape)
+                    .shadow(color: .black.opacity(0.16), radius: 9, y: 4)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(.opacity)
+            } else if let picture = years.pictures[year] {
                 let shape = Double(picture.width) / Double(picture.height), whole = min(room.size.width - 40, (room.size.height - 24) * shape)
                 let width = isLarge ? room.size.width : whole
                 ScrollView(.vertical) {
@@ -121,6 +169,16 @@ struct InkYearsView: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.vertical, Constants.UI.Padding.small)
+    }
+
+    private func shareFilm() {
+        guard let film else { return }
+        part = 0
+        writing = Task {
+            let file = await years.file(of: film, named: "Pilgrim \(chosen)") { done in Task { @MainActor in if part != nil { part = done } } }
+            part = nil
+            if !Task.isCancelled { shared = file }
+        }
     }
 
     private func share() {
