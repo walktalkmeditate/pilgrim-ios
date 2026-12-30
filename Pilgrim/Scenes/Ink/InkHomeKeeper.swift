@@ -1,3 +1,4 @@
+import Combine
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -15,12 +16,15 @@ final class InkHomeKeeper {
     private let sizes: () async -> Set<InkHomeSize>
     private let reload: () -> Void
     private var work: Task<Void, Never>?
+    private var forgetting: AnyCancellable?
 
     init(
         shelf: InkHomeShelf = .standard, studio: EmakiStudio = .shared, now: @escaping () -> Date = Date.init,
         sizes: @escaping () async -> Set<InkHomeSize> = InkHomeKeeper.shown, reload: @escaping () -> Void = { WidgetCenter.shared.reloadTimelines(ofKind: "PilgrimHomeWidget") }
     ) {
         (self.shelf, self.studio, self.now, self.sizes, self.reload) = (shelf, studio, now, sizes, reload)
+        // The widget was drawn hours ahead, and would show the walk that is gone until then.
+        forgetting = NotificationCenter.default.publisher(for: EmakiShelf.forgot, object: studio.shelf).receive(on: DispatchQueue.main).sink { _ in reload() }
     }
 
     /// With Ink off the widget is as it was before Ink, at once.
@@ -110,7 +114,7 @@ final class InkHomeKeeper {
     /// The walker, their lantern and the moon. They never change, so they are painted once for each paper.
     private func figures(on papers: [InkPaper]) async -> Bool {
         if let url = shelf.moon, !FileManager.default.fileExists(atPath: url.path) {
-            guard let moon = await studio.wholeMoon() else { return false }
+            guard let moon = await studio.wholeMoon(), !Task.isCancelled else { return false }
             keep(moon, as: .png, at: url)
         }
         for paper in papers {
@@ -118,7 +122,7 @@ final class InkHomeKeeper {
                 let wanted = InkHomeShelf.Figure.allCases.compactMap { shelf.figure($0, paper.rawValue, isNight: isNight) }
                 guard wanted.contains(where: { !FileManager.default.fileExists(atPath: $0.path) }) else { continue }
                 guard let walker = await studio.walker(on: paper, isNight: isNight), let standing = walker.first, let sitting = walker.last,
-                      let lantern = await studio.lantern(isDark: paper != .light || isNight) else { return false }
+                      let lantern = await studio.lantern(isDark: paper != .light || isNight), !Task.isCancelled else { return false }
                 keep(standing, as: .png, at: shelf.figure(.standing, paper.rawValue, isNight: isNight))
                 keep(sitting, as: .png, at: shelf.figure(.sitting, paper.rawValue, isNight: isNight))
                 keep(lantern, as: .png, at: shelf.figure(.lantern, paper.rawValue, isNight: isNight))

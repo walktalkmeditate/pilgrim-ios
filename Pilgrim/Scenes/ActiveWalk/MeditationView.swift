@@ -110,7 +110,7 @@ struct MeditationView: View {
                         .padding(.top, place == nil ? 8 : 4)
                 }
 
-                Spacer(minLength: 0).layoutPriority(-2)
+                if place == nil { Spacer() } else { Spacer(minLength: 0).layoutPriority(-2) }
 
                 if !isClosing {
                     doneButton

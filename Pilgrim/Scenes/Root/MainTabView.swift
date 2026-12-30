@@ -201,7 +201,7 @@ struct MainTabView: View {
         InkHomeShelf.standard.wished = nil
         guard coordinator.activeWalkViewModel == nil else { return }
         selectedTab = .path
-        if let walk, isInk { keeper.world.remember(walk) }
+        if isInk { keeper.world.remember(walk) }
     }
 
     /// Mid-walk the coordinator refuses and says so with a toast, so the tab
@@ -242,6 +242,15 @@ private struct InkTabs: ViewModifier {
         home.refresh(roll, on: land, papers: papers)
     }
 
+    /// The moon, the season or the walks may be others by now, or a painting was cut short.
+    private func renewHome() {
+        guard let journal = world?.journal, !isWalking else { return }
+        Task {
+            await journal.open()
+            refreshHome()
+        }
+    }
+
     func body(content: Content) -> some View {
         content
             .onChange(of: isInk, initial: true) {
@@ -262,7 +271,12 @@ private struct InkTabs: ViewModifier {
             .modifier(InkCalmReader(world: world))
             .onChange(of: tab) { before, now in world?.go(from: before, to: now) }
             .onChange(of: isWalking) { world?.walk($1) }
-            .onChange(of: isWalking, initial: true) { home.walk(isWalking) }
+            .onChange(of: isWalking, initial: true) {
+                home.walk(isWalking)
+                renewHome()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in renewHome() }
+            .onReceive(NotificationCenter.default.publisher(for: EmakiShelf.forgot).receive(on: DispatchQueue.main)) { _ in renewHome() }
             .onChange(of: appearance.themeID) { refreshHome() }
             .onReceive(NotificationCenter.default.publisher(for: .inkHomeAsked)) { _ in
                 home.ask()

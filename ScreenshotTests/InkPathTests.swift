@@ -299,8 +299,8 @@ final class InkPathTests: ScreenshotTestCase {
         app.buttons["Done"].firstMatch.tap()
     }
 
-    private func sit(on paper: String, _ look: () -> Void) {
-        launch(paper)
+    private func sit(on paper: String, ink: Bool = true, _ look: () -> Void) {
+        launch(paper, ink: ink)
         XCTAssertTrue(startWalk(prefix: "sit_"))
         app.buttons["Meditate"].firstMatch.tap()
         look()
@@ -323,6 +323,18 @@ final class InkPathTests: ScreenshotTestCase {
                 capture("sit_light_\(number)")
             }
             XCTAssertTrue((moon.value as? String ?? "").hasPrefix("By the water of"), "a walk of one's own, and which one")
+        }
+    }
+
+    /// The circle stays in the middle of its rings, as before there was Ink.
+    func testSittingWithoutInkIsAsItWas() {
+        sit(on: "light", ink: false) {
+            let circle = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Breathing circle'")).firstMatch
+            XCTAssertTrue(circle.waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 3)
+            capture("sit_without_ink")
+            XCTAssertGreaterThan(circle.frame.midY, app.frame.height * 0.25)
+            XCTAssertLessThan(circle.frame.midY, app.frame.height * 0.55)
         }
     }
 

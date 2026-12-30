@@ -10,7 +10,8 @@ final class InkWorld {
     let controller: InkLandController
     var onBegin: (WalkMode) -> Void = { _ in }
     /// The lantern of another year was touched.
-    var onRemember: ((UUID) -> Void)? {
+    /// With a walk or without one, when Path itself is wanted.
+    var onRemember: ((UUID?) -> Void)? {
         didSet {
             guard let waiting, let onRemember else { return }
             self.waiting = nil
@@ -20,7 +21,7 @@ final class InkWorld {
     private var waiting: UUID?
 
     /// Opens a walk on Path, or as soon as Path is there: a touch on the widget may have started the app.
-    func remember(_ walk: UUID) { if let onRemember { onRemember(walk) } else { waiting = walk } }
+    func remember(_ walk: UUID?) { if let onRemember { onRemember(walk) } else { waiting = walk } }
 
     /// The years, or a summary opened from Path. Nothing else can open until it is gone.
     private(set) var hasSheet = false

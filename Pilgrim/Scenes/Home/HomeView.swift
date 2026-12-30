@@ -68,6 +68,7 @@ struct HomeView: View {
                     }
                 )
             }
+            .onReceive(NotificationCenter.default.publisher(for: .pilgrimOpenHome)) { _ in (selectedWalk, showGoshuin) = (nil, false) }
             .onChange(of: selectedWalk != nil || showGoshuin) { world?.controller.calm.cover(.journalSheet, $1) }
             .onChange(of: selectedWalk) { old, new in
                 if old != nil && new == nil {

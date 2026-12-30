@@ -1,3 +1,4 @@
+import os
 import XCTest
 @testable import Pilgrim
 
@@ -79,6 +80,23 @@ final class InkHomeKeeperTests: XCTestCase {
         XCTAssertFalse(shelf.names.isEmpty)
         emaki.forget(walksFrom: [now])
         XCTAssertTrue(shelf.names.isEmpty)
+    }
+
+    /// What the widget shows was drawn hours ahead, and would stay without this.
+    func testAWalkThatIsForgottenIsTakenOffTheHomeScreenAtOnce() async {
+        let keeper = keeper(fakes.studio())
+        fakes.shelf.forget(walksFrom: [now])
+        for _ in 0..<100 where reloads == 0 { try? await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(reloads, 1)
+        _ = keeper
+    }
+
+    func testAPictureThatWasCutShortIsNone() {
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        let image = EmakiWork.$asking.withValue(.init { asked.withLock { $0 += 1; return $0 < 2 } }) {
+            InkCutOut.image(.init(x0: 0, y0: 0, x1: 50, y1: 50)) { $0.canvas.rows(0..<50) { _ in } }
+        }
+        XCTAssertNil(image, "it would be kept for good, half painted")
     }
 
     func testNothingFromBeforeAWalkWasForgottenIsKept() async throws {

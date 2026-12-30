@@ -21,6 +21,10 @@ final class InkSittingPlace {
     @ObservationIgnored private var route: [[Double]]?
     @ObservationIgnored private var paintedAt = Date.distantPast
     @ObservationIgnored private var isPainting = false
+    @ObservationIgnored private var isRead = false
+    private struct Sheet: Equatable { let paper: InkPaper, tall: Double }
+    /// What was asked for last. A painting for anything else comes too late.
+    @ObservationIgnored private var wanted: Sheet?
     private let here: (latitude: Double, longitude: Double)?
     private let studio: EmakiStudio
     private let now: () -> Date
@@ -40,7 +44,8 @@ final class InkSittingPlace {
     private(set) var isDarkAbove = false
 
     func open(on paper: InkPaper, tall: Double) async {
-        guard sitting?.paper != paper || sitting?.tall != tall else { return }
+        guard wanted != Sheet(paper: paper, tall: tall) || image == nil else { return }
+        wanted = Sheet(paper: paper, tall: tall)
         // On another paper it is another painting, and the words are already in another color.
         image = nil
         (isDark, isDarkAbove) = (paper != .light, paper != .light)
@@ -49,8 +54,17 @@ final class InkSittingPlace {
             sitting = first
             // The breath begins at once, on paper.
             moon = await studio.figures(for: first)?.moon
-            let walks = (try? await studio.open(now: now(), evenResting: true))?.book.walks ?? [], water = InkSitting.water(of: walks, near: here)
-            (last, route, walkedAt) = (walks.last { $0.latitude != nil }, water?.line?.route, water?.start)
+        }
+        // Cut short, it is read again for the next sheet, or somebody with many lakes would sit by the pond.
+        if !isRead {
+            do {
+                let walks = try await studio.open(now: now(), evenResting: true).book.walks, water = InkSitting.water(of: walks, near: here)
+                (last, route, walkedAt, isRead) = (walks.last { $0.latitude != nil }, water?.line?.route, water?.start, true)
+            } catch is CancellationError {
+                return
+            } catch {
+                print("[InkSittingPlace] \(error)")
+            }
         }
         await paint(place(on: paper, tall: tall))
     }
@@ -66,7 +80,8 @@ final class InkSittingPlace {
         isPainting = true
         defer { isPainting = false }
         sitting = image == nil ? next : sitting
-        guard let painted = await studio.image(of: next), let figures = await studio.figures(for: next), !Task.isCancelled else { return }
+        guard let painted = await studio.image(of: next), let figures = await studio.figures(for: next), !Task.isCancelled,
+              wanted == Sheet(paper: next.paper, tall: next.tall) else { return }
         let isFirst = image == nil
         (sitting, image, walker, moon, paintedAt) = (next, painted, figures.walker, figures.moon, now())
         if !isFirst { try? await pause(Self.fading / 2) }

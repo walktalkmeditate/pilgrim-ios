@@ -205,6 +205,36 @@ final class InkSittingPlaceTests: XCTestCase {
         XCTAssertNotNil(place.sitting, "the breath needs a place all the same")
     }
 
+    /// The phone may go dark at the very moment somebody sits down.
+    func testAReadingThatIsCutShortIsDoneAgain() async {
+        fakes.readingTimes = [1: .seconds(5)]
+        let place = place(fakes.studio()), first = Task { await place.open(on: .light, tall: 2174) }
+        while fakes.readings == 0 { try? await Task.sleep(for: .milliseconds(10)) }
+        first.cancel()
+        await first.value
+        await place.open(on: .dark, tall: 2174)
+        XCTAssertEqual(place.walkedAt, fakes.walks[2].start, "their own water, and not the pond")
+        XCTAssertNotNil(place.image)
+    }
+
+    func testAPaintingForThePaperBeforeIsNotShown() async {
+        clock = EmakiWalks.hour(16, day: 10, of: 334)
+        let place = place(fakes.studio())
+        await place.open(on: .light, tall: 2174)
+        fakes.sittingTime = 0.3
+        clock += 2 * 3600
+        var fadings = 0
+        whilePausing = { _ in fadings += 1 }
+        let evening = Task { await place.look() }
+        while fakes.sittings.count < 2 { try? await Task.sleep(for: .milliseconds(10)) }
+        await place.open(on: .dark, tall: 2174)
+        await evening.value
+        XCTAssertEqual(place.sitting?.paper, .dark)
+        XCTAssertTrue(place.isDark)
+        XCTAssertEqual(fadings, 0, "the dark one is the first on its paper, and nothing fades over into it")
+        XCTAssertEqual(fakes.sittings.map(\.paper), [.light, .light, .dark])
+    }
+
     /// Light words on land that is still light could not be read.
     func testTheWordsTurnLightOnlyOnceTheLandIsDark() async {
         clock = EmakiWalks.hour(16.5, day: 10, of: 334)

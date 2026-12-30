@@ -30,7 +30,7 @@ final class EmakiCanvas {
     private let mask: UnsafeMutablePointer<UInt8>
     private let noise = EmakiNoise.shared
     /// Some of the painting was skipped, so none of it may be shown.
-    private var isAbandoned = false
+    private(set) var isAbandoned = false
 
     init?(paper: EmakiPigment) {
         let count = Self.width * Self.height

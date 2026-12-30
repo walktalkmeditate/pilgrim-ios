@@ -27,6 +27,8 @@ final class EmakiStudioFakes: @unchecked Sendable {
     private(set) var sittings: [InkSitting] = []
     private(set) var homes: [InkHomeScene] = []
     var fails = false
+    /// How long one of those takes, on the studio's own thread.
+    var sittingTime = 0.0
     private(set) var known: [Int] = []
 
     func studio() -> EmakiStudio {
@@ -66,6 +68,7 @@ final class EmakiStudioFakes: @unchecked Sendable {
             },
             paintSitting: { [self] sitting in
                 sittings.append(sitting)
+                Thread.sleep(forTimeInterval: sittingTime)
                 return EmakiWork.isWanted() && !fails ? EmakiSample.painting().image : nil
             },
             paintHome: { [self] home in

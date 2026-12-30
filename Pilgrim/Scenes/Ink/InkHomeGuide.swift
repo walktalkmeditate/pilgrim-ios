@@ -45,6 +45,8 @@ struct InkHomeGuide: View {
                 .frame(minHeight: 44)
         }
         .accessibilityIdentifier("ink_home_guide")
+        // Whoever followed the steps and touched the widget wants to see Path.
+        .onReceive(NotificationCenter.default.publisher(for: .pilgrimOpenHome)) { _ in dismiss() }
         .onAppear { NotificationCenter.default.post(name: .inkHomeAsked, object: nil) }
         .task {
             // The first pictures may still be on their way.
