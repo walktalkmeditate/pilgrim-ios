@@ -14,17 +14,6 @@ struct InkRingIntent: AppIntent {
     }
 }
 
-/// A touch on the walker. They bow.
-struct InkGreetIntent: AppIntent {
-    static let title: LocalizedStringResource = "Greet the walker"
-    static let isDiscoverable = false
-
-    func perform() async throws -> some IntentResult {
-        InkHomeShelf.standard.greetings += 1
-        return .result()
-    }
-}
-
 /// A touch on the water while a lantern floats there opens the app, which then finds here whose lantern it was. A link would be simpler, but the system gives
 /// the app the address of the whole widget instead.
 struct InkLanternIntent: AppIntent {
@@ -49,7 +38,6 @@ struct InkHomeView: View {
     let moment: InkHomeMoment
     let note: InkHomeNote
     let rings: Int
-    var greetings = 0
     let size: InkHomeSize
     var shelf = InkHomeShelf.standard
 
@@ -139,42 +127,16 @@ struct InkHomeView: View {
     private func walker(_ scale: CGFloat) -> some View {
         switch moment.walker {
         case .away: EmptyView()
-        case .sitting: greeting(.sitting, size.seat, scale).transition(.opacity)
-        case .walking(let part): greeting(.standing, size.walker(at: part), scale).transition(.opacity)
+        case .sitting: figure(.sitting, size.seat, scale).transition(.opacity)
+        case .walking(let part): figure(.standing, size.walker(at: part), scale).transition(.opacity)
         }
-    }
-
-    /// Two of them take turns, as the rings do: whoever is there bows and is gone at the lowest point, and the other comes up from it.
-    /// Down and up again is more than a widget can do with one.
-    private func greeting(_ pose: InkHomeShelf.Figure, _ place: (x: Double, y: Double, height: Double), _ scale: CGFloat) -> some View {
-        let wide = max(44, place.height * 0.8 * scale), right = min(place.x * scale + wide / 2, (size.lake.x - size.lake.width / 2) * scale)
-        return ZStack(alignment: .topLeading) {
-            bowing(isThere: greetings.isMultiple(of: 2), pose, place, scale)
-            bowing(isThere: !greetings.isMultiple(of: 2), pose, place, scale)
-            Button(intent: InkGreetIntent()) { Color.clear.contentShape(Rectangle()) }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Greet the walker")
-                .frame(width: wide, height: max(44, place.height * scale))
-                // Beside the water, which has a touch of its own.
-                .position(x: right - wide / 2, y: (place.y - place.height * 0.45) * scale)
-        }
-    }
-
-    private func bowing(isThere: Bool, _ pose: InkHomeShelf.Figure, _ place: (x: Double, y: Double, height: Double), _ scale: CGFloat) -> some View {
-        figure(pose, place, scale, bow: isThere ? 0 : 17, isThere: isThere)
     }
 
     /// The pictures are 280 by 320, for a walker of 240 whose feet are at (134, 298).
-    private func figure(
-        _ figure: InkHomeShelf.Figure, _ place: (x: Double, y: Double, height: Double), _ scale: CGFloat, bow: Double, isThere: Bool
-    ) -> some View {
+    private func figure(_ figure: InkHomeShelf.Figure, _ place: (x: Double, y: Double, height: Double), _ scale: CGFloat) -> some View {
         let k = place.height / 240 * scale
         return picture(shelf.figure(figure, paper, isNight: isNight))
             .frame(width: 280 * k, height: 320 * k)
-            .rotationEffect(.degrees(bow), anchor: UnitPoint(x: 134.0 / 280, y: 298.0 / 320))
-            .animation(isThere ? .easeOut(duration: 0.8).delay(0.74) : .easeInOut(duration: 0.7), value: greetings)
-            .opacity(isThere ? 1 : 0)
-            .animation(.linear(duration: 0.02).delay(0.72), value: greetings)
             .position(x: place.x * scale + 6 * k, y: place.y * scale - 138 * k)
     }
 

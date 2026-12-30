@@ -60,7 +60,6 @@ struct PilgrimHomeEntry: TimelineEntry {
     let date: Date
     var note = InkHomeNote()
     var rings = 0
-    var greetings = 0
 }
 
 // MARK: - Timeline Provider
@@ -80,10 +79,10 @@ struct PilgrimHomeProvider: TimelineProvider {
     }
 
     private func entries(from now: Date, hours: Int) -> [PilgrimHomeEntry] {
-        let note = shelf.note, rings = shelf.rings, greetings = shelf.greetings
+        let note = shelf.note, rings = shelf.rings
         let hour = Calendar.current.dateInterval(of: .hour, for: now)?.start ?? now
         return ([now] + (0..<hours).map { hour.addingTimeInterval(Double($0 + 1) * 3600) }).map {
-            PilgrimHomeEntry(date: $0, note: note, rings: rings, greetings: greetings)
+            PilgrimHomeEntry(date: $0, note: note, rings: rings)
         }
     }
 }
@@ -106,7 +105,7 @@ struct PilgrimHomeWidgetView: View {
 
     var body: some View {
         let shown = InkHomeShown(size, entry.note)
-        InkHomeView(moment: InkHomeMoment(at: entry.date, shown.note), note: shown.note, rings: entry.rings, greetings: entry.greetings, size: size, shelf: shown.shelf)
+        InkHomeView(moment: InkHomeMoment(at: entry.date, shown.note), note: shown.note, rings: entry.rings, size: size, shelf: shown.shelf)
             // While the system waits for the first hour it would paint gray over the land.
             .unredacted()
     }

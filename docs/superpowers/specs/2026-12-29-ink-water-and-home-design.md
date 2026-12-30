@@ -39,8 +39,8 @@ numbers. No rain or snow from the last walk either: a picture may stay for weeks
 - **The walker walks through the day.** Far away at dawn, close at dusk. After dark they sit by the water.
 - **Nothing to set up.** The Pilgrim widget people already have becomes the painting. The daily quote is gone (*owner, 2026-12-30*).
 - **There is always a land.** One comes with the app: the same hills, trail and lake, with the moon and the walker by the hour. It is there with Ink off,
-  before the first walk and before the first painting. With Ink on, their own takes its place. On Android the numbers of the last walk stay for whoever has
-  Ink off and has walked; iPhone never had them.
+  before the first walk and before the first painting. With Ink on, their own takes its place. The numbers of the last walk on Android are gone, too
+  (*owner, 2026-12-30*), so both phones show the same.
 - **An update must not lose it.** The widget is drawn after an update before the app has been open, so it reads the note of any version before.
 - **Adding it.** iPhone: a row in Settings under Ink opens a card with three pictures: hold the home screen, Edit and Add Widget, Pilgrim. No app may add a widget by itself on iPhone.
   Android: the same row adds it after one confirmation.
@@ -54,7 +54,7 @@ numbers. No rain or snow from the last walk either: a picture may stay for weeks
 - **Sizes:** small, medium and large, and on iPhones with iOS 27 the tall one that takes most of a page (*added*).
 - **The moon on the lake**, *added:* on nights when at least nine tenths of the moon are lit, it lies on the water with its broken light. Only on a
   round walk's lake.
-- **Touch the walker and they bow**, *added*, iPhone: tried on a real iPhone before it stays.
+- **No bow.** Touching the walker to make them bow was tried on the iPhone SE and taken out (2026-12-30): a widget lets them vanish and come back, not bend.
 - **Tonight's moon on the iPhone's lock screen**, *added:* a small round widget, the moon in its phase over the walker's hat. It works with Ink off, too.
 - **Tinted and clear home screens** on iPhone show the painting in one color. It must still read there.
 

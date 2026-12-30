@@ -336,15 +336,10 @@ final class InkHomeShelf: @unchecked Sendable {
         }
     }
 
-    /// They go up with each touch of the water, and of the walker.
+    /// They go up with each touch of the water.
     var rings: Int {
         get { count("rings") }
         set { keep(newValue, as: "rings") }
-    }
-
-    var greetings: Int {
-        get { count("greetings") }
-        set { keep(newValue, as: "greetings") }
     }
 
     private func count(_ name: String) -> Int { folder.flatMap { try? String(contentsOf: $0.appending(path: name), encoding: .utf8) }.flatMap(Int.init) ?? 0 }
