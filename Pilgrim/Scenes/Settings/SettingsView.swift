@@ -12,7 +12,9 @@ struct SettingsView: View {
     @State private var depth = InkDepth()
     /// The painting at the top is still behind the clock.
     @State private var isUnderSky = true
-    private var isNamed: Bool { inkPaper == nil || !isUnderSky }
+    /// The first words have reached the bar. By then the painting behind its title is faint enough to read on.
+    @State private var isPastLand = false
+    private var isNamed: Bool { inkPaper == nil || isPastLand }
     /// How high the land at the top lies when Ink is on.
     private var landHeight: CGFloat { max(0, page.width * InkSettingsTop.words - page.covered) }
     @StateObject private var permissionVM = PermissionStatusViewModel()
@@ -67,6 +69,7 @@ struct SettingsView: View {
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: {
                 depth.down = $1
                 isUnderSky = $1 <= page.width * InkSettingsTop.height - page.covered * 2
+                isPastLand = $1 > landHeight
             }
             // The land comes and goes above, and the switch stays under the finger.
             .onChange(of: inkPaper == nil) { place.scrollTo(y: max(0, depth.down + ($1 ? -landHeight : landHeight))) }
