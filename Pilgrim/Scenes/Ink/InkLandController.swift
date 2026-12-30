@@ -89,7 +89,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         [ground, painting, lights, life, words, friend, walker, choices.view].forEach(scroll.addSubview)
         friend.alpha = 0
         choices.didMove(toParent: self)
-        stroller.lie(in: scroll)
+        stroller.lie(in: scroll, beside: view)
         walker.onActivate = { [weak self] in
             guard let stroller = self?.stroller else { return }
             if stroller.stroll == nil { stroller.begin() } else { stroller.stop() }
@@ -424,15 +424,46 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         return sitting.picture == 0
     }
 
+    func water(at point: CGPoint) -> InkLand.Place? {
+        guard isInJournal, let land, scale > 0 else { return nil }
+        return land.water(x: point.x / scale, up: up(at: point.y, land), reach: 24 / scale)
+    }
+
+    /// All of the land beside the screen, from the newest walk under the clock to the oldest above the bar.
+    func edge(of up: Double) -> CGFloat {
+        let top = clock + 24, bottom = view.bounds.height - view.safeAreaInsets.bottom - 24
+        return top + (bottom - top) * (land.map { 1 - up / max(1, $0.height) } ?? 0)
+    }
+
+    /// Near water is glided to, and far away the land changes behind mist: nobody wants to see a year go by in three seconds.
+    func glide(to up: Double, then arrived: @escaping () -> Void) {
+        guard let way, let land else { return }
+        let start = position, target = way.position(for: landTop / scale + land.height - up), far = abs(target - start)
+        stopRide()
+        guard !UIAccessibility.isReduceMotionEnabled, far < view.bounds.height / scale * 3 else { return fade(to: up, then: arrived) }
+        scroll.setContentOffset(scroll.contentOffset, animated: false)
+        ride = InkRide(for: max(0.9, min(3, 0.7 + far * 0.0005)), of: self) { [weak self] time in
+            guard let self else { return }
+            if isTouched() { return stopRide() }
+            scroll.contentOffset.y = EmakiMath.mix(start, target, InkWay.eased(time)) * scale
+            if time >= 1 {
+                stopRide()
+                arrive()
+                arrived()
+            }
+        }
+    }
+
     func y(_ up: Double) -> CGFloat { land.map { y(up, $0) } ?? 0 }
 
     /// Where nothing may glide the land changes behind a little mist.
-    func fade(to up: Double) {
+    func fade(to up: Double, then arrived: @escaping () -> Void = {}) {
         guard let way, let land else { return }
         let target = way.position(for: landTop / scale + land.height - up)
         UIView.animate(withDuration: 0.35) { self.mist.alpha = 1 } completion: { _ in
             self.scroll.contentOffset.y = target * self.scale
             UIView.animate(withDuration: 0.45) { self.mist.alpha = 0 }
+            arrived()
         }
     }
 
@@ -639,6 +670,11 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         return sign
     }
 
+    private func speak(_ place: InkLand.Place) {
+        let name = "ink_walk_\(place.walk.id.uuidString.prefix(8))"
+        UIAccessibility.post(notification: .layoutChanged, argument: signs.values.joined().first { $0.accessibilityIdentifier == name })
+    }
+
     private func sign(for door: InkPage.Door, in land: InkLand) -> UIView {
         let sign = InkDoorSign(land.places.first?.walk.start ?? Date(), paper: journal.paper) { [weak self] in self?.onOpenYears(land.places.first?.walk.start ?? Date()) }
         let width = 460 * scale, top = y(door.up + 170, land)
@@ -650,6 +686,13 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
 
     private func sign(for place: InkLand.Place, in land: InkLand) -> UIView {
         let sign = InkWalkSign(place, paper: journal.paper) { [weak self] in self?.onOpenWalk($0) }
+        if land.next(after: place) != nil {
+            sign.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Next walk from here") { [weak self] _ in
+                guard let self, let next = land.next(after: place) else { return false }
+                glide(to: next.up) { self.speak(next) }
+                return true
+            }]
+        }
         let width = CGFloat(place.hasWater ? 330 : 300) * scale, water = CGFloat(place.hasWater ? 92 : 0) * scale
         let middle = land.wordsMiddle(of: place)
         sign.waterHeight = water * 2

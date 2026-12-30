@@ -27,7 +27,7 @@ held was used for anything else. With Ink off nothing changes.
 
 ## 2. The same water
 
-- Hold a lake or a stream: rings go out from it. Every other walk that began in the same place answers with a ring and a dot at the edge of
+- Hold a lake or a stream: rings go out from it. Every other walk that went the same way answers with a ring and a dot at the edge of
   the page, one after another, each with a soft drop of sound.
 - Let go, and the land glides to the next older one. After the oldest it begins again at the newest. Far away it goes through mist and not
   past a year of land.

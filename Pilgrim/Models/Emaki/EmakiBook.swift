@@ -69,6 +69,9 @@ struct EmakiBook: Sendable {
     /// How high the sun stood halfway through.
     func sun(of index: Int) -> Double { suns[index] }
 
+    /// A number for the place of a walk, the same for all that went the same way. Nil without a route.
+    func place(of index: Int) -> Int? { places[index] }
+
     /// For each walk, how often its place had been walked by then, itself included.
     var visitsSoFar: [Int] {
         var counts: [Int: Int] = [:]

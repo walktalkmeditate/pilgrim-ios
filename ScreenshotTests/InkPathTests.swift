@@ -12,7 +12,7 @@ final class InkPathTests: ScreenshotTestCase {
     override func tearDownWithError() throws { app.terminate() }
 
     /// With `ink` the switch is held on for this launch only, so that the other tests find the Journal as it is.
-    private func launch(_ paper: String, textSize: String = "L", ink: Bool = true) {
+    private func launch(_ paper: String, textSize: String = "L", ink: Bool = true, isFresh: Bool = false) {
         app.launchArguments = [
             "--demo-mode", "-appearanceMode", paper,
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(textSize)", "-AppleLocale", "en_US", "-AppleLanguages", "(en-US)",
@@ -28,6 +28,11 @@ final class InkPathTests: ScreenshotTestCase {
         tapTab("Journal")
         // A touch on the menu is sometimes lost, and the walks with it.
         let seeded = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ink_walk_' AND label CONTAINS '2.8 mi'")).firstMatch
+        if isFresh, seeded.waitForExistence(timeout: 5) {
+            app.navigationBars.buttons.firstMatch.tap()
+            app.buttons["Clear all walks"].firstMatch.tap()
+            XCTAssertTrue(seeded.waitForNonExistence(timeout: 10))
+        }
         for _ in 0..<3 where !(ink && seeded.exists) {
             app.navigationBars.buttons.firstMatch.tap()
             app.buttons["Seed 32 walks"].firstMatch.tap()
@@ -139,6 +144,19 @@ final class InkPathTests: ScreenshotTestCase {
         XCTAssertEqual(sign.frame.minY, there, accuracy: 3, "a touch stops them")
         XCTAssertTrue(walker.isHittable || walker.exists, "and opens no walk")
         XCTAssertFalse(app.buttons["Close"].exists)
+    }
+
+    /// Held, a lake asks for the other walks from its place, and let go the land goes to the next.
+    func testTheSameWaterAnswers() {
+        launch("light", isFresh: true)
+        let lakes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ink_walk_' AND label CONTAINS 'December 28, 2.0 mi'"))
+        let lake = lakes.firstMatch, before = lake.frame.minY
+        XCTAssertTrue(lake.exists)
+        lake.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).press(forDuration: 4)
+        Thread.sleep(forTimeInterval: 5)
+        capture("same_water")
+        XCTAssertFalse(app.buttons["Close"].exists, "it opens no walk")
+        XCTAssertTrue(!lake.exists || abs(lake.frame.minY - before) > 40, "the land has moved on")
     }
 
     func testAtNight() {

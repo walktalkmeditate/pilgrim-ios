@@ -1,13 +1,13 @@
 import UIKit
 
-/// Holding the walker, and their walk into the past. It has no clock of its own while nothing happens.
+/// Holding the walker and holding a lake, and where the land goes then. It has no clock of its own while nothing happens.
 @MainActor
 final class InkStroller: NSObject, UIGestureRecognizerDelegate {
     private unowned let land: InkLandController
     let hold = UILongPressGestureRecognizer()
     private(set) var greeting = InkGreeting()
     private(set) var stroll: InkStroll?
-    private var isHeld = false, clock: InkRide?, ride: InkRide?, last = 0.0
+    private var isHeld = false, held: InkLand.Place?, echo: InkEcho?, others: [InkLand.Place] = [], clock: InkRide?, ride: InkRide?, last = 0.0
     /// Where the land is, finer than the screen can show it.
     private var exact = 0.0, hopped = 0.0
 
@@ -23,7 +23,7 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
         super.init()
         hold.minimumPressDuration = InkGreeting.patience
         hold.delegate = self
-        hold.addTarget(self, action: #selector(held))
+        hold.addTarget(self, action: #selector(isHolding))
     }
 
     private static func label(_ font: String, _ size: CGFloat, _ style: UIFont.TextStyle) -> UILabel {
@@ -41,19 +41,76 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
         return label
     }
 
-    func lie(in ground: UIView) { [words, hint].forEach(ground.addSubview) }
+    let answers = InkAnswers()
+
+    /// `edge` is what does not move with the land.
+    func lie(in ground: UIView, beside edge: UIView) {
+        [answers.rings, words, hint].forEach(ground.addSubview)
+        answers.edge.frame = edge.bounds
+        answers.edge.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        edge.addSubview(answers.edge)
+    }
 
     // MARK: - Holding
 
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { land.isWalker(at: touch.location(in: land.scroll)) }
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        let point = touch.location(in: land.scroll), isWalker = land.isWalker(at: point)
+        held = isWalker ? nil : land.water(at: point)
+        hold.minimumPressDuration = isWalker ? InkGreeting.patience : InkEcho.patience
+        return stroll == nil && (isWalker || held != nil)
+    }
 
-    @objc private func held() {
+    @objc private func isHolding() {
         switch hold.state {
-        case .began: greet()
-        case .ended: letGo()
-        case .cancelled, .failed: isHeld = false
+        case .began: if let held { listen(to: held) } else { greet() }
+        case .ended: if let held, echo != nil { follow(held) } else { letGo() }
+        case .cancelled, .failed: rest()
         default: break
         }
+    }
+
+    // MARK: - The same water
+
+    func listen(to place: InkLand.Place) {
+        guard stroll == nil, land.isInJournal, let ground = land.land else { return }
+        held = place
+        others = ground.others(like: place)
+        echo = InkEcho(count: others.count)
+        answers.dress(land.paper)
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.7)
+        last = CACurrentMediaTime()
+        clock = InkRide(for: .infinity, rate: 20, of: self) { [weak self] _ in self?.sound() }
+        answers.dot(at: land.edge(of: place.up), isFirst: true)
+        if others.isEmpty { show(hint, "The only walk from here", over: land.y(place.up + place.half + 16), at: place.x * land.scale) }
+    }
+
+    private func sound() {
+        let now = CACurrentMediaTime(), seconds = min(0.2, now - last)
+        last = now
+        guard let held, let (hasRing, answering) = echo?.pass(seconds), land.calm.isSeen else { return rest() }
+        if hasRing { ring(held) }
+        for index in answering {
+            ring(others[index])
+            answers.dot(at: land.edge(of: others[index].up), isFirst: false)
+        }
+    }
+
+    private func ring(_ place: InkLand.Place) {
+        answers.ring(at: CGPoint(x: place.x * land.scale, y: land.y(place.up)), size: CGSize(width: place.width * land.scale, height: max(place.half, place.width * 0.18) * 1.7 * land.scale))
+    }
+
+    /// Let go, the land goes to the next one.
+    func follow(_ place: InkLand.Place) {
+        rest()
+        guard let next = land.land?.next(after: place) else { return }
+        land.glide(to: next.up) { [weak self] in self?.ring(next) }
+    }
+
+    private func rest() {
+        (isHeld, held, echo, others) = (false, nil, nil, [])
+        // The hat goes back on by the same clock.
+        if greeting.amount == 0 { settle() }
+        if hint.alpha > 0.5 { show(hint, nil) }
     }
 
     func greet() {
@@ -108,7 +165,7 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
     func rideChanged() { if let ride, land.ride !== ride { end() } }
 
     func stop() {
-        isHeld = false
+        rest()
         settle()
         if greeting.amount > 0 {
             greeting = InkGreeting()
@@ -174,14 +231,15 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
     }
 
     /// Nil takes them away.
-    private func show(_ label: UILabel, _ text: String?, over y: CGFloat = 0) {
+    private func show(_ label: UILabel, _ text: String?, over y: CGFloat = 0, at middle: CGFloat? = nil) {
         if let text {
-            let width = land.scroll.bounds.width * 0.78, paper = land.paper
+            // Beside something it is narrow, and stays on the page.
+            let page = land.scroll.bounds.width, width = page * (middle == nil ? 0.78 : 0.36), paper = land.paper
             label.text = text
             label.textColor = InkColors.ink(paper)
             label.layer.shadowColor = InkColors.paper(paper).cgColor
             let size = label.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-            label.frame = CGRect(x: (land.scroll.bounds.width - width) / 2, y: y - size.height, width: width, height: size.height)
+            label.frame = CGRect(x: max(8, min(page - width - 8, (middle ?? page / 2) - width / 2)), y: y - size.height, width: width, height: size.height)
         }
         UIView.animate(withDuration: 0.7, delay: 0, options: .beginFromCurrentState) {
             label.alpha = text == nil ? 0 : 1

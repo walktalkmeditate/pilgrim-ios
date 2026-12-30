@@ -16,6 +16,8 @@ struct InkLand: Equatable, Sendable {
         var visits = 1
         /// Set out on a solstice or an equinox, as it is called where they walked.
         var turning: SeasonalMarker?
+        /// The same number for all walks that went the same way.
+        var home: Int?
         /// How much of the page's height the water takes, up and down from its middle.
         var half: Double { hasWater ? width * 0.39 : 0 }
         var isLeft: Bool { x < 500 }
@@ -98,7 +100,8 @@ struct InkLand: Equatable, Sendable {
                 places.append(Place(
                     walk: walk, moon: leaf.moon, x: left ? 218 : 782, up: up + room - (route == nil ? Room.dot : Room.water) * 0.45, hasWater: route != nil,
                     width: 185 + 85 * EmakiMath.clamp(walk.km / 12),
-                    intention: intention, trace: traces[walk.id], visits: visits[index], turning: Self.turning(of: walk, isSouthern: leaf.decided.isSouthern)))
+                    intention: intention, trace: traces[walk.id], visits: visits[index], turning: Self.turning(of: walk, isSouthern: leaf.decided.isSouthern),
+                    home: book.place(of: index)))
                 if route != nil { painted[walk.id] = EmakiBook.painted(walk, at: 0, sun: 12) { _ in nil } }
                 if route == nil { dots += 1 } else { waters += 1 }
                 up += room

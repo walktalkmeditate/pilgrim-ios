@@ -169,6 +169,31 @@ final class InkLandControllerTests: XCTestCase {
         assertAtRest(controller, "let go")
     }
 
+    func testLetGoTheLandGoesToTheNextWalkFromTheSamePlace() async throws {
+        let (controller, land) = try await shown(EmakiWalks.moon(334, count: 19) { walk, index in
+            walk.line = [0, 14, 17].contains(index) ? EmakiWalks.loop : nil
+        }), lake = land.places[17]
+        controller.calm.isOnScreen = true
+        // Without a scene nothing is drawn, and every animation is over at once.
+        window.windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        window.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
+        window.layoutIfNeeded()
+        controller.stroller.listen(to: lake)
+        try await Task.sleep(for: .milliseconds(1200))
+        XCTAssertFalse(controller.stroller.answers.rings.layer.sublayers?.isEmpty ?? true)
+        func isShown(_ place: InkLand.Place) -> Bool {
+            (controller.scroll.contentOffset.y...controller.scroll.contentOffset.y + window.bounds.height).contains(controller.y(place.up))
+        }
+        for older in [14, 0] {
+            controller.stroller.follow(land.places[older == 14 ? 17 : 14])
+            for _ in 0..<250 where controller.ride != nil || !isShown(land.places[older]) { try await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertTrue(isShown(land.places[older]), "\(older)")
+        }
+        try await wait(3)
+        XCTAssertNil(controller.ride)
+        XCTAssertTrue(controller.stroller.answers.rings.layer.sublayers?.isEmpty ?? true, "every ring goes by itself")
+    }
+
     func testWithoutWalksThereIsOnlyPath() async {
         let (controller, _) = await opened([], on: .path)
         XCTAssertEqual(controller.scroll.contentSize.height, window.bounds.height)

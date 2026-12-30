@@ -66,4 +66,11 @@ final class InkWayTests: XCTestCase {
         XCTAssertTrue(way.isRide(from: way.journal))
         XCTAssertFalse(way.isRide(from: way.journal * 4))
     }
+
+    func testTheLandFindsThePlaceWhereTheWalkerStands() {
+        let room = InkToday.Room(stand: 1200, foot: 1700, clock: 120), way = InkWay(room: room, last: 9000, end: 8000)
+        for y in [2600.0, 4000, 6000] { XCTAssertEqual(way.walker(at: way.position(for: y)), y, accuracy: 0.01) }
+        XCTAssertEqual(way.position(for: 0), way.journal, "not up to Path")
+        XCTAssertEqual(way.position(for: 20_000), 8000, "all the way down to the house, and no further")
+    }
 }
