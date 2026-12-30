@@ -1,5 +1,6 @@
 import Combine
 import CoreGraphics
+import CoreLocation
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -20,19 +21,21 @@ final class InkHomeKeeper {
 
     init(
         shelf: InkHomeShelf = .standard, studio: EmakiStudio = .shared, now: @escaping () -> Date = Date.init,
-        sizes: @escaping () async -> Set<InkHomeSize> = InkHomeKeeper.shown, reload: @escaping () -> Void = { WidgetCenter.shared.reloadTimelines(ofKind: "PilgrimHomeWidget") }
+        sizes: @escaping () async -> Set<InkHomeSize> = InkHomeKeeper.shown, reload: @escaping () -> Void = { WidgetCenter.shared.reloadAllTimelines() }
     ) {
         (self.shelf, self.studio, self.now, self.sizes, self.reload) = (shelf, studio, now, sizes, reload)
         // The widget was drawn hours ahead, and would show the walk that is gone until then.
         forgetting = NotificationCenter.default.publisher(for: EmakiShelf.forgot, object: studio.shelf).receive(on: DispatchQueue.main).sink { _ in reload() }
     }
 
-    /// With Ink off the widget has the land that comes with the app, at once. The moon over it is lit as it is here.
-    func turnOff(isSouthern: Bool = Hemisphere.current == .southern) {
+    /// With Ink off the widget has the land that comes with the app, at once. The sun and the moon over it are those of the last walk, whose
+    /// place is as rough as with Ink on. Nil when that walk has none, and then the one before it still counts.
+    func turnOff(isSouthern: Bool, near place: CLLocationCoordinate2D?) {
         work?.cancel()
         work = nil
         var note = shelf.note
         (note.isOn, note.isSouthern) = (false, isSouthern)
+        if let place { (note.latitude, note.longitude) = (place.latitude.rounded(), place.longitude.rounded()) }
         guard note != shelf.note else { return }
         shelf.note = note
         reload()

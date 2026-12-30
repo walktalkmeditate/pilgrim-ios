@@ -188,8 +188,18 @@ final class InkHomeTests: XCTestCase {
         (shelf.note.isOn, shelf.note.land) = (true, "abc")
         XCTAssertTrue(InkHomeShown(.medium, shelf.note, own: shelf, plain: plain).shelf === plain, "not painted yet")
         try shelf.keep(Data([1]), at: shelf.picture(.medium, "light", .day, land: "abc"))
+        XCTAssertTrue(InkHomeShown(.medium, shelf.note, own: shelf, plain: plain).shelf === plain, "nor for a phone in the dark")
+        try shelf.keep(Data([1]), at: shelf.picture(.medium, "dark", .day, land: "abc"))
         XCTAssertTrue(InkHomeShown(.medium, shelf.note, own: shelf, plain: plain).shelf === shelf)
         XCTAssertTrue(InkHomeShown(.small, shelf.note, own: shelf, plain: plain).shelf === plain)
+    }
+
+    func testThePlainLandHasTheThemeOfTheAppWhileInkIsOn() throws {
+        let shelf = shelf(), plain = try plain()
+        var note = InkHomeNote(isOn: true, paper: "constellation", darkPaper: "constellation")
+        XCTAssertEqual(InkHomeShown(.small, note, own: shelf, plain: plain).note.paper, "dark")
+        note.isOn = false
+        XCTAssertEqual(InkHomeShown(.small, note, own: shelf, plain: plain).note.paper, "light", "that of the phone")
     }
 
     /// Paints what is in `PilgrimWidget/Plain`, for when the brush changes:

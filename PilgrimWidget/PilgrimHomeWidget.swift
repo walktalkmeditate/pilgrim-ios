@@ -74,9 +74,9 @@ struct PilgrimHomeProvider: TimelineProvider {
 
     /// Now, and then every full hour for half a day. The system asks again when they run out.
     func getTimeline(in context: Context, completion: @escaping (Timeline<PilgrimHomeEntry>) -> Void) {
-        let now = Date()
-        // Before the first unlock their own land cannot be read. It is there soon after.
-        completion(Timeline(entries: entries(from: now, hours: 12), policy: shelf.isLocked ? .after(now.addingTimeInterval(900)) : .atEnd))
+        // Asked before the note is read, or an unlock in between would leave the other land there for half a day.
+        let now = Date(), isLocked = shelf.isLocked
+        completion(Timeline(entries: entries(from: now, hours: 12), policy: isLocked ? .after(now.addingTimeInterval(InkHomeShelf.patience)) : .atEnd))
     }
 
     private func entries(from now: Date, hours: Int) -> [PilgrimHomeEntry] {

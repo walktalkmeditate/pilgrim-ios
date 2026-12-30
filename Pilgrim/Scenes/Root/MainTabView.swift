@@ -251,10 +251,15 @@ private struct InkTabs: ViewModifier {
         }
     }
 
+    private func restHome() {
+        guard !isInk else { return }
+        home.turnOff(isSouthern: Hemisphere.current == .southern, near: MapCameraSeed.lastWalkEndCoordinate())
+    }
+
     func body(content: Content) -> some View {
         content
             .onChange(of: isInk, initial: true) {
-                if !isInk { home.turnOff() }
+                restHome()
                 guard let world else { return keeper.close() }
                 world.onBegin = onBegin
                 world.onSheetGone = onSheetGone
@@ -267,6 +272,8 @@ private struct InkTabs: ViewModifier {
             }
             .onReceive(UserPreferences.inkEnabled.publisher.receive(on: DispatchQueue.main)) { isInk = $0 }
             .onReceive(walks.$walks) { _ in renewals += 1 }
+            // The first walk says where in the world they are.
+            .onChange(of: renewals) { restHome() }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in InkSwitch.finish() }
             .modifier(InkCalmReader(world: world))
             .onChange(of: tab) { before, now in world?.go(from: before, to: now) }

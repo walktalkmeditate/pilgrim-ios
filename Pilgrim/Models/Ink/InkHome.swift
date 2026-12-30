@@ -190,6 +190,8 @@ struct InkHomeShown {
         }
         var land = plain.note
         (land.latitude, land.longitude, land.isSouthern, land.walkingSince) = (note.latitude, note.longitude, note.isSouthern, note.walkingSince)
+        // A theme chosen in the app counts while their own land is on its way. It comes in two papers only.
+        if note.isOn { (land.paper, land.darkPaper) = (note.paper == "light" ? "light" : "dark", note.darkPaper == "light" ? "light" : "dark") }
         (shelf, self.note) = (plain, land)
     }
 }
@@ -271,7 +273,7 @@ final class InkHomeShelf: @unchecked Sendable {
     }
 
     func isReady(_ note: InkHomeNote, _ size: InkHomeSize) -> Bool {
-        note.isOn && !note.land.isEmpty && !lights(size, note.paper, land: note.land).isEmpty
+        note.isOn && !note.land.isEmpty && [note.paper, note.darkPaper].allSatisfy { !lights(size, $0, land: note.land).isEmpty }
     }
 
     func keep(_ data: Data, at url: URL?) throws {
@@ -316,6 +318,9 @@ final class InkHomeShelf: @unchecked Sendable {
             do { try keep(JSONEncoder().encode(newValue), at: folder?.appending(path: "note.json")) } catch { print("[InkHomeShelf] \(error)") }
         }
     }
+
+    /// How long a widget waits before it asks a locked phone again. A night of asking more often would use up what the system allows for the day.
+    static let patience: TimeInterval = 1800
 
     /// There is a note, but nobody may read it before the phone has been unlocked once after a start.
     var isLocked: Bool {

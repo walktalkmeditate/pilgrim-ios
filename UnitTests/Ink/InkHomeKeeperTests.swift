@@ -1,3 +1,4 @@
+import CoreLocation
 import os
 import XCTest
 @testable import Pilgrim
@@ -152,20 +153,22 @@ final class InkHomeKeeperTests: XCTestCase {
     func testInkOffIsOffAtOnce() async throws {
         let studio = fakes.studio(), keeper = keeper(studio, sizes: [])
         try await refresh(keeper, studio)
-        keeper.turnOff()
+        keeper.turnOff(isSouthern: false, near: nil)
         XCTAssertFalse(shelf.note.isOn)
+        XCTAssertEqual(shelf.note.latitude, 40, "still their sun")
         let before = reloads
-        keeper.turnOff()
+        keeper.turnOff(isSouthern: false, near: nil)
         XCTAssertEqual(reloads, before)
     }
 
-    /// The moon is lit from the other side there, with Ink off, too.
-    func testTheWidgetKnowsTheHalfOfTheWorldWithoutInk() {
-        let keeper = keeper(fakes.studio(), sizes: [])
-        keeper.turnOff(isSouthern: true)
+    /// Or night would fall at six all year, under a moon that is lit from the wrong side.
+    func testWithoutInkTheWidgetStillHasTheirSunAndMoon() {
+        let keeper = keeper(fakes.studio(), sizes: []), place = CLLocationCoordinate2D(latitude: -33.87, longitude: 151.21)
+        keeper.turnOff(isSouthern: true, near: place)
         XCTAssertTrue(shelf.note.isSouthern)
+        XCTAssertEqual([shelf.note.latitude, shelf.note.longitude], [-34, 151], "to a degree, and no more")
         XCTAssertEqual(reloads, 1)
-        keeper.turnOff(isSouthern: true)
+        keeper.turnOff(isSouthern: true, near: place)
         XCTAssertEqual(reloads, 1)
     }
 

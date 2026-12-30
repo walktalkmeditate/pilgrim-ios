@@ -28,8 +28,10 @@ struct PilgrimMoonProvider: TimelineProvider {
 
     /// Twice a day is as fast as anybody sees it change.
     func getTimeline(in context: Context, completion: @escaping (Timeline<PilgrimMoonEntry>) -> Void) {
-        let now = Date()
-        completion(Timeline(entries: (0..<14).map { entry(now.addingTimeInterval(Double($0) * 43_200)) }, policy: .atEnd))
+        let now = Date(), isLocked = InkHomeShelf.standard.isLocked
+        completion(Timeline(
+            entries: (0..<14).map { entry(now.addingTimeInterval(Double($0) * 43_200)) },
+            policy: isLocked ? .after(now.addingTimeInterval(InkHomeShelf.patience)) : .atEnd))
     }
 }
 
