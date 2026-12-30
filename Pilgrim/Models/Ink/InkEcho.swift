@@ -25,12 +25,14 @@ struct InkEcho: Equatable {
 }
 
 extension InkLand {
-    /// The water under a finger, never too small for one. `reach` is what a finger needs.
+    /// The water under a finger, or the words that belong to it. `reach` is what a finger needs.
     func water(x: Double, up: Double, reach: Double) -> Place? {
-        places.first { place in
-            guard place.hasWater else { return false }
+        let wet = places.indices.filter { places[$0].hasWater }
+        let water = wet.first { index in
+            let place = places[index]
             return hypot((x - place.x) / max(reach, place.width * 0.55), (up - place.up) / max(reach * 0.8, place.half)) < 1
         }
+        return (water ?? wet.first { words[$0].left...words[$0].right ~= x && words[$0].bottom - 10...words[$0].top + 10 ~= up }).map { places[$0] }
     }
 
     /// The other walks from the same place, the nearest first.

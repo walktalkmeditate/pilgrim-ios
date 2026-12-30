@@ -145,7 +145,7 @@ struct InkLand: Equatable, Sendable {
     private static func suns(of places: [Place]) -> [Sun] {
         zip([nil] + places.map(\.turning), places).compactMap { before, place in
             guard let turning = place.turning, turning != before else { return nil }
-            let x = place.isLeft ? 1000.0 : 0, middle = place.isLeft ? 948.0 : 52, up = place.up + 52
+            let x = place.isLeft ? 1000.0 : 0, middle = place.isLeft ? 954.0 : 46, up = place.up + 52
             return Sun(turning: turning, x: x, up: up, reach: place.up - 30, sign: Words(left: middle - 28, right: middle + 28, top: up - 62, bottom: up - 172))
         }
     }

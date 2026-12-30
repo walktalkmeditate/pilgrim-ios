@@ -39,6 +39,7 @@ final class InkEchoTests: XCTestCase {
         let land = land(5), place = land.places[2]
         XCTAssertEqual(land.water(x: place.x + 20, up: place.up - 10, reach: 60)?.walk.id, place.walk.id)
         XCTAssertNil(land.water(x: 500, up: place.up, reach: 60))
+        XCTAssertEqual(land.water(x: place.x, up: land.words[2].bottom + 5, reach: 60)?.walk.id, place.walk.id, "its words belong to it")
         XCTAssertNil(land.water(x: land.places[3].x, up: land.places[3].up, reach: 60), "no water there")
     }
 }
