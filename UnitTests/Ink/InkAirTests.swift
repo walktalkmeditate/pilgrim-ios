@@ -133,7 +133,10 @@ final class InkAirTests: XCTestCase {
         }
         pass(1)
         XCTAssertEqual(looked, 0)
-        pass(5)
+        // A short rest between two scrolls is one, too.
+        pass(1.2)
+        pass(1, isMoving: true)
+        pass(2)
         pass(1, isMoving: true)
         pass(9)
         XCTAssertEqual(looked, 1)

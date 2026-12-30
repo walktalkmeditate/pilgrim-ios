@@ -503,6 +503,7 @@
 		286812EA416BE537997E22DE /* InkYearsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 541257AAC39DE498125E6388 /* InkYearsView.swift */; };
 		55E925E6014B15A894387131 /* InkYearPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF075AFBED8E2BC37181E0F9 /* InkYearPrint.swift */; };
 		BC589A586C87981331008485 /* InkRide.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE13769FEE6BA58E05AD7650 /* InkRide.swift */; };
+		41917F0766AB0B2827369771 /* InkPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DB6F33B076BC42F7B60ECF8 /* InkPlayer.swift */; };
 		D8CC9E045A77AD101E3240B2 /* InkFilmView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 193E528F01FD37596D8AB2CE /* InkFilmView.swift */; };
 		B16EC0C90797A55AAE9501E4 /* InkFilmPainter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D83F22A83F4739177A3562 /* InkFilmPainter.swift */; };
 		F8A13D275C1C98609F43DCF2 /* InkLamps.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9CDEA11F6CECD6D475901B3 /* InkLamps.swift */; };
@@ -1443,6 +1444,7 @@
 		541257AAC39DE498125E6388 /* InkYearsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkYearsView.swift; sourceTree = "<group>"; };
 		BF075AFBED8E2BC37181E0F9 /* InkYearPrint.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkYearPrint.swift; sourceTree = "<group>"; };
 		DE13769FEE6BA58E05AD7650 /* InkRide.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkRide.swift; sourceTree = "<group>"; };
+		1DB6F33B076BC42F7B60ECF8 /* InkPlayer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkPlayer.swift; sourceTree = "<group>"; };
 		193E528F01FD37596D8AB2CE /* InkFilmView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkFilmView.swift; sourceTree = "<group>"; };
 		57D83F22A83F4739177A3562 /* InkFilmPainter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkFilmPainter.swift; sourceTree = "<group>"; };
 		F9CDEA11F6CECD6D475901B3 /* InkLamps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InkLamps.swift; sourceTree = "<group>"; };
@@ -3390,6 +3392,7 @@
 				541257AAC39DE498125E6388 /* InkYearsView.swift */,
 				BF075AFBED8E2BC37181E0F9 /* InkYearPrint.swift */,
 				DE13769FEE6BA58E05AD7650 /* InkRide.swift */,
+				1DB6F33B076BC42F7B60ECF8 /* InkPlayer.swift */,
 				193E528F01FD37596D8AB2CE /* InkFilmView.swift */,
 				57D83F22A83F4739177A3562 /* InkFilmPainter.swift */,
 				F9CDEA11F6CECD6D475901B3 /* InkLamps.swift */,
@@ -4433,6 +4436,7 @@
 				286812EA416BE537997E22DE /* InkYearsView.swift in Sources */,
 				55E925E6014B15A894387131 /* InkYearPrint.swift in Sources */,
 				BC589A586C87981331008485 /* InkRide.swift in Sources */,
+				41917F0766AB0B2827369771 /* InkPlayer.swift in Sources */,
 				D8CC9E045A77AD101E3240B2 /* InkFilmView.swift in Sources */,
 				B16EC0C90797A55AAE9501E4 /* InkFilmPainter.swift in Sources */,
 				F8A13D275C1C98609F43DCF2 /* InkLamps.swift in Sources */,

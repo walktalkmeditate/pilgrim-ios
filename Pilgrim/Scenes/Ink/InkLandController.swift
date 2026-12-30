@@ -44,6 +44,8 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
             }
             // Whoever comes back to the land is there, although nobody touched it yet.
             if calm.isWanted, !oldValue.isWanted { calm.lastTouch = CACurrentMediaTime() }
+            // It may be another day by now.
+            if calm.isInFront, !oldValue.isInFront, isViewLoaded { update() }
             wake()
         }
     }
@@ -63,7 +65,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
     /// The mode on Path. Choosing another is a touch, too.
     private var chosen = WalkMode.wander
     private lazy var pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
-    private var laid: (land: InkLand?, size: CGSize, paper: InkPaper, text: UIContentSizeCategory, unit: UnitLength, clock: CGFloat)?
+    private var laid: (land: InkLand?, size: CGSize, paper: InkPaper, text: UIContentSizeCategory, unit: UnitLength, clock: CGFloat, today: Date)?
 
     var onOpenSeals: () -> Void {
         get { branch.onOpenSeals }
@@ -95,7 +97,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         friend.alpha = 0
         choices.didMove(toParent: self)
         stroller.lie(in: scroll, beside: view)
-        ambience.isSomeoneSpeaking = { [weak self] in self?.stroller.voice.player != nil }
+        ambience.isSomeoneSpeaking = { [weak self] in self?.stroller.voice.isSpeaking ?? false }
         walker.onActivate = { [weak self] in
             guard let stroller = self?.stroller else { return }
             if stroller.stroll == nil { stroller.begin() } else { stroller.stop() }
@@ -253,7 +255,11 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
 
     /// `isSeen` when the walker looks on. From Settings there is nothing to see of the way.
     func go(to side: Side, isSeen: Bool) {
-        if side != self.side { sitting.visit() }
+        fades += 1
+        if side != self.side {
+            sitting.visit()
+            stroller.visit()
+        }
         if side == .path { asker.day() }
         self.side = side
         calm.isOnPath = side == .path
@@ -305,6 +311,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
     }
 
     private func stopRide() {
+        fades += 1
         ride?.stop()
         ride = nil
     }
@@ -327,6 +334,8 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
     func arrive() {
         settle()
         rest()
+        // Where nothing moves by itself nobody looks back, and it has to be said without that.
+        if calm.isSeen, !calm.isWanted, isInJournal { stroller.looksBack() }
         guard let way else { return }
         let here: Side = position < way.journal / 2 ? .path : .journal
         if here != side {
@@ -436,6 +445,16 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
     /// The walker lights a lantern of their own.
     func duskChanged() { UIView.animate(withDuration: 1.2) { self.melt() } }
 
+    /// The one gone to last, and where the land lay for it. Near the house the walker is already further on than the land.
+    private var gone: (up: Double, position: Double)?
+
+    /// How high somebody is on the land. It is the place they went to for as long as the land still lies there.
+    var lookingUp: Double? {
+        if let gone, abs(gone.position - position) < 30 { return gone.up }
+        guard let way, let land else { return nil }
+        return up(at: way.looked(position) * scale, land)
+    }
+
     func isWalker(at point: CGPoint) -> Bool { isInJournal && !asker.isDusk && !walker.isHidden && walker.body.contains(walker.convert(point, from: scroll)) }
 
     /// Gets them up from the ground. True once they stand.
@@ -465,10 +484,14 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         scroll.setContentOffset(scroll.contentOffset, animated: false)
         ride = InkRide(for: max(0.9, min(3, 0.7 + far * 0.0005)), of: self) { [weak self] time in
             guard let self else { return }
-            if isTouched() { return stopRide() }
+            if isTouched() {
+                stopRide()
+                return arrive()
+            }
             scroll.contentOffset.y = EmakiMath.mix(start, target, InkWay.eased(time)) * scale
             if time >= 1 {
                 stopRide()
+                gone = (up, position)
                 arrive()
                 arrived()
             }
@@ -483,16 +506,36 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
 
     func y(_ up: Double) -> CGFloat { land.map { y(up, $0) } ?? 0 }
 
+    /// Goes up with everything else that moves the land, so that a jump behind the mist knows that it is not wanted any more.
+    private var fades = 0
+
+    /// The mist goes, unless another way needs it.
+    private func lift() {
+        guard !isCrossing else { return }
+        UIView.animate(withDuration: 0.45, delay: 0, options: .allowUserInteraction) { self.mist.alpha = 0 }
+    }
+
+    func stopFading() { fades += 1 }
+
     /// Where nothing may glide the land changes behind a little mist.
     func fade(to up: Double, then arrived: @escaping () -> Void = {}) {
         guard let way, let land else { return }
         let target = way.position(for: landTop / scale + land.height - up)
-        UIView.animate(withDuration: 0.35) { self.mist.alpha = 1 } completion: { _ in
+        fades += 1
+        let mine = fades
+        // A throw would run on under the mist.
+        scroll.setContentOffset(scroll.contentOffset, animated: false)
+        UIView.animate(withDuration: 0.35, delay: 0, options: .allowUserInteraction) { self.mist.alpha = 1 } completion: { _ in
+            // A finger, another tab or a ride has the land now, and it goes nowhere behind their back.
+            guard mine == self.fades else { return self.lift() }
             self.scroll.contentOffset.y = target * self.scale
+            self.gone = (up, self.position)
             Task {
                 // Far away nothing may be painted yet, and there would be only bare paper behind the mist.
-                for _ in 0..<50 where !self.isPainted { try? await Task.sleep(for: .milliseconds(50)) }
-                UIView.animate(withDuration: 0.45) { self.mist.alpha = 0 }
+                for _ in 0..<50 where !self.isPainted && mine == self.fades { try? await Task.sleep(for: .milliseconds(50)) }
+                self.lift()
+                guard mine == self.fades else { return }
+                self.arrive()
                 arrived()
             }
         }
@@ -540,8 +583,8 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         mist.backgroundColor = InkColors.paper(paper)
         guard view.bounds.width > 0, view.window != nil else { return }
         measure()
-        let text = traitCollection.preferredContentSizeCategory, unit = UserPreferences.distanceMeasurementType.safeValue, size = view.bounds.size
-        if laid.map({ $0.land != land || $0.size != size || $0.paper != paper || $0.text != text || $0.unit != unit || $0.clock != clock }) ?? true {
+        let text = traitCollection.preferredContentSizeCategory, unit = UserPreferences.distanceMeasurementType.safeValue, size = view.bounds.size, day = Calendar.current.startOfDay(for: Date())
+        if laid.map({ $0.land != land || $0.size != size || $0.paper != paper || $0.text != text || $0.unit != unit || $0.clock != clock || $0.today != day }) ?? true {
             // Counted from the first walk, the walker stays where they were when a walk is added above.
             let place = laid.flatMap { old -> Double? in
                 guard let land = old.land, old.size.width > 0 else { return nil }
@@ -550,7 +593,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
             }
             // Between Path and the Journal nothing above them changes.
             let isUnderWay = laid?.size == size && (ride != nil || scroll.isTracking || scroll.isDecelerating), here = scroll.contentOffset.y
-            laid = (land, size, paper, text, unit, clock)
+            laid = (land, size, paper, text, unit, clock, day)
             clear()
             honored = land?.honored ?? []
             life.isDark = paper != .light

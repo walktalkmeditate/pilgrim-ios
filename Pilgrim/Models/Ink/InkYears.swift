@@ -70,7 +70,7 @@ final class InkYears {
     /// Nil when it was cancelled, or a walk has gone in the meantime.
     func file(of painter: InkFilmPainter, named name: String, onPart: @escaping @Sendable (Double) -> Void) async -> URL? {
         guard let edition = journal.roll?.edition else { return nil }
-        let passing = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
+        let passing = studio.shelf.placeForFilm()
         do {
             try await InkFilmWriter.write(painter, to: passing, onPart: onPart)
         } catch {

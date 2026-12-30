@@ -135,7 +135,7 @@ struct InkRest: Equatable {
     private var waited = 0.0
     /// Before they sit down for the first time in a visit, they look back once. It says that they can be spoken to.
     private var hasLookedBack = false
-    var isLookingBack: Bool { !hasLookedBack && (1.6...3).contains(waited) }
+    private(set) var isLookingBack = false
 
     /// Somebody opens the Journal.
     mutating func visit() { hasLookedBack = false }
@@ -144,7 +144,8 @@ struct InkRest: Equatable {
     mutating func pass(_ seconds: Double, isMoving: Bool, isOnPath: Bool) {
         let isSettled = !isMoving && !isOnPath
         waited = isSettled ? waited + seconds : 0
-        if waited > 3 { hasLookedBack = true }
+        if waited >= 1.6, !hasLookedBack { (hasLookedBack, isLookingBack) = (true, true) }
+        if waited == 0 || waited > 3 { isLookingBack = false }
         depth = EmakiMath.clamp(depth + seconds * (waited > Self.patience ? 1.6 : -5))
     }
 

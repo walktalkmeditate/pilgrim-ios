@@ -19,31 +19,17 @@ enum InkQuiet {
 @MainActor
 final class InkQuietVoice {
     static let loudness: Float = 0.5
-    private static let name = "inkVoice"
-    private(set) var player: AVAudioPlayer?
+    private let sound = InkPlayer("inkVoice")
+    var isSpeaking: Bool { sound.isOn }
 
     func say(_ path: String) {
         stop()
         guard let file = InkQuiet.file(path) else { return }
-        AudioSessionCoordinator.shared.activate(for: .ambient, consumer: Self.name)
-        do {
-            let player = try AVAudioPlayer(contentsOf: file)
-            player.volume = 0
-            guard player.play() else { return stop() }
-            player.setVolume(Self.loudness, fadeDuration: 0.6)
-            self.player = player
-        } catch {
-            print("[InkQuietVoice] Could not play: \(error)")
-            stop()
-        }
+        sound.start({ try AVAudioPlayer(contentsOf: file) }, then: { $0.setVolume(Self.loudness, fadeDuration: 0.6) })
     }
 
     /// Whoever fades it also stops it.
-    func fade(for seconds: Double) { player?.setVolume(0, fadeDuration: seconds) }
+    func fade(for seconds: Double) { sound.player?.setVolume(0, fadeDuration: seconds) }
 
-    func stop() {
-        player?.stop()
-        player = nil
-        AudioSessionCoordinator.shared.deactivate(consumer: Self.name)
-    }
+    func stop() { sound.stop() }
 }

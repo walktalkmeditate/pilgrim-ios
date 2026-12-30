@@ -117,6 +117,17 @@ final class EmakiShelf: @unchecked Sendable {
         return write(png, to: url, edition: edition) ? url : nil
     }
 
+    private var films: URL { folder.appending(path: "Films") }
+
+    /// Where a film is written. One that was left half finished goes now, and all of them when a walk is forgotten.
+    func placeForFilm() -> URL {
+        lock.withLock {
+            remove(films)
+            attempt { try FileManager.default.createDirectory(at: films, withIntermediateDirectories: true) }
+        }
+        return films.appending(path: "\(UUID().uuidString).mp4")
+    }
+
     /// Takes a film that was written elsewhere in the meantime. Nil when a walk has gone since then, and the film with it.
     func share(film: URL, named name: String, edition: Int) -> URL? {
         let url = folder.appending(path: "Shared/\(name).mp4")
@@ -162,6 +173,7 @@ final class EmakiShelf: @unchecked Sendable {
                 attempt { try JSONEncoder().encode(left).write(to: colorsFile, options: .atomic) }
             }
             remove(folder.appending(path: "Shared"))
+            remove(films)
             // One page can show walks of several moons, and without a walk the land above it lies elsewhere.
             remove(pagesFolder)
             home?.forget()

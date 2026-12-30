@@ -143,8 +143,10 @@ struct InkLand: Equatable, Sendable {
 
     /// The sun stands still for three days, and only the first walk of them has it.
     private static func suns(of places: [Place]) -> [Sun] {
-        zip([nil] + places.map(\.turning), places).compactMap { before, place in
-            guard let turning = place.turning, turning != before else { return nil }
+        zip([nil] + places.map(Optional.some), places).compactMap { before, place in
+            guard let turning = place.turning else { return nil }
+            // The walk before may have been on the same day of another year.
+            if let before, before.turning == turning, place.walk.start.timeIntervalSince(before.walk.start) < 10 * 86_400 { return nil }
             let x = place.isLeft ? 1000.0 : 0, middle = place.isLeft ? 954.0 : 46, up = place.up + 52
             return Sun(turning: turning, x: x, up: up, reach: place.up - 30, sign: Words(left: middle - 28, right: middle + 28, top: up - 62, bottom: up - 172))
         }

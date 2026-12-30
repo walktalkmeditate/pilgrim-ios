@@ -17,6 +17,7 @@ struct InkYearsView: View {
     /// How much of the film is written.
     @State private var part: Double?
     @State private var writing: Task<Void, Never>?
+    @State private var hasFailed = false
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     init(journal: InkJournal, year: Int, onClose: @escaping () -> Void) {
@@ -53,6 +54,7 @@ struct InkYearsView: View {
             film = await years.film(of: chosen, on: paper, words: hasWords ? line(chosen) : nil)
         }
         .onDisappear { writing?.cancel() }
+        .alert("The film could not be made", isPresented: $hasFailed) {} message: { Text("Keep Pilgrim open until the circle is full, then try again.") }
         .sheet(item: $shared) { ShareSheet(items: [$0]) }
         .accessibilityAction(.escape, onClose)
     }
@@ -175,9 +177,14 @@ struct InkYearsView: View {
         guard let film else { return }
         part = 0
         writing = Task {
+            // The phone must not fall asleep over it.
+            UIApplication.shared.isIdleTimerDisabled = true
+            defer { UIApplication.shared.isIdleTimerDisabled = false }
             let file = await years.file(of: film, named: "Pilgrim \(chosen)") { done in Task { @MainActor in if part != nil { part = done } } }
             part = nil
-            if !Task.isCancelled { shared = file }
+            guard !Task.isCancelled else { return }
+            shared = file
+            hasFailed = file == nil
         }
     }
 

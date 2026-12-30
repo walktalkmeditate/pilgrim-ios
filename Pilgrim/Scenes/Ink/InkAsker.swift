@@ -9,8 +9,8 @@ final class InkAsker: NSObject, UITextFieldDelegate {
     private(set) var lights: [InkAsking.Light] = []
     private(set) var asking: InkAsking?
     /// Over the land and under what is lit, what is lit, and what does not move with the land.
-    let dusk = UIView(), lamps = UIView(), front = InkAskFront()
-    private var typing: Task<Void, Never>?, reading: Task<Void, Never>?
+    let dusk = UIView(), lamps = InkGlass(), front = InkAskFront()
+    private var asked = "", typing: Task<Void, Never>?, reading: Task<Void, Never>?
 
     /// What was written down of the recordings of every walk, and the words that come back in them.
     var said: () async -> [UUID: [String]] = { await InkAsker.transcripts() }
@@ -52,7 +52,7 @@ final class InkAsker: NSObject, UITextFieldDelegate {
         guard isDusk else { return }
         isDusk = false
         [typing, reading].forEach { $0?.cancel() }
-        (asking, lights) = (nil, [])
+        (asking, lights, asked) = (nil, [], "")
         front.field.resignFirstResponder()
         front.field.text = nil
         show()
@@ -88,7 +88,7 @@ final class InkAsker: NSObject, UITextFieldDelegate {
             self.asking = asking
             front.offer(offered)
             // Somebody may have been faster.
-            if let word = front.field.text, !word.isEmpty { ask(word) } else if offered.isEmpty { front.field.becomeFirstResponder() }
+            if let word = front.field.text, !word.isEmpty { ask(word, isGoing: word != asked) } else if offered.isEmpty { front.field.becomeFirstResponder() }
         }
     }
 
@@ -113,21 +113,23 @@ final class InkAsker: NSObject, UITextFieldDelegate {
         return true
     }
 
-    func ask(_ word: String) {
+    /// The land goes to the nearest light, unless it was only read again.
+    func ask(_ word: String, isGoing: Bool = true) {
         guard let asking, isDusk else { return }
+        asked = word
         lights = asking.lights(for: word)
         let isAsked = InkAsking.isEnough(word)
         front.tell(isAsked && lights.isEmpty ? "The land stays dark." : nil, hasNext: lights.count > 1)
         show()
         guard isAsked else { return }
         UIAccessibility.post(notification: .announcement, argument: lights.isEmpty ? "The land stays dark." : (lights.count == 1 ? "One walk" : "\(lights.count) walks"))
-        guard let up = land.walkerUp, let nearest = lights.min(by: { abs($0.place.up - up) < abs($1.place.up - up) }) else { return }
+        guard isGoing, let up = land.lookingUp, let nearest = lights.min(by: { abs($0.place.up - up) < abs($1.place.up - up) }) else { return }
         land.glide(to: nearest.place.up) {}
     }
 
     /// The next older light, and after the oldest the newest again.
     func goOn() {
-        guard let up = land.walkerUp, let next = lights.last(where: { $0.place.up < up - 40 }) ?? lights.last else { return }
+        guard let up = land.lookingUp, let next = lights.last(where: { $0.place.up < up - 1 }) ?? lights.last else { return }
         front.field.resignFirstResponder()
         land.glide(to: next.place.up) { [weak self] in
             UIAccessibility.post(notification: .layoutChanged, argument: self?.lamps.subviews.first { ($0 as? InkLamp)?.walk == next.place.walk.id })
@@ -139,7 +141,7 @@ final class InkAsker: NSObject, UITextFieldDelegate {
         let old = lamps.subviews
         UIView.animate(withDuration: 0.4) { old.forEach { $0.alpha = 0 } } completion: { _ in old.forEach { $0.removeFromSuperview() } }
         old.forEach { $0.isUserInteractionEnabled = false }
-        let up = land.walkerUp ?? 0, scale = land.scale
+        let up = land.lookingUp ?? 0, scale = land.scale
         // A word like "the" is everywhere, and nobody scrolls past more lamps than this.
         let near = lights.sorted { abs($0.place.up - up) < abs($1.place.up - up) }.prefix(300)
         for (index, light) in near.enumerated() {

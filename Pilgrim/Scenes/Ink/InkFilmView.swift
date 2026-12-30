@@ -96,7 +96,7 @@ final class InkFilmStage: UIControl {
 
     private func tell() {
         let isPlaying = clock != nil
-        hint.isHidden = isPlaying || time > 0 && time < painter.film.seconds
+        hint.isHidden = isPlaying
         accessibilityLabel = isPlaying ? "Pause the film" : "Play the film"
     }
 

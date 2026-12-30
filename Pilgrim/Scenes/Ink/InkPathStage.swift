@@ -145,7 +145,8 @@ final class InkWalkerView: UIView {
     required init?(coder: NSCoder) { nil }
 
     func dress(_ frames: [CGImage]) {
-        guard frames.first !== self.frames.first else { return }
+        // Standing, they may be the same picture here and there, and only one of the two can lift a hat.
+        guard frames.first !== self.frames.first || frames.count != self.frames.count else { return }
         self.frames = frames
         draw(min(shown, frames.count - 1))
     }

@@ -7,6 +7,7 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
     let hold = UILongPressGestureRecognizer()
     private(set) var greeting = InkGreeting()
     private(set) var stroll: InkStroll?
+    private var from = CGPoint.zero, toldAt = 0, isTold = false
     private var isHeld = false, held: InkLand.Place?, echo: InkEcho?, others: [InkLand.Place] = [], clock: InkRide?, ride: InkRide?, last = 0.0
     /// Where the land is, finer than the screen can show it.
     private var exact = 0.0, hopped = 0.0
@@ -62,7 +63,13 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
 
     @objc private func isHolding() {
         switch hold.state {
-        case .began: if let held { listen(to: held) } else { greet() }
+        case .began:
+            from = hold.location(in: nil)
+            if let held { listen(to: held) } else { greet() }
+        // Whoever slides away has thought better of it.
+        case .changed where hypot(hold.location(in: nil).x - from.x, hold.location(in: nil).y - from.y) > 30:
+            hold.isEnabled = false
+            hold.isEnabled = true
         case .ended: if let held, echo != nil { follow(held) } else { letGo() }
         case .cancelled, .failed: rest()
         default: break
@@ -189,6 +196,7 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
         UIApplication.shared.isIdleTimerDisabled = false
         land.words.isUserInteractionEnabled = true
         voice.stop()
+        land.stopFading()
         show(words, nil)
     }
 
@@ -196,15 +204,18 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
         guard var now = stroll, let ground = land.land, let up = land.walkerUp else { return stop() }
         let time = CACurrentMediaTime(), seconds = min(0.1, time - last), scale = land.scale
         last = time
-        if land.isTouched() || now.isOver || !land.calm.isSeen { return stop() }
+        let sounds = AudioSessionCoordinator.shared
+        if land.isTouched() || now.isOver || !land.calm.isSeen || sounds.onCall.value || sounds.interrupted.value { return stop() }
         let gone = now.step(seconds, isListening: passing != nil)
         stroll = now
-        listen(at: up, on: ground, time)
+        // Without gliding the walker is where the land went to.
+        let isStill = UIAccessibility.isReduceMotionEnabled, here = isStill ? land.lookingUp ?? up : up
+        listen(at: here, on: ground, time)
         let end = land.scroll.contentSize.height - land.scroll.bounds.height
-        if UIAccessibility.isReduceMotionEnabled {
+        if isStill {
             guard passing == nil, now.seconds - hopped > InkStroll.stay else { return }
             hopped = now.seconds
-            guard let next = InkStroll.older(than: up, on: ground) else { return stop() }
+            guard let next = InkStroll.older(than: here, on: ground) else { return stop() }
             land.fade(to: next.up)
             return
         }
@@ -255,11 +266,21 @@ final class InkStroller: NSObject, UIGestureRecognizerDelegate {
 
     // MARK: - Finding out
 
+    /// Once in a visit is enough.
+    func visit() { isTold = false }
+
     /// At most three times ever, and never again once they were sent off.
     func looksBack() {
-        guard !land.asker.isDusk, !UserPreferences.inkStrolled.value, UserPreferences.inkStrollHints.value < 3, stroll == nil, !isHeld else { return }
+        guard !isTold, !land.asker.isDusk, !UserPreferences.inkStrolled.value, UserPreferences.inkStrollHints.value < 3, stroll == nil, !isHeld else { return }
+        isTold = true
         UserPreferences.inkStrollHints.value += 1
         show(hint, "Hold the walker", over: land.walker.center.y + 14 + hint.font.lineHeight)
-        UIView.animate(withDuration: 0.9, delay: 3.6, options: .beginFromCurrentState) { self.hint.alpha = 0.01 }
+        toldAt += 1
+        let mine = toldAt
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.3) { [weak self] in
+            // Another hint, or a finger, may have taken its place.
+            guard let self, mine == toldAt, hint.text == "Hold the walker" else { return }
+            show(hint, nil)
+        }
     }
 }

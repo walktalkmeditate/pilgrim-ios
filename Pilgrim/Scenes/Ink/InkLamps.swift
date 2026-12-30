@@ -13,6 +13,14 @@ private func glow(_ radius: CGFloat, _ strength: CGFloat) -> CAGradientLayer {
     return light
 }
 
+/// Lies over the land, and only what is on it takes a touch.
+final class InkGlass: UIView {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit === self ? nil : hit
+    }
+}
+
 /// A small lantern at a walk where the word was said, with the sentence under it. Touched, it opens the walk.
 final class InkLamp: UIControl {
     static let flame: CGFloat = 30
@@ -88,6 +96,7 @@ final class InkAskFront: UIView {
         field.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: UIFont(name: "CormorantGaramond-SemiBold", size: 26) ?? .systemFont(ofSize: 26), maximumPointSize: 40)
         (field.textColor, field.tintColor, field.textAlignment) = (spoken, glowing, .center)
         (field.autocapitalizationType, field.returnKeyType, field.clearButtonMode) = (.none, .search, .never)
+        (field.autocorrectionType, field.spellCheckingType) = (.no, .no)
         field.attributedPlaceholder = NSAttributedString(string: "Ask the land", attributes: [.foregroundColor: spoken.withAlphaComponent(0.6)])
         (field.accessibilityLabel, field.accessibilityHint) = ("Ask the land", "A word that you wrote or said on a walk")
         field.accessibilityIdentifier = "ink_ask"

@@ -56,6 +56,12 @@ final class InkLandTests: XCTestCase {
         XCTAssertLessThan(abs(sun.up - walk.up), 120)
     }
 
+    /// Somebody may walk on that day alone, year after year.
+    func testTheSameDayOfAnotherYearHasItsOwnSun() throws {
+        let walks = try ["2025-12-21", "2026-12-21"].map { EmakiWalks.walk(try noon($0)) { $0.line = EmakiWalks.loop } }
+        XCTAssertEqual(try land(walks, now: noon("2026-12-30")).suns.map(\.turning), [.winterSolstice, .winterSolstice])
+    }
+
     func testInTheSouthJuneIsWinter() throws {
         XCTAssertEqual(try summer(latitude: -40).suns.map(\.turning), [.winterSolstice])
     }

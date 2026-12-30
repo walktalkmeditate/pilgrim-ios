@@ -19,6 +19,9 @@ struct InkWay: Equatable, Sendable {
     /// Where the land has to be for the walker to stand at `y`, counted from the top of Path.
     func position(for y: Double) -> Double { max(journal, min(y - middle, end)) }
 
+    /// Where on the land somebody looks, as far down the screen as the walker usually is.
+    func looked(_ position: Double) -> Double { position + middle }
+
     /// Where the walker stands, counted from the top of Path. They set off slowly and reach their place on the Journal's screen just
     /// as the Journal does, so nothing changes speed there.
     func walker(at position: Double) -> Double {
