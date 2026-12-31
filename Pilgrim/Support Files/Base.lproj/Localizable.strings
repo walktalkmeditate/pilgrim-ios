@@ -54,8 +54,6 @@
 "WalkBuilder.Status.Waiting" = "waiting";
 "WalkBuilder.Status.Ready" = "ready";
 "WalkBuilder.Status.Recording" = "recording";
-"WalkBuilder.Status.Paused" = "paused";
-"WalkBuilder.Status.AutoPaused" = "auto paused";
 "Settings" = "Settings";
 "Settings.UserSettings" = "User Settings";
 "Settings.Name" = "Name";

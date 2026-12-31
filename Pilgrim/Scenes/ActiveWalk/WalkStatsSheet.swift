@@ -36,11 +36,11 @@ struct ExpandedSheetHeightKey: PreferenceKey {
 ///
 /// Two visual states driven by `@Binding var state: SheetState`:
 /// - `.minimized` (during a recording walk): thin bar with drag handle + timer + distance
-/// - `.expanded` (pre-walk, paused, or user-expanded): full stats + controls
+/// - `.expanded` (pre-walk, or user-expanded): full stats + controls
 ///
 /// The minimized state only applies while the walk is actively recording.
 /// Pre-walk (`.waiting` / `.ready`) always shows the expanded content so the
-/// Start button is visible. Paused/autoPaused auto-expands so context is clear.
+/// Start button is visible.
 struct WalkStatsSheet: View {
 
     @Binding var state: SheetState
@@ -90,17 +90,13 @@ struct WalkStatsSheet: View {
 
     /// True when the sheet should render minimized content.
     /// Derived SOLELY from `state` — the parent (`ActiveWalkView`) is the
-    /// single source of truth for what state to be in, and its debounce
-    /// logic already filters out GPS-flap status thrashing. If we also
-    /// checked `viewModel.status == .recording` here, brief auto-pauses
-    /// would visually expand the sheet before the parent's debounce had
-    /// a chance to see if the pause was real, causing UI thrashing.
+    /// single source of truth for what state to be in.
     private var showsMinimized: Bool {
         state == .minimized
     }
 
     /// Drag gesture is only meaningful during an active recording walk.
-    /// In pre-walk and paused states, the sheet is locked in its current state.
+    /// Before it, the sheet is locked in its current state.
     private var canDrag: Bool {
         viewModel.status == .recording
     }
@@ -523,7 +519,7 @@ struct WalkStatsSheet: View {
                 actionButton("Start", systemImage: "play.fill", color: .moss, isFilled: true) {
                     viewModel.startRecording()
                 }
-            case .recording, .paused, .autoPaused:
+            case .recording:
                 actionButton("Meditate", systemImage: "brain.head.profile", color: .dawn) {
                     onStartMeditation()
                 }

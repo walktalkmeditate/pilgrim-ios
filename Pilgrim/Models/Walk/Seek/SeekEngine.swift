@@ -61,8 +61,6 @@ final class SeekEngine: ObservableObject {
     private var stillnessCheckTimer: Timer?
     private var stillnessDetector: SeekStillnessDetector?
     private var graceDeadline: Date?
-    private var suspendedGraceRemaining: TimeInterval?
-    private var isSuspended = false
     private var arrivalDebounce = ArrivalDebounce(
         requiredFixes: SeekEngineTuning.arrivalFixCount,
         accuracyMeters: SeekEngineTuning.arrivalAccuracyMeters
@@ -105,7 +103,6 @@ final class SeekEngine: ObservableObject {
     func bind(
         locations: AnyPublisher<CLLocation, Never>,
         stepCounts: AnyPublisher<Int, Never>,
-        builderStatus: AnyPublisher<WalkBuilder.Status, Never>,
         powerTier: AnyPublisher<WalkSessionGuard.PowerTier, Never>
     ) {
         cancellables.removeAll()
@@ -116,10 +113,6 @@ final class SeekEngine: ObservableObject {
         stepCounts
             .receive(on: DispatchQueue.main)
             .sink { [weak self] count in self?.processSteps(count) }
-            .store(in: &cancellables)
-        builderStatus
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] status in self?.handleStatus(status) }
             .store(in: &cancellables)
         powerTier
             .receive(on: DispatchQueue.main)
@@ -221,7 +214,7 @@ final class SeekEngine: ObservableObject {
     /// Internal so tests can drive timer events directly without waiting
     /// for a RunLoop timer.
     func emitPulse() {
-        guard phase == .guiding, !isSuspended,
+        guard phase == .guiding,
               let distance = distanceToActiveMeters ?? rerollPulseDistance else { return }
         eventsSubject.send(.pulse(aligned: isAligned, distanceMeters: distance))
     }
@@ -236,7 +229,7 @@ final class SeekEngine: ObservableObject {
         let generation = pulseGeneration
         pulseTimer?.invalidate()
         pulseTimer = nil
-        guard phase == .guiding, !isSuspended,
+        guard phase == .guiding,
               let distance = distanceToActiveMeters ?? rerollPulseDistance else { return }
         var interval = Self.pulseInterval(forDistance: distance, tier: currentTier)
         #if DEBUG
@@ -258,7 +251,7 @@ final class SeekEngine: ObservableObject {
     // MARK: - Location intake
 
     func processLocation(_ location: CLLocation) {
-        guard !isSuspended, phase == .guiding || phase == .arrived else { return }
+        guard phase == .guiding || phase == .arrived else { return }
         lastCoordinate = location.coordinate
         recordCourse(of: location)
         guard let active = activeClearing else { return }
@@ -279,7 +272,7 @@ final class SeekEngine: ObservableObject {
     }
 
     func processSteps(_ count: Int) {
-        guard phase == .arrived, !isSuspended else { return }
+        guard phase == .arrived else { return }
         stillnessDetector?.recordSteps(count)
         evaluateStillness(at: now())
     }
@@ -309,7 +302,7 @@ final class SeekEngine: ObservableObject {
     // MARK: - Stillness and reveal
 
     func evaluateStillness(at date: Date) {
-        guard phase == .arrived, !isSuspended, let detector = stillnessDetector else { return }
+        guard phase == .arrived, let detector = stillnessDetector else { return }
         switch detector.evaluate(at: date) {
         case .began:
             eventsSubject.send(.stillnessBegan(clearingIndex: activeIndex))
@@ -347,7 +340,6 @@ final class SeekEngine: ObservableObject {
         stillnessCheckTimer?.invalidate()
         stillnessCheckTimer = nil
         graceDeadline = nil
-        suspendedGraceRemaining = nil
     }
 
     private func startStillnessCheckTimer() {
@@ -361,44 +353,6 @@ final class SeekEngine: ObservableObject {
         }
         RunLoop.main.add(timer, forMode: .common)
         stillnessCheckTimer = timer
-    }
-
-    // MARK: - Suspension (origin R15)
-
-    private func handleStatus(_ status: WalkBuilder.Status) {
-        if status.isPausedStatus {
-            suspend()
-        } else if status == .recording {
-            resumeFromSuspension()
-        }
-    }
-
-    private func suspend() {
-        guard !isSuspended else { return }
-        isSuspended = true
-        invalidatePulseTimer()
-        stillnessCheckTimer?.invalidate()
-        stillnessCheckTimer = nil
-        if let deadline = graceDeadline {
-            suspendedGraceRemaining = max(0, deadline.timeIntervalSince(now()))
-            graceDeadline = nil
-        }
-        stillnessDetector?.suspend()
-    }
-
-    private func resumeFromSuspension() {
-        guard isSuspended else { return }
-        isSuspended = false
-        if let remaining = suspendedGraceRemaining {
-            graceDeadline = now().addingTimeInterval(remaining)
-            suspendedGraceRemaining = nil
-        }
-        stillnessDetector?.resume()
-        if phase == .arrived {
-            startStillnessCheckTimer()
-        } else if phase == .guiding {
-            ensurePulseScheduled()
-        }
     }
 
     private func handleTier(_ tier: WalkSessionGuard.PowerTier) {

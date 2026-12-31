@@ -52,13 +52,11 @@ final class SeekEngineTests: XCTestCase {
 
     private func bind(
         _ engine: SeekEngine,
-        status: PassthroughSubject<WalkBuilder.Status, Never> = .init(),
         tier: PassthroughSubject<WalkSessionGuard.PowerTier, Never> = .init()
     ) {
         engine.bind(
             locations: Empty<CLLocation, Never>().eraseToAnyPublisher(),
             stepCounts: Empty<Int, Never>().eraseToAnyPublisher(),
-            builderStatus: status.eraseToAnyPublisher(),
             powerTier: tier.eraseToAnyPublisher()
         )
     }
@@ -249,40 +247,6 @@ final class SeekEngineTests: XCTestCase {
         XCTAssertEqual(stillnessBeganCount(), 0, "grace reveal is quiet — no stillness ever began")
         XCTAssertEqual(engine.phase, .guiding)
         XCTAssertEqual(engine.activeIndex, 1)
-    }
-
-    // MARK: - Pause suspension (origin R15)
-
-    func testPauseDuringStillness_freezes_resumeKeepsActiveClearing() {
-        let engine = makeEngine(clearingCount: 2)
-        let status = PassthroughSubject<WalkBuilder.Status, Never>()
-        bind(engine, status: status)
-
-        arrive(engine, at: point(metersNorthOfHome: 1000))
-        engine.processSteps(100)
-        motion.sendStationary(true)
-        engine.processLocation(fix(at: point(metersNorthOfHome: 1000)))
-        XCTAssertEqual(stillnessBeganCount(), 1)
-
-        status.send(.paused)
-        drainMain()
-        clock.advance(600)
-        engine.evaluateStillness(at: clock.now)
-        XCTAssertEqual(engine.phase, .arrived, "suspension freezes the ritual")
-        XCTAssertEqual(count(of: .revealedNext(activeIndex: 1)), 0)
-
-        status.send(.recording)
-        drainMain()
-        XCTAssertEqual(engine.activeIndex, 0, "resume keeps the same active clearing")
-        XCTAssertEqual(engine.phase, .arrived)
-
-        engine.processSteps(100)
-        motion.sendStationary(true)
-        engine.processLocation(fix(at: point(metersNorthOfHome: 1000)))
-        engine.processLocation(fix(at: point(metersNorthOfHome: 1002)))
-        XCTAssertEqual(stillnessBeganCount(), 2, "stillness window restarted after resume")
-        engine.evaluateStillness(at: clock.now.addingTimeInterval(60))
-        XCTAssertEqual(count(of: .revealedNext(activeIndex: 1)), 1)
     }
 
     // MARK: - Completion

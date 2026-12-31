@@ -62,7 +62,7 @@ final class VoiceGuideSchedulerTests: XCTestCase {
         scheduler.testTick()
         XCTAssertNil(firedPrompt)
 
-        scheduler.updateStatus(.paused)
+        scheduler.updateStatus(.ready)
         scheduler.testTick()
         XCTAssertNil(firedPrompt)
 

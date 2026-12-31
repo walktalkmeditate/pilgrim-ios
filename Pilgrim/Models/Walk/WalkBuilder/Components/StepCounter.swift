@@ -27,8 +27,6 @@ import CombineExt
 /// A `WalkBuilderComponent` for counting the steps taken during a walk
 class StepCounter: WalkBuilderComponent {
     
-    /// The number of steps before the last pause.
-    private var stepsBeforeLastPause: Int?
     /// A boolean indicating whether steps should be recorded.
     private var shouldRecord: Bool = false
     /// The pedometer instance used to count the steps.
@@ -46,20 +44,18 @@ class StepCounter: WalkBuilderComponent {
         }
         
         // CMPedometer calls back on a private background queue; hopping to
-        // main first keeps shouldRecord/stepsBeforeLastPause confined to the
+        // main first keeps shouldRecord confined to the
         // same thread as the status/reset binders (AF36).
         self.pedometer.startUpdates(from: date) { [weak self] (data, _) in
             DispatchQueue.main.async {
                 guard let self else { return }
 
                 guard self.shouldRecord else {
-                    self.stepsBeforeLastPause = self.stepsRelay.value
                     self.pedometer.stopUpdates()
                     return
                 }
 
-                let steps = Int(truncating: data?.numberOfSteps ?? 0) + (self.stepsBeforeLastPause ?? 0)
-                self.stepsRelay.accept(steps)
+                self.stepsRelay.accept(Int(truncating: data?.numberOfSteps ?? 0))
             }
         }
     }
@@ -88,18 +84,12 @@ class StepCounter: WalkBuilderComponent {
     }
     
     /// Binds reset events to this component.
-    private var onResetBinder: (WalkInterface?) -> Void {
-        return { [weak self] snapshot in
+    private var onResetBinder: () -> Void {
+        return { [weak self] in
             guard let self else { return }
-            self.stepsRelay.accept(snapshot?.steps)
-            self.stepsBeforeLastPause = snapshot?.steps
-            self.shouldRecord = snapshot != nil
-            
-            if snapshot != nil { // continue
-                self.startUpdating(from: Date())
-            } else {
-                self.pedometer.stopUpdates()
-            }
+            self.stepsRelay.accept(nil)
+            self.shouldRecord = false
+            self.pedometer.stopUpdates()
         }
     }
     

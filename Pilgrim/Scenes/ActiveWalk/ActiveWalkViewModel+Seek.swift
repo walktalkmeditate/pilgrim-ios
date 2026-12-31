@@ -96,7 +96,6 @@ extension ActiveWalkViewModel {
         engine.bind(
             locations: seekLocationFixes,
             stepCounts: builder.stepsPublisher.compactMap { $0 }.eraseToAnyPublisher(),
-            builderStatus: builder.statusPublisher,
             powerTier: sessionGuard?.powerTierPublisher
                 ?? Just(WalkSessionGuard.PowerTier.normal).eraseToAnyPublisher()
         )

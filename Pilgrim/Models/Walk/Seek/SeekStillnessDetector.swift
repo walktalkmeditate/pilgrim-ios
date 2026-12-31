@@ -56,7 +56,6 @@ final class SeekStillnessDetector {
     private let motion: SeekMotionActivityProviding
 
     private var isMonitoring = false
-    private var isSuspended = false
     private var hasCompleted = false
     private var stillSince: Date?
 
@@ -92,22 +91,6 @@ final class SeekStillnessDetector {
         motion.stopUpdates()
     }
 
-    /// Suspension freezes detection entirely; the window restarts from zero
-    /// on resume — a paused walk banks no partial stillness credit.
-    func suspend() {
-        guard !isSuspended else { return }
-        isSuspended = true
-        stillSince = nil
-        motion.stopUpdates()
-    }
-
-    func resume() {
-        guard isSuspended else { return }
-        isSuspended = false
-        resetSignals()
-        startMotionUpdatesIfAuthorized()
-    }
-
     func recordSteps(_ count: Int) {
         latestStepCount = count
         if baselineStepCount == nil { baselineStepCount = count }
@@ -126,7 +109,7 @@ final class SeekStillnessDetector {
     }
 
     func evaluate(at date: Date) -> Update {
-        guard isMonitoring, !isSuspended, !hasCompleted else { return .none }
+        guard isMonitoring, !hasCompleted else { return .none }
 
         guard assessStillness() else {
             stillSince = nil
@@ -170,15 +153,6 @@ final class SeekStillnessDetector {
             return (still: false, veto: true)
         }
         return (still: goodFixCount >= 2, veto: false)
-    }
-
-    private func resetSignals() {
-        baselineStepCount = latestStepCount
-        motionSaysStill = false
-        anchorFix = nil
-        lastGoodFix = nil
-        goodFixCount = 0
-        maxDisplacementMeters = 0
     }
 
     private func startMotionUpdatesIfAuthorized() {

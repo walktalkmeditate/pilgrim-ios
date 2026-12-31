@@ -64,36 +64,6 @@ final class SeekPersistenceTests: XCTestCase {
         XCTAssertEqual(checkpoint?.finishedRecording, false)
     }
 
-    func testBuilder_eventsSurviveContinueFromSnapshot() {
-        let builder = WalkBuilder()
-        settleCombineSchedulers()
-
-        var snapshot: TempWalk?
-        builder.onSnapshotCreated = { snapshot = $0 }
-
-        builder.setStatus(.ready)
-        builder.setStatus(.recording)
-        builder.addWorkoutEvent(TempWalkEvent(uuid: nil, eventType: .seekMode, timestamp: Date()))
-        builder.setStatus(.ready)
-        settleCombineSchedulers()
-
-        guard let first = snapshot else {
-            XCTFail("expected a snapshot from the first recording")
-            return
-        }
-
-        builder.setStatus(.ready)
-        builder.continueWalk(from: first)
-        builder.addWorkoutEvent(TempWalkEvent(uuid: nil, eventType: .seekArrival, timestamp: Date()))
-
-        var second: TempWalk?
-        builder.onSnapshotCreated = { second = $0 }
-        builder.setStatus(.ready)
-        settleCombineSchedulers()
-
-        XCTAssertEqual(second?.workoutEvents.map(\.eventType), [.seekMode, .seekArrival])
-    }
-
     func testBuilder_eventsClearOnFreshReset() {
         let builder = WalkBuilder()
         settleCombineSchedulers()

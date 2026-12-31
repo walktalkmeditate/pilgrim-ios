@@ -232,7 +232,6 @@ final class SeekLiveActivityTests: XCTestCase {
             distanceMeters: 1200,
             meditationTimerStart: nil,
             talkTimerStart: nil,
-            isPaused: false,
             isMeditating: false,
             isRecordingVoice: false
         )
@@ -242,7 +241,7 @@ final class SeekLiveActivityTests: XCTestCase {
         XCTAssertNil(json["seek"])
         XCTAssertEqual(
             Set(json.keys),
-            ["activeDurationSeconds", "distanceMeters", "isPaused", "isMeditating", "isRecordingVoice"]
+            ["activeDurationSeconds", "distanceMeters", "isMeditating", "isRecordingVoice"]
         )
     }
 
@@ -253,7 +252,6 @@ final class SeekLiveActivityTests: XCTestCase {
             distanceMeters: 300,
             meditationTimerStart: nil,
             talkTimerStart: nil,
-            isPaused: false,
             isMeditating: false,
             isRecordingVoice: false,
             seek: SeekGlanceState(distanceBucketMeters: 700, directionHint: .behind, isComplete: false)

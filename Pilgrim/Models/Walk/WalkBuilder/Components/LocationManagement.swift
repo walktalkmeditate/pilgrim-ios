@@ -139,12 +139,12 @@ public class LocationManagement: NSObject, WalkBuilderComponent, CLLocationManag
     }
     
     /// Binds reset events to this component.
-    private var onResetBinder: (WalkInterface?) -> Void {
-        return { [weak self] snapshot in
+    private var onResetBinder: () -> Void {
+        return { [weak self] in
             guard let self else { return }
-            self.recordedSamples = snapshot?.routeData.map { .init(from: $0) } ?? []
+            self.recordedSamples = []
             self.locationsRelay.accept(self.recordedSamples)
-            self.distanceRelay.accept(snapshot?.distance ?? 0)
+            self.distanceRelay.accept(0)
             self.locationManager.startUpdatingLocation()
         }
     }
@@ -275,8 +275,6 @@ public class LocationManagement: NSObject, WalkBuilderComponent, CLLocationManag
             return
         }
 
-        let shouldUpdateDistance = !status.isPausedStatus
-
         for location in locations {
             let isFirst = recordedSamples.isEmpty
             guard isFirst || checkForAppropriateAccuracy(location) else { continue }
@@ -287,7 +285,7 @@ public class LocationManagement: NSObject, WalkBuilderComponent, CLLocationManag
             appendRouteSample(sample)
             currentLocationRelay.accept(sample)
 
-            guard shouldUpdateDistance, let lastLocation = previousSample else { continue }
+            guard let lastLocation = previousSample else { continue }
             let newDistance = location.distance(from: lastLocation.clLocation) + distanceRelay.value
             distanceRelay.accept(newDistance)
         }
