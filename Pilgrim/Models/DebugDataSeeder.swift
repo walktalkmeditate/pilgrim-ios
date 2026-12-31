@@ -73,9 +73,13 @@ enum DebugDataSeeder {
         WalkSpec(daysAgo: 1, hour: 23, distanceMeters: 4500, durationMinutes: 70, latitude: 34.6937, longitude: 135.5023, talkMinutes: 10, meditateMinutes: 8),
     ]
 
+    /// The same way again and again, as people do from their own door.
+    private static let fromHome: Set = [2, 10, 65, 130, 245]
+
     /// A shape for each walk: two of three go around, the others wander one way.
     private static func route(of spec: WalkSpec, from start: Date) -> [TempRouteDataSample] {
-        let turn = Double(spec.daysAgo % 7), size = spec.distanceMeters / 7 / 111_320, isLoop = spec.daysAgo % 3 != 0
+        let isHome = fromHome.contains(spec.daysAgo), home = walks.first { fromHome.contains($0.daysAgo) } ?? spec
+        let turn = Double(isHome ? 2 : spec.daysAgo % 7), size = (isHome ? home : spec).distanceMeters / 7 / 111_320, isLoop = isHome || spec.daysAgo % 3 != 0
         return (0...150).map { step in
             let part = Double(step) / 150, angle = part * 2 * .pi
             let reach = size * (1 + 0.28 * sin(2 * angle + turn) + 0.16 * cos(3 * angle + 2 * turn))
@@ -83,7 +87,7 @@ enum DebugDataSeeder {
             let north = isLoop ? reach * sin(angle) * 0.7 : size * (0.6 * sin(1.5 * angle + turn) + 0.3 * sin(4 * angle))
             return TempRouteDataSample(
                 uuid: nil, timestamp: start.addingTimeInterval(part * spec.durationMinutes * 60),
-                latitude: spec.latitude + north, longitude: spec.longitude + east, altitude: 80 + 60 * sin(angle + turn),
+                latitude: (isHome ? home : spec).latitude + north, longitude: (isHome ? home : spec).longitude + east, altitude: 80 + 60 * sin(angle + turn),
                 horizontalAccuracy: 5, verticalAccuracy: 3, speed: spec.distanceMeters / (spec.durationMinutes * 60), direction: 0)
         }
     }

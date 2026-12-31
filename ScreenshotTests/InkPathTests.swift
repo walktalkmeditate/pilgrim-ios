@@ -12,12 +12,14 @@ final class InkPathTests: ScreenshotTestCase {
     override func tearDownWithError() throws { app.terminate() }
 
     /// With `ink` the switch is held on for this launch only, so that the other tests find the Journal as it is.
-    private func launch(_ paper: String, textSize: String = "L", ink: Bool = true) {
+    private func launch(_ paper: String, textSize: String = "L", ink: Bool = true, isFresh: Bool = false) {
         app.launchArguments = [
             "--demo-mode", "-appearanceMode", paper,
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(textSize)", "-AppleLocale", "en_US", "-AppleLanguages", "(en-US)",
             // Or the stream plays through the speakers of whoever sits at this Mac.
-            "-soundsEnabled", "<false/>"
+            "-soundsEnabled", "<false/>",
+            // As on the first day.
+            "-inkStrolled", "<false/>", "-inkStrollHints", "<integer>0</integer>"
         ]
         if ink { app.launchArguments += ["-inkEnabled", "<true/>"] }
         app.launch()
@@ -26,6 +28,11 @@ final class InkPathTests: ScreenshotTestCase {
         tapTab("Journal")
         // A touch on the menu is sometimes lost, and the walks with it.
         let seeded = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ink_walk_' AND label CONTAINS '2.8 mi'")).firstMatch
+        if isFresh, seeded.waitForExistence(timeout: 5) {
+            app.navigationBars.buttons.firstMatch.tap()
+            app.buttons["Clear all walks"].firstMatch.tap()
+            XCTAssertTrue(seeded.waitForNonExistence(timeout: 10))
+        }
         for _ in 0..<3 where !(ink && seeded.exists) {
             app.navigationBars.buttons.firstMatch.tap()
             app.buttons["Seed 32 walks"].firstMatch.tap()
@@ -116,6 +123,109 @@ final class InkPathTests: ScreenshotTestCase {
         app.buttons["ink_close_walk"].tap()
         XCTAssertTrue(app.buttons["goshuin_fab"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["ink_whole_walk"].exists)
+    }
+
+    /// Held, the walker takes off their hat, and let go they walk into the past until somebody touches the land.
+    func testTheWalkerIsHeldAndWalksIntoThePast() {
+        launch("light")
+        let walker = app.descendants(matching: .any)["ink_walker"].firstMatch, land = app.scrollViews["ink_journal"]
+        XCTAssertTrue(walker.waitForExistence(timeout: 5))
+        let sign = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ink_walk_'")).firstMatch, before = sign.frame.minY
+        walker.press(forDuration: 0.3)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(sign.frame.minY, before, accuracy: 1, "let go too soon")
+        walker.press(forDuration: 1.6)
+        Thread.sleep(forTimeInterval: 6)
+        XCTAssertLessThan(sign.frame.minY, before - 60)
+        capture("stroll_1")
+        land.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        let there = sign.frame.minY
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertEqual(sign.frame.minY, there, accuracy: 3, "a touch stops them")
+        XCTAssertTrue(walker.isHittable || walker.exists, "and opens no walk")
+        XCTAssertFalse(app.buttons["Close"].exists)
+    }
+
+    /// Held, a lake asks for the other walks from its place, and let go the land goes to the next.
+    func testTheSameWaterAnswers() {
+        launch("light", isFresh: true)
+        let lakes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ink_walk_' AND label CONTAINS 'December 28, 2.0 mi'"))
+        let lake = lakes.firstMatch, before = lake.frame.minY
+        XCTAssertTrue(lake.exists)
+        lake.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).press(forDuration: 4)
+        Thread.sleep(forTimeInterval: 5)
+        capture("same_water")
+        XCTAssertFalse(app.buttons["Close"].exists, "it opens no walk")
+        XCTAssertTrue(!lake.exists || abs(lake.frame.minY - before) > 40, "the land has moved on")
+    }
+
+    /// The lantern makes dusk, a word lights its walks, a light opens its walk, and touched again the lantern makes it day.
+    func testTheLandIsAskedAtDusk() {
+        launch("light")
+        let lantern = app.buttons["ink_lantern"].firstMatch, field = app.textFields["ink_ask"].firstMatch
+        XCTAssertTrue(lantern.waitForExistence(timeout: 5))
+        capture("ask_0_day")
+        lantern.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2)
+        capture("ask_1_dusk")
+        field.tap()
+        field.typeText("gate\n")
+        let lamp = app.buttons["ink_lamp"].firstMatch
+        XCTAssertTrue(lamp.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 4)
+        capture("ask_2_lights")
+        let next = app.buttons["ink_next_light"].firstMatch
+        if next.exists {
+            next.tap()
+            Thread.sleep(forTimeInterval: 4)
+            capture("ask_3_next")
+        }
+        lamp.tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(field.isHittable, "a light opens its walk")
+        capture("ask_4_walk")
+        app.buttons["ink_close_walk"].firstMatch.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "and coming back it is still dusk")
+        field.tap()
+        field.typeText("x\n")
+        XCTAssertTrue(app.staticTexts["The land stays dark."].waitForExistence(timeout: 4))
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+        app.scrollViews["ink_journal"].coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "a touch on the land puts the keyboard away")
+        capture("ask_5_dark")
+        lantern.tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertFalse(field.exists)
+        capture("ask_6_day")
+    }
+
+    /// Beside its picture a year has a film, and it can be shared.
+    func testAYearIsAFilm() {
+        launch("light")
+        app.scrollViews["ink_journal"].pinch(withScale: 0.4, velocity: -2)
+        let film = app.buttons["ink_year_film"].firstMatch, share = app.buttons["ink_years_share"].firstMatch
+        XCTAssertTrue(film.waitForExistence(timeout: 8))
+        for _ in 0..<60 where !share.isEnabled { Thread.sleep(forTimeInterval: 0.5) }
+        app.switches["Share with words"].firstMatch.switches.firstMatch.tap()
+        film.tap()
+        let stage = app.buttons["ink_film"].firstMatch
+        XCTAssertTrue(stage.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 10)
+        capture("film_1")
+        stage.tap()
+        XCTAssertEqual(stage.label, "Play the film")
+        share.tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 90))
+        capture("film_2_share")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.386, dy: 0.4)).tap()
+        Thread.sleep(forTimeInterval: 3)
+        capture("film_3_saving")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for word in ["Allow", "Allow Full Access", "Add to Photos", "OK"] where springboard.buttons[word].exists { springboard.buttons[word].tap() }
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(app.state, .runningForeground, "saving it does not end the app")
     }
 
     func testAtNight() {

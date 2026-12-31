@@ -63,6 +63,7 @@ struct InkJournalView: View {
             world.controller.onOpenYears = { year = Year(id: InkYear.calendar.component(.year, from: $0)) }
             world.controller.onOpenWalk = open
             world.controller.onOpenSeals = onOpenSeals
+            world.controller.stroller.recordings = { walk($0).map(InkWalkView.recordings) ?? [] }
         }
         .onChange(of: latestWalk?.uuid, initial: true) { world.controller.hang(latestWalk) }
     }

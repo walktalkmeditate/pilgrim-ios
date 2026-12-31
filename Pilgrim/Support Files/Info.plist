@@ -47,6 +47,8 @@
 	</dict>
 	<key>NSMotionUsageDescription</key>
 	<string>Pilgrim uses motion to count your steps and sense moments of stillness during walks. Motion data stays on your device.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Pilgrim adds a painting, a film or a seal to your photos when you save one. It asks for nothing else.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pilgrim shows photos you took along your walking routes, gathered into a reliquary for each walk. Photos stay in Apple Photos and are only copied or shared when you explicitly include them in a shared walk or an exported data file.</string>
 	<key>UIBackgroundModes</key>

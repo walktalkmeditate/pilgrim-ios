@@ -116,4 +116,33 @@ final class InkAirTests: XCTestCase {
         pass(20, isOnPath: true)
         XCTAssertEqual(rest.picture, 0, "on Path they are about to set out")
     }
+
+    /// It says that they can be spoken to, and once is enough.
+    func testTheyLookBackOnceInAVisitBeforeTheySitDown() {
+        var rest = InkRest(), looked = 0
+        func pass(_ seconds: Double, isMoving: Bool = false) {
+            var before = rest.isLookingBack
+            for _ in 0..<Int(seconds * 20) {
+                rest.pass(0.05, isMoving: isMoving, isOnPath: false)
+                if rest.isLookingBack, !before {
+                    looked += 1
+                    XCTAssertEqual(rest.picture, 0)
+                }
+                before = rest.isLookingBack
+            }
+        }
+        pass(1)
+        XCTAssertEqual(looked, 0)
+        // A short rest between two scrolls is one, too.
+        pass(1.2)
+        pass(1, isMoving: true)
+        pass(2)
+        pass(1, isMoving: true)
+        pass(9)
+        XCTAssertEqual(looked, 1)
+        rest.visit()
+        pass(1, isMoving: true)
+        pass(9)
+        XCTAssertEqual(looked, 2)
+    }
 }

@@ -34,6 +34,66 @@ final class InkLandTests: XCTestCase {
         for (older, newer) in zip(many.places, many.places.dropFirst()) { XCTAssertGreaterThanOrEqual(newer.up - older.up, 200) }
     }
 
+    private func noon(_ day: String) throws -> Date {
+        let read = ISO8601DateFormatter()
+        return try XCTUnwrap(read.date(from: day + "T12:00:00Z"))
+    }
+
+    /// A walk each week of June, three of them around the solstice, and one in July.
+    private func summer(latitude: Double = 40) throws -> InkLand {
+        let walks = try ["2026-06-07", "2026-06-14", "2026-06-20", "2026-06-21", "2026-06-22", "2026-07-05"].enumerated().map { index, day in
+            EmakiWalks.walk(try noon(day), latitude: latitude) { $0.line = index % 2 == 0 ? EmakiWalks.loop : EmakiWalks.line }
+        }
+        return try land(walks, now: noon("2026-07-08"))
+    }
+
+    func testOnlyTheFirstWalkOfASolsticeHasItsSun() throws {
+        let land = try summer()
+        XCTAssertEqual(land.places.map(\.turning), [nil, nil, .summerSolstice, .summerSolstice, .summerSolstice, nil])
+        XCTAssertEqual(land.suns.map(\.turning), [.summerSolstice])
+        let walk = land.places[2], sun = try XCTUnwrap(land.suns.first)
+        XCTAssertEqual(sun.x, walk.isLeft ? 1000 : 0, "across the trail from its walk")
+        XCTAssertLessThan(abs(sun.up - walk.up), 120)
+    }
+
+    /// Somebody may walk on that day alone, year after year.
+    func testTheSameDayOfAnotherYearHasItsOwnSun() throws {
+        let walks = try ["2025-12-21", "2026-12-21"].map { EmakiWalks.walk(try noon($0)) { $0.line = EmakiWalks.loop } }
+        XCTAssertEqual(try land(walks, now: noon("2026-12-30")).suns.map(\.turning), [.winterSolstice, .winterSolstice])
+    }
+
+    func testInTheSouthJuneIsWinter() throws {
+        XCTAssertEqual(try summer(latitude: -40).suns.map(\.turning), [.winterSolstice])
+    }
+
+    /// Pages are kept by what is on them, and nobody should have to wait for all of them again.
+    func testAPageWithoutATurningDoesNotKnowOfAny() throws {
+        let land = try summer(), sun = try XCTUnwrap(land.suns.first)
+        for number in 0..<land.pageCount {
+            let page = land.page(number, on: .light), text = String(decoding: try JSONEncoder().encode(page), as: UTF8.self)
+            XCTAssertEqual(text.contains("suns"), page.suns != nil)
+            if page.bottom < sun.up, page.top > sun.up { XCTAssertEqual(page.suns?.count, 1) }
+        }
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(self.land(walks(3, of: moon)).page(0, on: .light)), as: UTF8.self).contains("suns"))
+    }
+
+    func testTheSignOfASolsticeStandsClearOfWordsAndWater() throws {
+        for stretch in [1, 1.8] {
+            for first in 0..<2 {
+                let days = ["2026-05-30", "2026-06-07", "2026-06-14", "2026-06-21", "2026-06-29", "2026-07-05"].dropFirst(first)
+                let walks = try days.map { day in EmakiWalks.walk(try noon(day)) { ($0.line, $0.km, $0.intention) = (EmakiWalks.loop, 14, "a long walk to the sea and back") } }
+                let book = EmakiBook(walks, ledger: EmakiLedger(), wishes: EmakiWishes(), now: try noon("2026-07-08"))
+                let land = InkLand(book, stretch: stretch), sign = try XCTUnwrap(land.suns.first).sign
+                for words in land.words where words.left < sign.right && words.right > sign.left {
+                    XCTAssertFalse(words.bottom < sign.top && words.top > sign.bottom, "stretch \(stretch)")
+                }
+                for place in land.places where place.x - place.width / 2 < sign.right && place.x + place.width / 2 > sign.left {
+                    XCTAssertFalse(place.up - place.half < sign.top && place.up + place.half > sign.bottom, "stretch \(stretch)")
+                }
+            }
+        }
+    }
+
     func testOlderWalksLieLower() {
         let land = land(walks(3, of: moon - 1) + walks(3, of: moon))
         XCTAssertEqual(land.places.map(\.up), land.places.map(\.up).sorted())

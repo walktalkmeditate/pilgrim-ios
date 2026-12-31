@@ -28,7 +28,7 @@ struct InkWalkView: View {
         _voices = StateObject(wrappedValue: InkVoices(Self.recordings(of: walk)))
     }
 
-    private static func recordings(of walk: Walk) -> [InkVoices.Recording] {
+    static func recordings(of walk: Walk) -> [InkVoices.Recording] {
         walk.voiceRecordings.sorted { $0.startDate < $1.startDate }.map { ($0.fileRelativePath, $0.duration, $0.transcription) }
     }
 

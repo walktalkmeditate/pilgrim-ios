@@ -22,6 +22,8 @@ struct InkPage: Codable, Equatable {
     /// The house the trail begins at. Its last bend leads from below it to the door.
     struct Door: Codable, Equatable {
         var x, up, dayOfYear: Double
+        /// The middle of its window, from the foot of the house.
+        static let window = (x: 47.0, up: 39.0)
         /// Beside the house, where the trail turns to the door.
         var bend: Double { up + 10 }
     }
@@ -30,6 +32,18 @@ struct InkPage: Codable, Equatable {
     struct Rare: Codable, Equatable {
         var rule: EmakiRule
         var foot, top: Double
+    }
+
+    /// A low sun at the edge of the page, beside a walk on a solstice or an equinox. Its light falls across the trail.
+    struct Sun: Codable, Equatable {
+        var turning: SeasonalMarker
+        /// One of the two edges.
+        var x, up: Double
+        /// The height its light falls to on the other side.
+        var reach: Double
+
+        /// Farther than this, up or down, nothing of it is seen.
+        static let light = 330.0
     }
 
     struct Hill: Codable, Equatable {
@@ -91,6 +105,8 @@ struct InkPage: Codable, Equatable {
     /// How many years ago the land above this page was walked, and the heights below which it is one more.
     var years = 0
     var turns: [Double] = []
+    /// Nil and not empty, so that a page without one is kept under the name it always had.
+    var suns: [Sun]?
 
     /// Years back, going over softly from one to the next.
     func age(at up: Double) -> Double {

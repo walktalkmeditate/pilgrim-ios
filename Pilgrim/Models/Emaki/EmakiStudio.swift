@@ -166,6 +166,10 @@ actor EmakiStudio {
         EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? InkWalker.paint(on: paper, isNight: isNight) : nil }
     }
 
+    func greeting(on paper: InkPaper, isNight: Bool) -> [CGImage]? {
+        EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? InkWalker.paintGreeting(on: paper, isNight: isNight) : nil }
+    }
+
     /// A page that is not kept, because it is seldom looked at. Nil when it is no longer wanted.
     func passingImage(of page: InkPage, edition: Int) -> CGImage? {
         EmakiWork.$asking.withValue(.init(isWanted: isWanted)) {

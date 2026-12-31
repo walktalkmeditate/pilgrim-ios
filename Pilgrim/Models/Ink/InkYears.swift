@@ -55,6 +55,30 @@ final class InkYears {
         finished.insert(number)
     }
 
+    /// The walker for the film, painted when somebody first wants to see one.
+    @ObservationIgnored private var figures: [InkPaper: [CGImage]] = [:]
+
+    func film(of number: Int, on paper: InkPaper, words: String?) async -> InkFilmPainter? {
+        guard finished.contains(number), let year = years[number], let picture = pictures[number] else { return nil }
+        if figures[paper] == nil {
+            guard let walker = await studio.walker(on: paper, isNight: false), let greeting = await studio.greeting(on: paper, isNight: false) else { return nil }
+            figures[paper] = walker + greeting
+        }
+        return InkFilmPainter(film: InkFilm(year), picture: picture, figures: figures[paper] ?? [], paper: paper, title: String(number), words: words)
+    }
+
+    /// Nil when it was cancelled, or a walk has gone in the meantime.
+    func file(of painter: InkFilmPainter, named name: String, onPart: @escaping @Sendable (Double) -> Void) async -> URL? {
+        guard let edition = journal.roll?.edition else { return nil }
+        let passing = studio.shelf.placeForFilm()
+        do {
+            try await InkFilmWriter.write(painter, to: passing, onPart: onPart)
+        } catch {
+            return nil
+        }
+        return studio.shelf.share(film: passing, named: name, edition: edition)
+    }
+
     /// Written where archiving a walk also deletes it. The words are the walker's to add.
     func file(of number: Int, on paper: InkPaper, words: (title: String, line: String)?) async -> URL? {
         guard finished.contains(number), let picture = pictures[number], let roll = journal.roll else { return nil }

@@ -92,6 +92,218 @@ final class InkLandControllerTests: XCTestCase {
         XCTAssertGreaterThan(places.count, 10, "it is a way, and not a jump")
     }
 
+    private func strolling(_ count: Int = 20) async throws -> InkLandController {
+        let (controller, _) = try await shown(EmakiWalks.moon(334, count: count) { walk, _ in (walk.line, walk.talkMinutes) = (EmakiWalks.loop, 3) })
+        controller.calm.isOnScreen = true
+        controller.stroller.begin()
+        return controller
+    }
+
+    private func assertAtRest(_ controller: InkLandController, _ why: String) {
+        XCTAssertNil(controller.stroller.stroll, why)
+        XCTAssertNil(controller.ride, why)
+        XCTAssertFalse(controller.stroller.voice.isSpeaking, why)
+        XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled, why)
+        XCTAssertTrue(controller.words.isUserInteractionEnabled, why)
+    }
+
+    func testTheWalkerWalksIntoThePastAndTheScreenStaysAwake() async throws {
+        let controller = try await strolling(), before = controller.scroll.contentOffset.y
+        XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
+        XCTAssertFalse(controller.words.isUserInteractionEnabled, "the touch that stops them opens no walk")
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertGreaterThan(controller.scroll.contentOffset.y, before + 8)
+        controller.stroller.stop()
+        assertAtRest(controller, "stopped")
+        XCTAssertEqual(controller.side, .journal)
+    }
+
+    /// Each of these must leave nothing running behind.
+    func testEverythingThatTakesTheLandAwayEndsTheStroll() async throws {
+        let ways: [(String, (InkLandController) -> Void)] = [
+            ("a finger", { $0.isTouched = { true } }), ("a pull", { $0.scrollViewWillBeginDragging($0.scroll) }),
+            ("another tab", { $0.go(to: .path, isSeen: false) }), ("an opened walk", { $0.calm.cover(.openedWalk, true) }),
+            ("the app is left", { $0.calm.isInFront = false }), ("a walk begins", { $0.calm.isWalking = true }), ("off the screen", { $0.calm.isOnScreen = false })
+        ]
+        for (why, end) in ways {
+            let controller = try await strolling()
+            try await Task.sleep(for: .milliseconds(80))
+            XCTAssertNotNil(controller.stroller.stroll, why)
+            end(controller)
+            try await Task.sleep(for: .milliseconds(120))
+            assertAtRest(controller, why)
+        }
+    }
+
+    func testTheStrollEndsAtTheHouse() async throws {
+        let controller = try await strolling(3), scroll = controller.scroll
+        controller.stroller.stop()
+        scroll.contentOffset.y = scroll.contentSize.height - scroll.bounds.height - 6
+        controller.stroller.begin()
+        for _ in 0..<150 where controller.stroller.stroll != nil { try await Task.sleep(for: .milliseconds(20)) }
+        assertAtRest(controller, "nobody goes on below the house")
+    }
+
+    func testWhatWasSaidIsReadWhereItWasSaid() async throws {
+        let controller = try await strolling()
+        controller.stroller.stop()
+        controller.stroller.isAllowed = { false }
+        var asked: [UUID] = []
+        controller.stroller.recordings = { asked.append($0); return [("", 12, "The ice is gone from the lake.")] }
+        controller.stroller.begin()
+        for _ in 0..<400 where asked.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(asked.count, 1)
+        let label = try XCTUnwrap(controller.scroll.subviews.compactMap { $0 as? UILabel }.first { $0.text == "The ice is gone from the lake." })
+        XCTAssertGreaterThan(label.frame.height, 10)
+        controller.stroller.stop()
+    }
+
+    func testHoldingTheWalkerTakesTheirHatOffAndLettingGoTooSoonPutsItBack() async throws {
+        let controller = try await strolling()
+        controller.stroller.stop()
+        controller.stroller.greet()
+        for _ in 0..<100 where !controller.stroller.greeting.isUnderstood { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(controller.stroller.greeting.isUnderstood)
+        controller.stroller.stop()
+        XCTAssertEqual(controller.stroller.greeting.amount, 0)
+        assertAtRest(controller, "let go")
+    }
+
+    func testLetGoTheLandGoesToTheNextWalkFromTheSamePlace() async throws {
+        let (controller, land) = try await shown(EmakiWalks.moon(334, count: 19) { walk, index in
+            walk.line = [0, 14, 17].contains(index) ? EmakiWalks.loop : nil
+        }), lake = land.places[17]
+        controller.calm.isOnScreen = true
+        // Without a scene nothing is drawn, and every animation is over at once.
+        window.windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        window.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
+        window.layoutIfNeeded()
+        controller.stroller.listen(to: lake)
+        try await Task.sleep(for: .milliseconds(1200))
+        XCTAssertFalse(controller.stroller.answers.rings.layer.sublayers?.isEmpty ?? true)
+        func isShown(_ place: InkLand.Place) -> Bool {
+            (controller.scroll.contentOffset.y...controller.scroll.contentOffset.y + window.bounds.height).contains(controller.y(place.up))
+        }
+        for older in [14, 0] {
+            controller.stroller.follow(land.places[older == 14 ? 17 : 14])
+            for _ in 0..<250 where controller.ride != nil || !isShown(land.places[older]) { try await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertTrue(isShown(land.places[older]), "\(older)")
+        }
+        try await wait(3)
+        XCTAssertNil(controller.ride)
+        XCTAssertTrue(controller.stroller.answers.rings.layer.sublayers?.isEmpty ?? true, "every ring goes by itself")
+    }
+
+    /// Nobody should find out by their battery, or in a quiet train.
+    func testTheLandSoundsOnlyWhileItMovesAndOnlyWhereItMay() async throws {
+        let (controller, _) = try await shown(EmakiWalks.moon(334, count: 12) { walk, _ in walk.line = EmakiWalks.loop }), ambience = controller.ambience
+        let drop = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).wav")
+        try InkDrop.file(0).write(to: drop)
+        defer { try? FileManager.default.removeItem(at: drop) }
+        ambience.file = { _ in drop }
+        ambience.isAllowed = { false }
+        controller.glide(to: 1400) {}
+        try await wait(0.4)
+        XCTAssertNil(ambience.clock)
+        XCTAssertNil(ambience.player)
+        ambience.isAllowed = { true }
+        try await wait(0.5)
+        XCTAssertNotNil(ambience.player)
+        XCTAssertLessThan(ambience.player?.volume ?? 1, 0.14)
+        for _ in 0..<400 where ambience.clock != nil { try await wait(0.02) }
+        XCTAssertNil(ambience.clock)
+        XCTAssertNil(ambience.player)
+        try await wait(0.2)
+        XCTAssertFalse(AudioSessionCoordinator.shared._test_isConsumerActive("inkLand"))
+        ambience.drip(2)
+        try await wait(0.2)
+        XCTAssertTrue(AudioSessionCoordinator.shared._test_isConsumerActive("inkDrop"))
+        for _ in 0..<150 where ambience.clock != nil { try await wait(0.02) }
+        try await wait(0.2)
+        XCTAssertFalse(AudioSessionCoordinator.shared._test_isConsumerActive("inkDrop"), "a drop puts away what it needed, too")
+        controller.glide(to: 2600) {}
+        try await wait(0.5)
+        XCTAssertNotNil(ambience.player)
+        controller.calm.isInFront = false
+        XCTAssertNil(ambience.player)
+        XCTAssertNil(ambience.clock)
+    }
+
+    func testAtDuskTheWordLightsItsWalksAndByDayNothingIsLeft() async throws {
+        let (controller, land) = try await shown(EmakiWalks.moon(334, count: 19) { walk, index in walk.intention = [0, 9, 17].contains(index) ? "for mother" : nil })
+        controller.calm.isOnScreen = true
+        let asker = controller.asker
+        asker.said = { [:] }
+        asker.recurring = { ["mother"] }
+        asker.toggle()
+        XCTAssertTrue(asker.isDusk)
+        for _ in 0..<200 where asker.asking == nil { try await wait(0.01) }
+        asker.ask("mother")
+        XCTAssertEqual(asker.lights.map(\.place.walk.id), [0, 9, 17].map { land.places[$0].walk.id })
+        func lamps() -> [InkLamp] { asker.lamps.subviews.compactMap { $0 as? InkLamp }.filter(\.isUserInteractionEnabled) }
+        XCTAssertEqual(lamps().count, 3)
+        var opened: UUID?
+        controller.onOpenWalk = { opened = $0 }
+        lamps()[0].sendActions(for: .touchUpInside)
+        XCTAssertEqual(opened, land.places[17].walk.id, "the nearest is the first")
+        controller.stroller.begin()
+        XCTAssertNil(controller.stroller.stroll, "nobody sets off in the dark")
+        asker.ask("father")
+        XCTAssertTrue(lamps().isEmpty)
+        controller.go(to: .path, isSeen: false)
+        XCTAssertFalse(asker.isDusk, "Path is never at dusk")
+        XCTAssertNil(asker.asking, "nothing that was read is kept")
+        try await wait(1.8)
+        XCTAssertTrue(asker.front.isHidden)
+        XCTAssertTrue(asker.lamps.subviews.isEmpty)
+        XCTAssertEqual(controller.words.alpha, 1, accuracy: 0.01)
+    }
+
+    /// Near the house the land lies still and the walker goes on alone.
+    func testNextLightLeavesNobodyOut() async throws {
+        let (controller, land) = try await shown(EmakiWalks.moon(334, count: 6) { walk, _ in walk.intention = "for mother" })
+        controller.calm.isOnScreen = true
+        let asker = controller.asker
+        asker.said = { [:] }
+        asker.recurring = { [] }
+        asker.toggle()
+        for _ in 0..<200 where asker.asking == nil { try await wait(0.01) }
+        asker.ask("mother")
+        var seen: [Double] = []
+        for _ in 0..<6 {
+            for _ in 0..<200 where controller.ride != nil { try await wait(0.02) }
+            try await wait(0.05)
+            seen.append(try XCTUnwrap(controller.lookingUp))
+            asker.goOn()
+        }
+        let first = try XCTUnwrap(land.places.firstIndex { abs($0.up - seen[0]) < 1 }), order = (0..<6).map { land.places[(first - $0 + 6) % 6].up }
+        XCTAssertEqual(seen, order)
+        asker.day()
+    }
+
+    /// What lies over the land for the evening must not take the touches of the day.
+    func testByDayATouchReachesTheWalkAndTheHouse() async throws {
+        let (controller, land) = try await shown(EmakiWalks.moon(334, count: 2) { walk, _ in walk.line = EmakiWalks.loop })
+        func touched(_ x: Double, _ up: Double) -> UIView? {
+            controller.scroll.hitTest(CGPoint(x: x * controller.scale, y: controller.y(up)), with: nil)
+        }
+        for place in land.places { XCTAssertTrue(touched(place.x, place.up) is InkWalkSign) }
+        let door = try XCTUnwrap(land.door)
+        controller.scroll.contentOffset.y = controller.scroll.contentSize.height - controller.scroll.bounds.height
+        XCTAssertTrue(touched(door.x, door.up + 60) is InkDoorSign)
+    }
+
+    /// Somebody may change their mind while the mist is closing.
+    func testAJumpBehindTheMistGivesWayToAnotherTab() async throws {
+        let (controller, land) = try await shown((0..<3).flatMap { moon in EmakiWalks.moon(332 + moon, count: 18) })
+        controller.calm.isOnScreen = true
+        controller.fade(to: land.places[2].up)
+        try await wait(0.1)
+        controller.go(to: .path, isSeen: false)
+        try await wait(1)
+        XCTAssertEqual(controller.scroll.contentOffset.y, 0, "Path is Path, and not the land of last year")
+    }
+
     func testWithoutWalksThereIsOnlyPath() async {
         let (controller, _) = await opened([], on: .path)
         XCTAssertEqual(controller.scroll.contentSize.height, window.bounds.height)

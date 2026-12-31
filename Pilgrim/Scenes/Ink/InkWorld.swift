@@ -67,6 +67,7 @@ final class InkWorld {
     /// Nothing is painted during a walk, and afterward there is one more.
     func walk(_ isOn: Bool) {
         controller.calm.isWalking = isOn
+        controller.asker.day()
         if isOn {
             journal.rest()
             path.shrink()
@@ -89,6 +90,10 @@ final class InkWorld {
         controller.onOpenWalk = { _ in }
         controller.onOpenYears = { _ in }
         controller.onOpenSeals = {}
+        controller.asker.day()
+        controller.stroller.stop()
+        controller.ambience.stop()
+        controller.stroller.recordings = { _ in [] }
     }
 }
 

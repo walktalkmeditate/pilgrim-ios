@@ -63,6 +63,25 @@ final class InkPainterTests: XCTestCase {
         XCTAssertLessThanOrEqual(above.difference(1499, to: below, 0), inside * 1.1 + 0.1)
     }
 
+    /// The light of a solstice falls far, and over the edge of a page.
+    func testTheLightOfASolsticeHasNoEdgeEither() throws {
+        for paper in InkPaper.allCases {
+            for turning in [SeasonalMarker.springEquinox, .summerSolstice, .autumnEquinox, .winterSolstice] {
+                func page(_ number: Int, _ hasSun: Bool = true) -> InkPage {
+                    var page = InkPage(number: number, paper: paper, skies: [], hills: [], waters: [], passes: [], trailFrom: 0, trailTo: 0, dots: [])
+                    if hasSun { page.suns = [.init(turning: turning, x: 1000, up: InkPage.height + 30, reach: InkPage.height - 40)] }
+                    return page
+                }
+                let upper = try Rows(XCTUnwrap(InkPainter.paint(page(1)))), lower = try Rows(XCTUnwrap(InkPainter.paint(page(0))))
+                let bare = try Rows(XCTUnwrap(InkPainter.paint(page(1, false))))
+                XCTAssertGreaterThan(upper.difference(1470, to: bare, 1470), 2, "\(turning) shines on \(paper)")
+                if paper == .constellation { continue } // Every page has its own stars.
+                let inside = (1380..<1499).map { upper.difference($0, to: upper, $0 + 1) } + (0..<40).map { lower.difference($0, to: lower, $0 + 1) }
+                XCTAssertLessThanOrEqual(upper.difference(1499, to: lower, 0), (inside.max() ?? 0) * 1.1 + 0.1, "\(turning) on \(paper)")
+            }
+        }
+    }
+
     /// Everything a walk can leave, set down again and again until some of it lies on an edge.
     func testWhatWalksLeftHasNoEdgeEither() throws {
         let colors: [[Double]] = [[200, 80, 90], [250, 220, 60]]

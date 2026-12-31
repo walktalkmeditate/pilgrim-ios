@@ -4,10 +4,11 @@ import UIKit
 /// It moves when the land does, and its clock stops as soon as it hangs still.
 final class InkBranchView: UIView {
     var onOpenSeals: () -> Void = {}
+    var onAsk: () -> Void = {}
     /// Whether anything on the land moves by itself just now.
     var hasAir: () -> Bool = { false }
 
-    private let branch = UIImageView(), hanger = UIView(), thread = UIView(), sealTag = InkSealTag()
+    private let branch = UIImageView(), shade = UIImageView(), hanger = UIView(), thread = UIView(), sealTag = InkSealTag(), lantern = InkLanternTag()
     private var sway = InkSway()
     private var lift = 0.0
     private(set) var wantedLift = 0.0
@@ -23,7 +24,11 @@ final class InkBranchView: UIView {
         branch.layer.anchorPoint = Self.anchor(of: InkBranch.root, in: InkBranch.frame)
         hanger.layer.anchorPoint = CGPoint(x: 0.5, y: 0)
         thread.backgroundColor = UIColor(red: 0.72, green: 0.2, blue: 0.14, alpha: 1)
-        [hanger, branch].forEach(addSubview)
+        lantern.layer.anchorPoint = CGPoint(x: 0.5, y: 0)
+        [hanger, lantern, branch].forEach(addSubview)
+        (shade.alpha, shade.tintColor) = (0, UIColor(red: 0.13, green: 0.18, blue: 0.33, alpha: 1))
+        branch.addSubview(shade)
+        lantern.addAction(UIAction { [weak self] _ in self?.onAsk() }, for: .touchUpInside)
         [thread, sealTag].forEach(hanger.addSubview)
         sealTag.addAction(UIAction { [weak self] _ in self?.onOpenSeals() }, for: .touchUpInside)
     }
@@ -31,7 +36,7 @@ final class InkBranchView: UIView {
     required init?(coder: NSCoder) { nil }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        sealTag.point(inside: sealTag.convert(point, from: self), with: event) ? sealTag : nil
+        [lantern, sealTag].first { $0.point(inside: $0.convert(point, from: self), with: event) }
     }
 
     private static func anchor(of point: CGPoint, in box: EmakiCanvas.Box) -> CGPoint {
@@ -51,11 +56,21 @@ final class InkBranchView: UIView {
             }.value
             guard let self, !Task.isCancelled else { return }
             branch.image = painted.map { UIImage(cgImage: $0) }
+            shade.image = branch.image?.withRenderingMode(.alwaysTemplate)
             sealTag.wood = tag.map { UIImage(cgImage: $0) }
         }
     }
 
     func hang(_ walk: Walk?) { sealTag.hang(walk) }
+
+    /// Dusk falls on it, too, and the lantern is lit.
+    func light(_ isLit: Bool) {
+        lantern.light(isLit)
+        UIView.animate(withDuration: 1.5, delay: 0, options: .beginFromCurrentState) {
+            self.shade.alpha = isLit ? 0.55 : 0
+            self.sealTag.alpha = isLit ? 0.6 : 1
+        }
+    }
 
     // MARK: - What moves it
 
@@ -149,9 +164,78 @@ final class InkBranchView: UIView {
         hanger.transform = .identity
         hanger.bounds = CGRect(x: 0, y: 0, width: radius * 2, height: length + radius)
         hanger.layer.position = CGPoint(x: root.x + arm.x * unit, y: root.y + arm.y * unit)
+        shade.frame = branch.bounds
+        let far = CGPoint(x: InkBranch.lanternKnot.x - InkBranch.root.x, y: InkBranch.lanternKnot.y - InkBranch.root.y)
+            .applying(CGAffineTransform(rotationAngle: sway.bend))
+        lantern.transform = .identity
+        lantern.place(unit, thread: InkBranch.lanternThread + lift)
+        lantern.layer.position = CGPoint(x: root.x + far.x * unit, y: root.y + far.y * unit)
+        lantern.transform = CGAffineTransform(rotationAngle: sway.swing * 0.8)
         thread.frame = CGRect(x: radius - 2 * unit, y: 0, width: 4 * unit, height: length - radius + 10 * unit)
         sealTag.frame = CGRect(x: 0, y: length - radius, width: radius * 2, height: radius * 2)
         hanger.transform = CGAffineTransform(rotationAngle: sway.swing)
+    }
+}
+
+/// The paper lantern. Lit, it makes dusk on the land, and touched again it is day.
+private final class InkLanternTag: UIControl {
+    private let thread = UIView(), paper = UIImageView(), glow = CAGradientLayer()
+    private var pictures: [Bool: UIImage] = [:], isLit = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        glow.type = .radial
+        glow.colors = [(0.7, 0.0), (0.25, 0.4), (0.0, 1.0)].map { UIColor(red: 1, green: 0.8, blue: 0.42, alpha: $0.0).cgColor }
+        (glow.locations, glow.startPoint, glow.endPoint, glow.opacity) = ([0, 0.4, 1], CGPoint(x: 0.5, y: 0.5), CGPoint(x: 1, y: 1), 0)
+        layer.addSublayer(glow)
+        thread.backgroundColor = UIColor(red: 0.2, green: 0.17, blue: 0.15, alpha: 1)
+        for view in [thread, paper] {
+            view.isUserInteractionEnabled = false
+            addSubview(view)
+        }
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+        accessibilityIdentifier = "ink_lantern"
+        name()
+        Task { [weak self] in
+            let (day, night) = await Task.detached(priority: .userInitiated) { (InkHangingLantern.paint(isLit: false), InkHangingLantern.paint(isLit: true)) }.value
+            guard let self else { return }
+            pictures = [false: day, true: night].compactMapValues { $0.map { UIImage(cgImage: $0) } }
+            paper.image = pictures[isLit]
+        }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    private func name() {
+        accessibilityLabel = isLit ? "Lantern, lit" : "Lantern"
+        accessibilityHint = isLit ? "Makes it day again" : "Asks the land for a word from your walks"
+    }
+
+    func light(_ isLit: Bool) {
+        self.isLit = isLit
+        name()
+        UIView.transition(with: paper, duration: 0.9, options: .transitionCrossDissolve) { self.paper.image = self.pictures[isLit] }
+        glow.opacity = isLit ? 1 : 0
+    }
+
+    /// `unit` is one thousandth of the page's width.
+    func place(_ unit: CGFloat, thread length: CGFloat) {
+        let size = CGSize(width: InkHangingLantern.frame.width * unit, height: InkHangingLantern.frame.height * unit), above = max(0, length) * unit
+        bounds = CGRect(x: 0, y: 0, width: size.width, height: above + size.height)
+        thread.frame = CGRect(x: size.width / 2 - 1.2 * unit, y: 0, width: 2.4 * unit, height: above + 2)
+        paper.frame = CGRect(origin: CGPoint(x: 0, y: above), size: size)
+        let reach = 150 * unit
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        glow.frame = CGRect(x: size.width / 2 - reach, y: above + size.height * 0.55 - reach, width: reach * 2, height: reach * 2)
+        CATransaction.commit()
+    }
+
+    /// A finger needs more than a small lantern.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        let paper = paper.frame, short = max(0, 44 - paper.width) / 2
+        return paper.insetBy(dx: -short, dy: -max(0, 44 - paper.height) / 2).contains(point)
     }
 }
 

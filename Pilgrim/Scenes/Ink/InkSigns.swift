@@ -59,7 +59,7 @@ final class InkTitle: UIView, InkFading {
         let isNight = moon.hasSky && moon.sunElevation < -3, light = InkColors.ink(.dark)
         let month = EmakiWords.month(of: moon.index), walks = EmakiWords.count(count)
         name = .words(EmakiWords.name(of: moon.index), "CormorantGaramond-SemiBold", 23, .title2, isNight ? light : InkColors.ink(paper))
-        below = .words(moon.hasSky ? "\(month) · \(walks)" : "Still being painted", "Lato-Regular", 12, .caption1,
+        below = .words(moon.hasSky ? "\(month) · \(walks)" : TurningDayService.turningForToday()?.bannerText ?? "Still being painted", "Lato-Regular", 12, .caption1,
                        isNight ? light : InkColors.quiet(paper))
         super.init(frame: .zero)
         let isRight = moon.hasSky && !moon.isMoonLeft
@@ -88,6 +88,38 @@ final class InkTitle: UIView, InkFading {
         let first = name.height(for: bounds.width)
         name.frame = CGRect(x: 0, y: 0, width: bounds.width, height: first)
         below.frame = CGRect(x: 0, y: first + 3, width: bounds.width, height: bounds.height - first - 3)
+    }
+}
+
+/// The sign of a solstice or an equinox, one above the other as they are written. It is spoken with the walk.
+final class InkTurningSign: UIView, InkFading {
+    var wordsTop: CGFloat { 0 }
+    func show(_ amount: CGFloat) { alpha = amount }
+    private let letters: [UILabel]
+
+    init(_ turning: SeasonalMarker, height: CGFloat, paper: InkPaper) {
+        let color = EmakiAlmanac.turningColor(turning) ?? [0, 0, 0], light = paper == .light ? 0 : 0.5
+        let ink = UIColor(red: EmakiMath.mix(color[0] / 255, 1, light), green: EmakiMath.mix(color[1] / 255, 1, light), blue: EmakiMath.mix(color[2] / 255, 1, light), alpha: 1)
+        letters = (turning.kanji ?? "").map { letter in
+            let label = UILabel()
+            // It is part of the picture, and does not grow with the text.
+            (label.text, label.font, label.textColor) = (String(letter), UIFont(name: "HiraMinProN-W6", size: height * 0.45) ?? .systemFont(ofSize: height * 0.45), ink)
+            label.textAlignment = .center
+            return label
+        }
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        letters.forEach(addSubview)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        for (index, letter) in letters.enumerated() {
+            letter.frame = CGRect(x: 0, y: CGFloat(index) * bounds.height / 2, width: bounds.width, height: bounds.height / 2)
+        }
     }
 }
 
@@ -176,7 +208,7 @@ final class InkWalkSign: UIControl, InkFading {
         ripple.opacity = 0
         layer.addSublayer(ripple)
         isAccessibilityElement = true
-        accessibilityLabel = "\(EmakiWords.day(walk.start)), \(distance)" + (walk.isReleased ? ", released" : "")
+        accessibilityLabel = "\(EmakiWords.day(walk.start)), \(distance)" + (walk.isReleased ? ", released" : "") + (place.turning.map { ", \($0.name)" } ?? "")
         // Spoken in full, also where there was no room to write it.
         accessibilityValue = walk.intention
         accessibilityIdentifier = "ink_walk_\(walk.id.uuidString.prefix(8))"

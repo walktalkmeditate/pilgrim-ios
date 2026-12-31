@@ -76,7 +76,7 @@ final class InkVoices: ObservableObject {
     }
 
     /// Enough to remember it by, and never half a word.
-    static func beginning(of text: String) -> String {
+    nonisolated static func beginning(of text: String) -> String {
         let most = 160
         guard text.count > most else { return text }
         let cut = text.prefix(most), end = cut.lastIndex { $0.isWhitespace } ?? cut.endIndex

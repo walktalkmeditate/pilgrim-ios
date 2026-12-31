@@ -86,6 +86,9 @@ struct UserPreferences {
     static let inkEnabled = UserPreference.Required<Bool>(key: "inkEnabled", defaultValue: false)
     /// The Journal invites to Ink once.
     static let inkInvited = UserPreference.Required<Bool>(key: "inkInvited", defaultValue: false)
+    /// Whether they ever sent the walker off, and how often they were told that they can.
+    static let inkStrolled = UserPreference.Required<Bool>(key: "inkStrolled", defaultValue: false)
+    static let inkStrollHints = UserPreference.Required<Int>(key: "inkStrollHints", defaultValue: 0)
     static let appearanceMode = UserPreference.Required<String>(key: "appearanceMode", defaultValue: "system")
 
     /// UUID string → archivedAt (epoch seconds). Stores walks the user has
