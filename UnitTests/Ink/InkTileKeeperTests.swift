@@ -176,4 +176,30 @@ final class InkTileKeeperTests: XCTestCase {
         XCTAssertNil(InkHomeLink.walk(in: InkHomeLink.path))
         XCTAssertNil(InkHomeLink.walk(in: try XCTUnwrap(URL(string: "https://honor.pilgrimapp.org/walk/\(walk)"))))
     }
+
+    private func paintWide(_ url: URL) throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        try shelf.keep(UIGraphicsImageRenderer(size: CGSize(width: 1000, height: 431), format: format).jpegData(withCompressionQuality: 0.8) { $0.fill(CGRect(x: 0, y: 0, width: 1000, height: 431)) }, at: url)
+    }
+
+    /// The system shows gray for a picture that is larger than the tile. On an iPhone SE that is 710 pixels, and on the watch far less.
+    func testNoPictureIsLargerThanTheTile() throws {
+        let url = try XCTUnwrap(shelf.scene(.home, isMisty: false, "light", .noon, of: 7))
+        try paintWide(url)
+        let small = try XCTUnwrap(InkTileView.image(at: url, upTo: 710)?.cgImage), whole = try XCTUnwrap(InkTileView.image(at: url, upTo: 1110)?.cgImage)
+        XCTAssertEqual([small.width, small.height], [710, 306])
+        XCTAssertEqual([whole.width, whole.height], [1000, 431])
+        XCTAssertNil(InkTileView.image(at: url.appendingPathExtension("gone"), upTo: 710))
+    }
+
+    /// The system first asks how large a tile without any width is.
+    func testAPictureIsAsLargeAsItIsSeenInTheEnd() throws {
+        let url = try XCTUnwrap(shelf.scene(.home, isMisty: false, "light", .noon, of: 7)), pictures = InkTileView.Pictures()
+        try paintWide(url)
+        XCTAssertNil(pictures(url, upTo: 0))
+        XCTAssertEqual(pictures(url, upTo: 20)?.cgImage?.width, 20)
+        XCTAssertEqual(pictures(url, upTo: 710)?.cgImage?.width, 710)
+        XCTAssertTrue(pictures(url, upTo: 710) === pictures(url, upTo: 710), "and is read only once")
+    }
 }

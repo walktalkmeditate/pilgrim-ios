@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import UIKit
 
@@ -19,7 +20,17 @@ struct InkTileView: View {
         return paper != "light" || (shelf.light(of: tile.scene.kind, paper, closestTo: tile.light, of: walk) ?? tile.light).sun < -6
     }
 
+    /// No wider than it is seen. The system shows gray for a picture that is larger than the tile, as the scenes are on an iPhone SE and on
+    /// the watch.
+    static func image(at url: URL, upTo wide: Int) -> UIImage? {
+        guard let file = CGImageSourceCreateWithURL(url as CFURL, nil), let size = CGImageSourceCopyPropertiesAtIndex(file, 0, nil) as? [CFString: Any] else { return nil }
+        guard let width = size[kCGImagePropertyPixelWidth] as? Int, width > wide else { return UIImage(contentsOfFile: url.path) }
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: wide] as CFDictionary
+        return CGImageSourceCreateThumbnailAtIndex(file, 0, options).map { UIImage(cgImage: $0) }
+    }
+
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var sharpness
     @Environment(\.isLuminanceReduced) private var isDim
     @Environment(\.accessibilityReduceMotion) private var isCalm
 
@@ -39,14 +50,16 @@ struct InkTileView: View {
     private var isStill: Bool { isDim || isCalm }
 
     /// The same picture is needed in several places, and a widget has little memory. One tile asks for each only once.
-    private final class Pictures {
-        private var all: [URL: UIImage] = [:], night: Bool?
+    final class Pictures {
+        private var all: [URL: (wide: Int, image: UIImage?)] = [:], night: Bool?
 
-        func callAsFunction(_ url: URL?) -> UIImage? {
-            guard let url else { return nil }
-            if let image = all[url] { return image }
-            all[url] = UIImage(contentsOfFile: url.path)
-            return all[url]
+        /// The system measures first, with a tile that has no width yet or hardly any. What was read for that is too small afterwards.
+        func callAsFunction(_ url: URL?, upTo wide: CGFloat) -> UIImage? {
+            guard let url, wide >= 1 else { return nil }
+            if let known = all[url], known.wide >= Int(wide) { return known.image }
+            let image = InkTileView.image(at: url, upTo: Int(wide))
+            all[url] = (Int(wide), image)
+            return image
         }
 
         func isNight(_ look: () -> Bool) -> Bool {
@@ -117,7 +130,7 @@ struct InkTileView: View {
 
     @ViewBuilder
     private func picture(_ url: URL?, _ scale: CGFloat) -> some View {
-        if let image = pictures(url) {
+        if let image = pictures(url, upTo: 1000 * scale * sharpness) {
             Image(uiImage: image).resizable().frame(width: 1000 * scale, height: 431 * scale)
         } else {
             Rectangle().fill(isDarkPicture ? Color(red: 0.17, green: 0.24, blue: 0.33) : Color(red: 0.95, green: 0.94, blue: 0.91)).frame(width: 1000 * scale, height: 431 * scale)
@@ -142,7 +155,7 @@ struct InkTileView: View {
         // 420 by 320, for an animal of 200 whose feet are at (210, 290).
         let tall: CGFloat = switch visitor { case .hare: 66; case .fox: 86; case .deer: 132; case .crane: 120 }, k = tall / 200 * scale
         return Group {
-            if let image = pictures(shelf.visitor(visitor, isNight: isDarkPicture)) { Image(uiImage: image).resizable() }
+            if let image = pictures(shelf.visitor(visitor, isNight: isDarkPicture), upTo: 1000 * scale * sharpness) { Image(uiImage: image).resizable() }
         }
         .frame(width: 420 * k, height: 320 * k)
         .position(x: 640 * scale, y: 322 * scale - 130 * k)
@@ -190,7 +203,7 @@ struct InkTileView: View {
     private func figure(_ pose: InkHomeShelf.Pose, at x: Double, _ scale: CGFloat) -> some View {
         let k = 122 / 240 * scale
         return Group {
-            if let image = pictures(shelf.pose(pose, paper, isNight: isNightPicture)) { Image(uiImage: image).resizable() }
+            if let image = pictures(shelf.pose(pose, paper, isNight: isNightPicture), upTo: 1000 * scale * sharpness) { Image(uiImage: image).resizable() }
         }
         .frame(width: 280 * k, height: 320 * k)
         .position(x: x * scale + 6 * k, y: (InkTile.trail(at: x, tile.scene.kind) + 4) * scale - 138 * k)
