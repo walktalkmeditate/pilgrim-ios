@@ -3,13 +3,15 @@ import UIKit
 
 /// Dusk on the land, and a word that lights the walks it was said on.
 @MainActor
-final class InkAsker: NSObject, UITextFieldDelegate {
+final class InkAsker: NSObject, UITextFieldDelegate, UIGestureRecognizerDelegate {
     private unowned let land: InkLandController
     private(set) var isDusk = false
     private(set) var lights: [InkAsking.Light] = []
     private(set) var asking: InkAsking?
     /// Over the land and under what is lit, what is lit, and what does not move with the land.
     let dusk = UIView(), lamps = InkGlass(), front = InkAskFront()
+    /// On a small screen the keyboard covers the lantern, and whoever touches the land wants to see it.
+    let touch = UILongPressGestureRecognizer()
     private var asked = "", typing: Task<Void, Never>?, reading: Task<Void, Never>?
 
     /// What was written down of the recordings of every walk, and the words that come back in them.
@@ -24,6 +26,8 @@ final class InkAsker: NSObject, UITextFieldDelegate {
         front.alpha = 0
         front.isHidden = true
         front.field.delegate = self
+        (touch.minimumPressDuration, touch.cancelsTouchesInView, touch.delegate) = (0, false, self)
+        touch.addTarget(self, action: #selector(landTouched))
         front.field.addAction(UIAction { [weak self] _ in self?.typed() }, for: .editingChanged)
         front.onward.addAction(UIAction { [weak self] _ in self?.goOn() }, for: .touchUpInside)
         front.onWord = { [weak self] word in
@@ -31,6 +35,11 @@ final class InkAsker: NSObject, UITextFieldDelegate {
             self?.ask(word)
         }
     }
+
+    @objc private func landTouched() { if touch.state == .began { front.field.resignFirstResponder() } }
+
+    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool { front.field.isFirstResponder }
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
     // MARK: - Dusk and day
 

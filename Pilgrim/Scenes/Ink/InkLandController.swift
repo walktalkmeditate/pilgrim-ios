@@ -103,6 +103,7 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
             if stroller.stroll == nil { stroller.begin() } else { stroller.stop() }
         }
         scroll.addGestureRecognizer(stroller.hold)
+        scroll.addGestureRecognizer(asker.touch)
         asker.front.frame = view.bounds
         asker.front.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(asker.front)
