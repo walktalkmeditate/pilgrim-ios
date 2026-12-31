@@ -221,10 +221,10 @@ final class ActiveWalkHonorTests: XCTestCase {
 
         // Re-boot a live second engine on the same view model. `stop()` left
         // `mode`/`way` untouched and `honorEngine` nil, so the guard on
-        // `startHonorEngineIfNeeded()` passes; `resume()` puts the builder
-        // back in `.recording` (valid from `.ready`) so the new engine's
+        // `startHonorEngineIfNeeded()` passes, and the builder goes back
+        // to `.recording` (valid from `.ready`) so the new engine's
         // pause gate isn't shut before it can start a voice.
-        vm.resume()
+        vm.builder.setStatus(.recording)
         vm.startHonorEngineIfNeeded()
         settleCombineSchedulers()
         drive(fix(lon: 0, seconds: 0))

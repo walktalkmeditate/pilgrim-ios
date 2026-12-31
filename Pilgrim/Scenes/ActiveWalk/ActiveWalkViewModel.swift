@@ -387,10 +387,6 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
         WalkActivityManager.shared.start(walkStartDate: Date(), intention: intention)
     }
 
-    func resume() {
-        builder.setStatus(.recording)
-    }
-
     func stop() {
         teardownSeek()
         // A reply still recording here keeps its origin through teardown, and
