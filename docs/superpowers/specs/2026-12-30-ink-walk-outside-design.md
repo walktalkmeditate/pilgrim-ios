@@ -19,7 +19,7 @@ buttons on it, no sound, no vibration. With Ink off everything outside the app s
 | Length | One scene is one kilometer, or one mile for those who measure in miles. Where the walker stands in it is how much of it they have walked |
 | Moving | With each update they take a few steps, for at most two seconds. Between updates everything is still. Updates come as they do today, after 15 meters or 15 seconds, so the scroll costs no more of them |
 | Rolling on | At the end of a scene the scroll rolls on to the next. Mist lies at both edges of every scene, so no seam is seen |
-| Scenes | The house to begin with. Then hills with a tree in the season's colors, the water of this moon, pines, a stone lantern. Never the same one twice in a row. Season and snow as on Path |
+| Scenes | The house to begin with. Then hills with a tree in the season's colors, a still lake, pines, a stone lantern. Not the walker's own lakes: anybody can see a locked screen Never the same one twice in a row. Season and snow as on Path |
 | The moon | Tonight's, in its place in the sky, as on the widget |
 | Words | Time and distance, small, at the upper left. On an Honor walk and a Seek also what stands there today ("~0.5 mi to go", "close") |
 
@@ -37,9 +37,9 @@ scene goes over into it. Phones that are set to dark keep their dark paper all d
 
 ## 4. Somebody by the trail
 
-Once on a walk, never before the second scene, an animal waits beside the trail: hare, fox, crane, deer. Which one and where comes from the
+Once on a walk, in its second or third scene, an animal waits beside the trail: hare, fox, crane, deer. Which one and where comes from the
 walk itself, so it is the same if the tile is made again. It is gone in the next scene. Nothing tells of it, neither the app nor a screen reader, and
-nobody can collect them. A walk of one scene has none.
+nobody can collect them. A short walk may have none.
 
 ## 5. Coming home
 

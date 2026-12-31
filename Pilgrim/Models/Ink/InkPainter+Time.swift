@@ -35,7 +35,7 @@ extension InkPainter {
 
 extension EmakiStage {
     /// A small house under a deep roof, with the door open and light in it.
-    fileprivate func paintHouse(x: Double, y: Double, height h: Double, isNight: Bool) {
+    func paintHouse(x: Double, y: Double, height h: Double, isNight: Bool) {
         let box = EmakiCanvas.Box(x0: x - h * 1.3, y0: y - h * 1.6, x1: x + h * 1.3, y1: y + h * 0.4)
         func at(_ u: Double, _ v: Double) -> CGPoint { CGPoint(x + u * h, y - v * h) }
         func rect(_ u: Double, _ v: Double, _ width: Double, _ height: Double) -> CGRect {
