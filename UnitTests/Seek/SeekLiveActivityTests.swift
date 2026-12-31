@@ -168,6 +168,24 @@ final class SeekLiveActivityTests: XCTestCase {
         ))
     }
 
+    func testTheScrollLeavesTimeForTheSteps() {
+        func isPushed(after seconds: TimeInterval, isScroll: Bool) -> Bool {
+            WalkActivityManager.shouldPush(movedMeters: 40, flagsChanged: true, seekGlanceChanged: true, honorGlanceChanged: true, secondsSinceLastPush: seconds, isScroll: isScroll)
+        }
+        XCTAssertFalse(isPushed(after: 2, isScroll: true))
+        XCTAssertTrue(isPushed(after: 3, isScroll: true))
+        XCTAssertTrue(isPushed(after: 0, isScroll: false), "the tile without Ink is as quick as before")
+    }
+
+    func testOnALongDayAnotherTileFollows() {
+        let hour: TimeInterval = 3600
+        XCTAssertFalse(WalkActivityManager.shouldRenew(age: 3 * hour, isAlive: true, isUnwanted: false))
+        XCTAssertTrue(WalkActivityManager.shouldRenew(age: 5 * hour, isAlive: true, isUnwanted: false))
+        XCTAssertTrue(WalkActivityManager.shouldRenew(age: 9 * hour, isAlive: false, isUnwanted: false), "the system has ended it")
+        XCTAssertFalse(WalkActivityManager.shouldRenew(age: 2 * hour, isAlive: false, isUnwanted: false), "somebody else has")
+        XCTAssertFalse(WalkActivityManager.shouldRenew(age: 9 * hour, isAlive: false, isUnwanted: true))
+    }
+
     func testGlanceEqualityMatchesGatingExpectations() {
         let a = SeekGlanceState(distanceBucketMeters: 400, directionHint: .ahead, isComplete: false)
         let sameAsA = SeekGlanceState(distanceBucketMeters: 400, directionHint: .ahead, isComplete: false)

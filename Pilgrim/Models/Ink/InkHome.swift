@@ -268,6 +268,39 @@ final class InkHomeShelf: @unchecked Sendable {
     /// The moon as it lies on water.
     var mirror: URL? { url("mirror.png", in: "Figures") }
 
+    // MARK: - The scroll of a walk
+
+    /// The walker's pictures on the scroll.
+    enum Pose: Hashable, Sendable {
+        case standing, step(Int), sitting, greeting
+
+        static let all: [Pose] = [.standing] + (0..<8).map { .step($0) } + [.sitting, .greeting]
+        var name: String { if case .step(let number) = self { "step\(number)" } else { "\(self)" } }
+    }
+
+    func pose(_ pose: Pose, _ paper: String, isNight: Bool) -> URL? { url("walk-\(pose.name)_\(paper)_\(isNight ? "night" : "day").png", in: "Figures") }
+    func visitor(_ visitor: InkTile.Visitor, isNight: Bool) -> URL? { url("\(visitor.rawValue)_\(isNight ? "night" : "day").png", in: "Figures") }
+
+    func scene(_ kind: InkTile.Kind, isMisty: Bool, _ paper: String, _ light: InkHomeLight, of walk: Int) -> URL? {
+        url("\(walk)_\(kind.rawValue)\(isMisty ? "-mist" : "")_\(paper)_\(light.rawValue).jpg", in: "Walk")
+    }
+
+    /// The scene in this light, or in the closest one that is painted.
+    func scene(_ kind: InkTile.Kind, isMisty: Bool, _ paper: String, closestTo light: InkHomeLight, of walk: Int) -> URL? {
+        self.light(of: kind, isMisty: isMisty, paper, closestTo: light, of: walk).flatMap { scene(kind, isMisty: isMisty, paper, $0, of: walk) }
+    }
+
+    func light(of kind: InkTile.Kind, isMisty: Bool = false, _ paper: String, closestTo light: InkHomeLight, of walk: Int) -> InkHomeLight? {
+        let painted = InkHomeLight.allCases.filter { scene(kind, isMisty: isMisty, paper, $0, of: walk).map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
+        return InkHomeLight.closest(to: light.sun, of: Set(painted))
+    }
+
+    /// Only the pictures of these walks stay.
+    func tidyScenes(keeping walks: Set<Int>) {
+        guard let place = folder?.appending(path: "Walk"), let names = try? FileManager.default.contentsOfDirectory(atPath: place.path) else { return }
+        for name in names where !walks.contains(where: { name.hasPrefix("\($0)_") }) { remove(place.appending(path: name)) }
+    }
+
     func lights(_ size: InkHomeSize, _ paper: String, land: String) -> Set<InkHomeLight> {
         Set(InkHomeLight.allCases.filter { picture(size, paper, $0, land: land).map { FileManager.default.fileExists(atPath: $0.path) } ?? false })
     }
@@ -354,4 +387,6 @@ extension Notification.Name {
 enum InkHomeLink {
     static let path = URL(string: "pilgrim-home://path")!
     static func isPath(_ url: URL) -> Bool { url.scheme == path.scheme }
+    static func walk(_ walk: UUID) -> URL { URL(string: "pilgrim-home://walk/\(walk.uuidString)") ?? path }
+    static func walk(in url: URL) -> UUID? { isPath(url) && url.host() == "walk" ? UUID(uuidString: url.lastPathComponent) : nil }
 }

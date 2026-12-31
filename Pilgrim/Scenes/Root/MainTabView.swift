@@ -195,13 +195,28 @@ struct MainTabView: View {
 
     /// A touch on the widget. During a walk the walk is what one sees, and nothing opens over it.
     private func openFromHome() {
-        let walk = InkHomeShelf.standard.wished
-        guard PilgrimApp.isHomePending || walk != nil else { return }
+        let walk = InkHomeShelf.standard.wished, begins = WalkIntent.take()
+        guard PilgrimApp.isHomePending || walk != nil || begins else { return }
         PilgrimApp.isHomePending = false
         InkHomeShelf.standard.wished = nil
         guard coordinator.activeWalkViewModel == nil else { return }
         selectedTab = .path
-        if isInk { keeper.world.remember(walk) }
+        if walk != nil { WalkActivityManager.shared.welcomeBack() }
+        if begins {
+            Task { await beginWhenNothingIsOpen() }
+        } else if isInk {
+            keeper.world.remember(walk)
+        }
+    }
+
+    /// A walk cannot come up over a sheet, and would then go on behind it unseen. What closes by itself is given a moment, and over anything
+    /// else no walk begins.
+    private func beginWhenNothingIsOpen() async {
+        for _ in 0..<8 {
+            let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+            if let window, window.rootViewController?.presentedViewController == nil, !isLandCovered { return coordinator.startWalk() }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
     }
 
     /// Mid-walk the coordinator refuses and says so with a toast, so the tab
