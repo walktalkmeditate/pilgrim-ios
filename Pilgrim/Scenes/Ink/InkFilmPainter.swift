@@ -125,7 +125,7 @@ enum InkFilmWriter {
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: wide, kCVPixelBufferHeightKey as String: tall
         ])
         writer.add(input)
-        guard writer.startWriting() else { throw writer.error ?? Failure.couldNotWrite }
+        guard let sheet = sheet(), writer.startWriting() else { throw writer.error ?? Failure.couldNotWrite }
         writer.startSession(atSourceTime: .zero)
         let count = Int((seconds * Double(InkFilm.rate)).rounded())
         do {
@@ -136,7 +136,7 @@ enum InkFilmWriter {
                 }
                 try Task.checkCancellation()
                 try autoreleasepool {
-                    guard let pool = adaptor.pixelBufferPool, let buffer = frame(painter, Double(number) / Double(InkFilm.rate), pool),
+                    guard let pool = adaptor.pixelBufferPool, let buffer = frame(painter, Double(number) / Double(InkFilm.rate), on: sheet, pool),
                           adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(number), timescale: CMTimeScale(InkFilm.rate)))
                     else { throw writer.error ?? Failure.couldNotWrite }
                 }
@@ -152,20 +152,29 @@ enum InkFilmWriter {
         guard writer.status == .completed else { throw writer.error ?? Failure.couldNotWrite }
     }
 
-    private static func frame(_ painter: InkFilmPainter, _ time: Double, _ pool: CVPixelBufferPool) -> CVPixelBuffer? {
-        var made: CVPixelBuffer?
-        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
-        guard let buffer = made, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        CVPixelBufferLockBaseAddress(buffer, [])
-        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-        guard let context = CGContext(
-            data: CVPixelBufferGetBaseAddress(buffer), width: InkFilm.wide, height: InkFilm.tall, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+    /// Each picture is painted in memory of its own and then copied. That of the encoder is very slow to read on a phone, and
+    /// whatever is painted over something else reads it: on an iPhone SE one picture took 400 ms there, and takes 5 here.
+    private static func sheet() -> CGContext? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
+            data: nil, width: InkFilm.wide, height: InkFilm.tall, bitsPerComponent: 8, bytesPerRow: InkFilm.wide * 4,
             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
         context.translateBy(x: 0, y: CGFloat(InkFilm.tall))
         context.scaleBy(x: 1, y: -1)
-        UIGraphicsPushContext(context)
+        return context
+    }
+
+    private static func frame(_ painter: InkFilmPainter, _ time: Double, on sheet: CGContext, _ pool: CVPixelBufferPool) -> CVPixelBuffer? {
+        UIGraphicsPushContext(sheet)
         painter.draw(at: time, in: CGSize(width: InkFilm.wide, height: InkFilm.tall))
         UIGraphicsPopContext()
+        var made: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
+        guard let buffer = made, let painted = sheet.data else { return nil }
+        CVPixelBufferLockBaseAddress(buffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+        guard let place = CVPixelBufferGetBaseAddress(buffer) else { return nil }
+        let row = CVPixelBufferGetBytesPerRow(buffer)
+        for line in 0..<InkFilm.tall { memcpy(place + line * row, painted + line * sheet.bytesPerRow, InkFilm.wide * 4) }
         return buffer
     }
 }
