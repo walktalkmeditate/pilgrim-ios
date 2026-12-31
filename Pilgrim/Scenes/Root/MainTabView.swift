@@ -201,10 +201,21 @@ struct MainTabView: View {
         InkHomeShelf.standard.wished = nil
         guard coordinator.activeWalkViewModel == nil else { return }
         selectedTab = .path
-        if begins, !isLandCovered {
-            coordinator.startWalk()
+        if walk != nil { WalkActivityManager.shared.welcomeBack() }
+        if begins {
+            Task { await beginWhenNothingIsOpen() }
         } else if isInk {
             keeper.world.remember(walk)
+        }
+    }
+
+    /// A walk cannot come up over a sheet, and would then go on behind it unseen. What closes by itself is given a moment, and over anything
+    /// else no walk begins.
+    private func beginWhenNothingIsOpen() async {
+        for _ in 0..<8 {
+            let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+            if let window, window.rootViewController?.presentedViewController == nil, !isLandCovered { return coordinator.startWalk() }
+            try? await Task.sleep(for: .milliseconds(250))
         }
     }
 

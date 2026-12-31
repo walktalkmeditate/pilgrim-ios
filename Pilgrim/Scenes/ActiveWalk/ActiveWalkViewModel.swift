@@ -406,7 +406,7 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
         sessionGuard?.stop()
         finalizeMeditation()
         soundManagement.onWalkEnd()
-        WalkActivityManager.shared.finish()
+        WalkActivityManager.shared.finish(distanceMeters: rawDistanceMeters)
         builder.setStatus(.ready)
     }
 

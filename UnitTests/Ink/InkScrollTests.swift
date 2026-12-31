@@ -142,6 +142,9 @@ final class InkScrollTests: XCTestCase {
         XCTAssertGreaterThan(near.x, far.x)
         XCTAssertEqual(near.turn, far.turn, "a kilometer that ends meanwhile does not roll the gate away")
         XCTAssertEqual([off.x, off.figure == .standing ? 1 : 0], [near.x, 1])
+        var early = InkScroll(seed: 7, isImperial: false)
+        let before = early.next(numbers(1400) { $0.honor = honor(2000) }), lost = early.next(numbers(1600) { $0.honor = honor(2000, isOnWay: false) })
+        XCTAssertEqual([lost.x, lost.figure == .standing ? 1 : 0], [before.x, 1], "nor do they slide on in any other scene")
         let there = scroll.next(numbers(5000) { $0.honor = honor(0, isArrived: true) })
         XCTAssertEqual(there.x, InkTile.gate)
         XCTAssertEqual(scroll.next(numbers(5300) { $0.honor = honor(0, isArrived: true) }).scene.kind, .gate)
@@ -273,7 +276,7 @@ final class InkScrollTests: XCTestCase {
             Walk(name: "miles, deaf for a while", seed: 41, isImperial: true, steps: steps(9000, by: 70).filter { !(3000...5600).contains($0.meters) }),
             Walk(name: "honor, off the way once, and on after the end", seed: 77, isImperial: false, steps: steps(5600, by: 50) {
                 $0.toEnd = max(0, Int((4200 - $0.meters) / 100) * 100)
-                $0.isOnWay = !(3700...3850).contains($0.meters)
+                $0.isOnWay = !(3700...3850).contains($0.meters) && !(1500...1700).contains($0.meters)
                 $0.isArrived = $0.meters >= 4200
                 $0.isMeditating = (3900...4000).contains($0.meters)
             }),

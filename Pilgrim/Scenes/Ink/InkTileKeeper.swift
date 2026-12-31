@@ -20,7 +20,8 @@ final class InkTileKeeper {
     private var place: CLLocationCoordinate2D?
     private var last: InkTile?
     private var work: Task<Void, Never>?
-    private var ordered: (pictures: [Picture], light: InkHomeLight?) = ([], nil)
+    /// All that this kind of walk may come to. In every light it is painted again, after what is needed first.
+    private var needed: [Picture] = []
 
     init(
         walk: Int, isImperial: Bool, shelf: InkHomeShelf = .standard, now: @escaping () -> Date = Date.init,
@@ -42,7 +43,8 @@ final class InkTileKeeper {
         case .honor: [.init(.gate)]
         case .seek: [.init(.clearing), .init(.clearing, isMisty: true)]
         }
-        order(([.home, .tree, .water, .pines, .lantern] as [InkTile.Kind]).map { .init($0) } + special, light: light)
+        needed = ([.home, .tree, .water, .pines, .lantern] as [InkTile.Kind]).map { .init($0) } + special
+        order(needed, light: light)
     }
 
     /// What the next update shows.
@@ -51,7 +53,7 @@ final class InkTileKeeper {
         let tile = scroll.next(.init(meters: meters, isMeditating: isMeditating, isSpeaking: isSpeaking, seek: seek, honor: honor, sun: sun))
         // When nothing may be painted now, it is still missing with the next update.
         if tile.light != last?.light || tile.scene.kind != last?.scene.kind || tile.coming.kind != last?.coming.kind,
-           order([.init(tile.scene.kind), .init(tile.coming.kind), .init(.water)] + ([tile.scene.kind, tile.coming.kind].contains(.clearing) ? [.init(.clearing, isMisty: true)] : []) + [.init(.home)], light: tile.light) {
+           order([.init(tile.scene.kind), .init(tile.coming.kind), .init(.water)] + ([tile.scene.kind, tile.coming.kind].contains(.clearing) ? [.init(.clearing, isMisty: true)] : []) + [.init(.home)] + needed, light: tile.light) {
             last = tile
         }
         return tile
@@ -74,8 +76,10 @@ final class InkTileKeeper {
     // MARK: - The hour
 
     private var sun: Double {
-        guard let place else { return EmakiAlmanac.sunByClock(at: now()) }
-        return SolarHorizon.solarAltitude(date: now(), latitude: place.latitude, longitude: place.longitude)
+        // Before the phone knows where it is, the last walk's place is closer to the truth than the clock.
+        let note = shelf.note
+        guard let latitude = place?.latitude ?? note.latitude, let longitude = place?.longitude ?? note.longitude else { return EmakiAlmanac.sunByClock(at: now()) }
+        return SolarHorizon.solarAltitude(date: now(), latitude: latitude, longitude: longitude)
     }
 
     private var light: InkHomeLight { InkHomeLight.closest(to: sun) ?? .day }
@@ -88,13 +92,11 @@ final class InkTileKeeper {
         init(_ kind: InkTile.Kind, isMisty: Bool = false) { (self.kind, self.isMisty) = (kind, isMisty) }
     }
 
-    /// The first one matters most. What was ordered before in the same light comes after it, and in another light it is let go. False when
-    /// nothing may be painted now.
+    /// The first one matters most, and what is there already is not painted twice. What was ordered before is let go. False when nothing may be
+    /// painted now, and then whatever is being painted goes on.
     @discardableResult
     private func order(_ pictures: [Picture], light: InkHomeLight) -> Bool {
         guard shelf.folder != nil, !isSaving() else { return false }
-        let pictures = pictures + (light == ordered.light ? ordered.pictures.filter { !pictures.contains($0) } : [])
-        ordered = (pictures, light)
         let note = shelf.note, papers = note.paper == note.darkPaper ? [note.paper] : [note.paper, note.darkPaper], date = now()
         let isSouthern = place.map { $0.latitude < 0 } ?? note.isSouthern, phase = LunarPhase.current(date: date)
         let moon = InkToday.Moon(lit: phase.illumination, isRightSide: phase.isWaxing != isSouthern), day = EmakiAlmanac.dayOfYear(LunationCalendar.lunation(containing: date), isSouthern: isSouthern)

@@ -11,6 +11,7 @@ struct InkTileView: View {
     private let shelf: InkHomeShelf
     private let note: InkHomeNote
     private let isNight: Bool
+    private let pictures = Pictures()
 
     /// Whether what is seen of it is dark, for the words on it. That is a question of what has been painted.
     static func isDark(_ tile: InkTile, of walk: Int, isPhoneDark: Bool, shelf: InkHomeShelf = .standard) -> Bool {
@@ -33,9 +34,28 @@ struct InkTileView: View {
     private var paper: String { isNight || scheme == .dark ? note.darkPaper : note.paper }
     private var light: InkHomeLight { isNight ? .night : tile.light }
     /// The walker stands in the light of the picture, which may be older than the hour.
-    private var isNightPicture: Bool { (shelf.light(of: tile.scene.kind, paper, closestTo: light, of: walk) ?? light).sun < -6 }
+    private var isNightPicture: Bool { pictures.isNight { (shelf.light(of: tile.scene.kind, paper, closestTo: light, of: walk) ?? light).sun < -6 } }
     private var isDarkPicture: Bool { paper != "light" || isNightPicture }
     private var isStill: Bool { isDim || isCalm }
+
+    /// The same picture is needed in several places, and a widget has little memory. One tile asks for each only once.
+    private final class Pictures {
+        private var all: [URL: UIImage] = [:], night: Bool?
+
+        func callAsFunction(_ url: URL?) -> UIImage? {
+            guard let url else { return nil }
+            if let image = all[url] { return image }
+            all[url] = UIImage(contentsOfFile: url.path)
+            return all[url]
+        }
+
+        func isNight(_ look: () -> Bool) -> Bool {
+            if let night { return night }
+            let found = look()
+            night = found
+            return found
+        }
+    }
 
     var body: some View {
         GeometryReader { room in
@@ -97,7 +117,7 @@ struct InkTileView: View {
 
     @ViewBuilder
     private func picture(_ url: URL?, _ scale: CGFloat) -> some View {
-        if let image = url.flatMap({ UIImage(contentsOfFile: $0.path) }) {
+        if let image = pictures(url) {
             Image(uiImage: image).resizable().frame(width: 1000 * scale, height: 431 * scale)
         } else {
             Rectangle().fill(isDarkPicture ? Color(red: 0.17, green: 0.24, blue: 0.33) : Color(red: 0.95, green: 0.94, blue: 0.91)).frame(width: 1000 * scale, height: 431 * scale)
@@ -122,7 +142,7 @@ struct InkTileView: View {
         // 420 by 320, for an animal of 200 whose feet are at (210, 290).
         let tall: CGFloat = switch visitor { case .hare: 66; case .fox: 86; case .deer: 132; case .crane: 120 }, k = tall / 200 * scale
         return Group {
-            if let image = shelf.visitor(visitor, isNight: isDarkPicture).flatMap({ UIImage(contentsOfFile: $0.path) }) { Image(uiImage: image).resizable() }
+            if let image = pictures(shelf.visitor(visitor, isNight: isDarkPicture)) { Image(uiImage: image).resizable() }
         }
         .frame(width: 420 * k, height: 320 * k)
         .position(x: 640 * scale, y: 322 * scale - 130 * k)
@@ -170,7 +190,7 @@ struct InkTileView: View {
     private func figure(_ pose: InkHomeShelf.Pose, at x: Double, _ scale: CGFloat) -> some View {
         let k = 122 / 240 * scale
         return Group {
-            if let image = shelf.pose(pose, paper, isNight: isNightPicture).flatMap({ UIImage(contentsOfFile: $0.path) }) { Image(uiImage: image).resizable() }
+            if let image = pictures(shelf.pose(pose, paper, isNight: isNightPicture)) { Image(uiImage: image).resizable() }
         }
         .frame(width: 280 * k, height: 320 * k)
         .position(x: x * scale + 6 * k, y: (InkTile.trail(at: x, tile.scene.kind) + 4) * scale - 138 * k)

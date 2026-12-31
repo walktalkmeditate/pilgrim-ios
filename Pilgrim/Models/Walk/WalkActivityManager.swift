@@ -36,6 +36,7 @@ final class WalkActivityManager {
     private var watching: Task<Void, Never>?
     /// With Ink on: the walk as a picture scroll.
     private var scroller: InkTileKeeper?
+    private var wakefulness = UIBackgroundTaskIdentifier.invalid
     private var waiting: Task<Void, Never>?, homeward: Task<Void, Never>?
 
     private init() {
@@ -92,7 +93,7 @@ final class WalkActivityManager {
 
         if scroller == nil { prepareScroll(mode: mode, near: place) }
         let scroller = UserPreferences.inkEnabled.value ? scroller : nil
-        end()
+        end(isBeginning: true)
         self.scroller = scroller
 
         let isImperial = UserPreferences.distanceMeasurementType.safeValue == .miles
@@ -221,9 +222,14 @@ final class WalkActivityManager {
     // MARK: - Coming home
 
     /// The walk is over and is being saved. With Ink on the walker goes home, and `arrive` says which walk it was.
-    func finish() {
+    func finish(distanceMeters: Double) {
         dispatchPrecondition(condition: .onQueue(.main))
         guard let activity = currentActivity, let scroller, var state = lastState else { return end() }
+        // Whoever locks the phone at once would otherwise stop the app in the middle of the way home.
+        stayAwake()
+        // The last update is a few seconds old.
+        if let start = state.walkTimerStart { state.activeDurationSeconds = max(state.activeDurationSeconds, Date().timeIntervalSince(start)) }
+        state.distanceMeters = max(state.distanceMeters, distanceMeters)
         (state.walkTimerStart, state.meditationTimerStart, state.talkTimerStart) = (nil, nil, nil)
         (state.isMeditating, state.isRecordingVoice, state.seek, state.honor) = (false, false, nil, nil)
         state.tile = scroller.home()
@@ -251,8 +257,23 @@ final class WalkActivityManager {
             await homeward?.value
             try? await Task.sleep(for: .seconds(Self.steppingTime))
             await activity.end(content, dismissalPolicy: .after(until))
+            await MainActor.run { self.sleep() }
         }
     }
+
+    private func stayAwake() {
+        guard wakefulness == .invalid else { return }
+        wakefulness = UIApplication.shared.beginBackgroundTask { [weak self] in self?.sleep() }
+    }
+
+    private func sleep() {
+        guard wakefulness != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(wakefulness)
+        wakefulness = .invalid
+    }
+
+    /// Somebody touched it, and is with their walk now.
+    func welcomeBack() { forgetFinished() }
 
     /// Pictures go with the tile that showed them.
     private func tidy() {
@@ -276,7 +297,8 @@ final class WalkActivityManager {
         }
     }
 
-    func end() {
+    /// One that came home stays its half hour, unless another walk begins.
+    func end(isBeginning: Bool = false) {
         dispatchPrecondition(condition: .onQueue(.main))
         rest()
 
@@ -286,8 +308,8 @@ final class WalkActivityManager {
         // or was force-quit mid-walk, iOS may still be showing an orphan
         // activity that our in-memory manager has no reference to. Ending
         // all of them guarantees the lock screen is clean.
-        let activities = Activity<WalkActivityAttributes>.activities
-        guard !activities.isEmpty else { return }
+        let activities = Activity<WalkActivityAttributes>.activities.filter { isBeginning || $0.content.state.finished == nil }
+        guard !activities.isEmpty else { return sleep() }
 
         Task {
             for activity in activities {
@@ -308,7 +330,10 @@ final class WalkActivityManager {
                     dismissalPolicy: .immediate
                 )
             }
-            await MainActor.run { self.tidy() }
+            await MainActor.run {
+                self.tidy()
+                self.sleep()
+            }
         }
     }
 

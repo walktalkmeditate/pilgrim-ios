@@ -88,6 +88,27 @@ final class InkTileKeeperTests: XCTestCase {
             "the light it was painted in stays")
     }
 
+    func testAGateIsPaintedInEveryLightBeforeAnybodyComesToIt() async {
+        let keeper = keeper()
+        keeper.prepare(mode: .honor, near: place)
+        await keeper.finish()
+        now += 11 * 3600
+        _ = next(keeper, 300)
+        await keeper.finish()
+        XCTAssertTrue(isThere(.gate, .noon) && isThere(.gate, .night))
+    }
+
+    func testBeforeThePhoneKnowsWhereItIsTheLastWalkSaysHowLateItIs() async throws {
+        // Half past seven in the evening in June, far in the west of its time zone. By the clock it would be night.
+        now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-06-21T17:30:00Z"))
+        (shelf.note.latitude, shelf.note.longitude) = (43, -9)
+        let keeper = keeper()
+        keeper.prepare(mode: .wander, near: nil)
+        await keeper.finish()
+        XCTAssertTrue(brush.scenes.allSatisfy { $0.light == .noon || $0.light == .day }, "\(Set(brush.scenes.map(\.light)))")
+        XCTAssertFalse(brush.scenes.isEmpty)
+    }
+
     func testWhatCouldNotBePaintedIsPaintedLater() async {
         let keeper = keeper()
         keeper.prepare(mode: .wander, near: place)

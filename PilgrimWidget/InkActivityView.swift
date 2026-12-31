@@ -77,7 +77,10 @@ struct InkActivityView: View {
                 .padding(.top, isSmall ? 5 : 10)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(words.doing.rawValue)
+            .accessibilityLabel { written in
+                Text(words.doing.rawValue)
+                written
+            }
     }
 }
 
@@ -125,7 +128,7 @@ extension InkActivityWords {
                     .padding(.horizontal, -12)
                     .padding(.bottom, -14)
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel(doing.rawValue)
+                    .accessibilityLabel(goal.map { "\(doing.rawValue), \($0)" } ?? doing.rawValue)
             }
         } compactLeading: {
             InkActivityHat(doing: doing)
