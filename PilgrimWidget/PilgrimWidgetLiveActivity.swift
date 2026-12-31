@@ -73,10 +73,7 @@ struct PilgrimWidgetLiveActivity: Widget {
 
     @ViewBuilder
     private func compactLeadingView(_ state: WalkActivityAttributes.ContentState) -> some View {
-        if state.isPaused {
-            Image(systemName: "pause.fill")
-                .foregroundColor(.orange)
-        } else if state.isMeditating {
+        if state.isMeditating {
             Image(systemName: "circle.circle")
                 .foregroundColor(Self.moss)
         } else if state.isRecordingVoice {
@@ -133,11 +130,6 @@ struct PilgrimWidgetLiveActivity: Widget {
                 .font(.caption2.monospacedDigit())
                 .foregroundColor(Self.rust)
             }
-            if state.isPaused {
-                Label("Paused", systemImage: "pause.fill")
-                    .font(.caption2)
-                    .foregroundColor(.orange)
-            }
         }
     }
 
@@ -174,7 +166,7 @@ struct PilgrimWidgetLiveActivity: Widget {
                         .foregroundColor(Self.fog)
                 }
 
-                if context.state.isMeditating || context.state.isRecordingVoice || context.state.isPaused {
+                if context.state.isMeditating || context.state.isRecordingVoice {
                     stateIndicator(context.state)
                 }
             }
@@ -265,10 +257,7 @@ struct PilgrimWidgetLiveActivity: Widget {
 
     @ViewBuilder
     private func stateIndicator(_ state: WalkActivityAttributes.ContentState) -> some View {
-        if state.isPaused {
-            Image(systemName: "pause.fill")
-                .foregroundColor(.orange)
-        } else if state.isMeditating {
+        if state.isMeditating {
             Image(systemName: "circle.circle")
                 .foregroundColor(Self.moss)
         } else if state.isRecordingVoice {
@@ -342,7 +331,6 @@ struct PilgrimWidgetLiveActivity: Widget {
         distanceMeters: 4200,
         meditationTimerStart: nil,
         talkTimerStart: nil,
-        isPaused: false,
         isMeditating: false,
         isRecordingVoice: false
     )
@@ -352,7 +340,6 @@ struct PilgrimWidgetLiveActivity: Widget {
         distanceMeters: 1500,
         meditationTimerStart: Date().addingTimeInterval(-480),
         talkTimerStart: nil,
-        isPaused: false,
         isMeditating: true,
         isRecordingVoice: false
     )
@@ -362,7 +349,6 @@ struct PilgrimWidgetLiveActivity: Widget {
         distanceMeters: 2100,
         meditationTimerStart: nil,
         talkTimerStart: Date().addingTimeInterval(-195),
-        isPaused: false,
         isMeditating: false,
         isRecordingVoice: true
     )
@@ -372,7 +358,6 @@ struct PilgrimWidgetLiveActivity: Widget {
         distanceMeters: 1100,
         meditationTimerStart: nil,
         talkTimerStart: nil,
-        isPaused: false,
         isMeditating: false,
         isRecordingVoice: false,
         seek: SeekGlanceState(distanceBucketMeters: 400, directionHint: .ahead, isComplete: false)

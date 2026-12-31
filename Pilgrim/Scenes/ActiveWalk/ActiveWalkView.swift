@@ -40,7 +40,6 @@ struct ActiveWalkView: View {
     @State private var celestialSnapshot: CelestialSnapshot?
     @State private var sheetState: SheetState = .expanded
     @State private var hasInitializedSheetState = false
-    @State private var pauseExpandGeneration = 0
     /// Incremented on walk-start transitions to trigger the sheet's
     /// one-time "wink" hint animation teaching the swipe-to-expand
     /// affordance. Observed by `WalkStatsSheet` via `peekHintTrigger`.
@@ -137,9 +136,7 @@ struct ActiveWalkView: View {
             // the expanded sheet is the user's focus. When minimized, these
             // elements become visible above it.
             // Hit testing is enabled when the sheet is minimized AND the walk
-            // is in an active status (recording or paused). We use
-            // `isActiveStatus` here (not `== .recording`) so that during the
-            // 800ms pause-debounce window, the audio indicators remain tappable.
+            // is on.
             ambientOverlay
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .padding(.bottom, minimizedSheetHeight)
@@ -638,36 +635,18 @@ struct ActiveWalkView: View {
     // MARK: - Status Change Handlers
 
     /// Updates the sheet state in response to walk status changes.
-    /// Pause/autoPause auto-expand is debounced ~800ms to avoid thrashing
-    /// during brief GPS flaps that cause rapid .recording ↔ .autoPaused cycles.
-    /// Fires a soft handoff haptic when the walk first begins (.ready → .recording)
-    /// but not on pause-resume, so GPS flaps don't buzz the wrist every few seconds.
+    /// Fires a soft handoff haptic when the walk begins.
     private func updateSheetStateForStatus(from oldStatus: WalkBuilder.Status, to newStatus: WalkBuilder.Status) {
         switch newStatus {
         case .recording:
-            // Cancel any pending auto-expand from a previous pause
-            pauseExpandGeneration += 1
             sheetState = .minimized
-            // Handoff haptic + peek hint — only on the initial walk-start
-            // transition, not on resume-from-pause or GPS-flap recovery.
             // The peek teaches the swipe-to-expand affordance once per
             // walk start, tied to the same moment as the haptic.
             if oldStatus == .ready || oldStatus == .waiting {
                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                 sheetPeekHintTrigger += 1
             }
-        case .paused, .autoPaused:
-            // Debounce: only auto-expand if the pause persists for 800ms.
-            pauseExpandGeneration += 1
-            let gen = pauseExpandGeneration
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                guard pauseExpandGeneration == gen else { return }
-                // Check status hasn't flipped back to recording in the meantime
-                guard viewModel.status == .paused || viewModel.status == .autoPaused else { return }
-                sheetState = .expanded
-            }
         case .waiting, .ready:
-            pauseExpandGeneration += 1
             sheetState = .expanded
         }
     }

@@ -35,11 +35,7 @@ extension WalkBuilder {
         case ready
         /// indicating that the `WalkBuilder` is recording a walk at the moment
         case recording
-        /// indicating that the `WalkBuilder` was manually paused by the user, data is still supposed to be recorded in the background and the walk might be resumed at any point in time
-        case paused
-        /// indicating that the `WalkBuilder` was paused by the automatic pause detection, it should act as if it was manually paused, which a user should still be able to do in this scenario
-        case autoPaused
-        
+
         /// a localised title for the status
         public var title: String {
             switch self {
@@ -49,10 +45,6 @@ extension WalkBuilder {
                 return LS["WalkBuilder.Status.Ready"]
             case .recording:
                 return LS["WalkBuilder.Status.Recording"]
-            case .paused:
-                return LS["WalkBuilder.Status.Paused"]
-            case .autoPaused:
-                return LS["WalkBuilder.Status.AutoPaused"]
             }
             
         }
@@ -66,19 +58,12 @@ extension WalkBuilder {
                 return .green
             case .recording:
                 return .red
-            case .paused, .autoPaused:
-                return .systemGray
             }
         }
         
-        /// a boolean indicating whether the status is a paused status
-        public var isPausedStatus: Bool {
-            return [.paused, .autoPaused].contains(self)
-        }
-        
-        /// a boolean indicating whether the status is an active status meaning data is recorded while one of these status is the current one
+        /// a boolean indicating whether the status is an active status, meaning that data is recorded
         public var isActiveStatus: Bool {
-            return [.recording, .paused, .autoPaused].contains(self)
+            return self == .recording
         }
     }
     

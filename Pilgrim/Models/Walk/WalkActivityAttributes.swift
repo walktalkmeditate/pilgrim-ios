@@ -13,7 +13,6 @@ struct WalkActivityAttributes: ActivityAttributes {
         var distanceMeters: Double
         var meditationTimerStart: Date?
         var talkTimerStart: Date?
-        var isPaused: Bool
         var isMeditating: Bool
         var isRecordingVoice: Bool
         /// nil for wander walks — the payload and rendering stay identical

@@ -102,25 +102,6 @@ final class RoutePipelineTests: XCTestCase {
         XCTAssertEqual(vm.routeCoordinates.count, 5)
     }
 
-    func testPauseResume_keepsRouteContinuousAndSingleSegment() {
-        let vm = ActiveWalkViewModel()
-        defer { vm.cancel() }
-
-        startRecording(vm)
-        let manager = CLLocationManager()
-        feed(vm, indices: 0..<3, manager: manager)
-
-        vm.builder.setStatus(.paused)
-        feed(vm, indices: 3..<5, manager: manager)
-
-        vm.builder.setStatus(.recording)
-        feed(vm, indices: 5..<6, manager: manager)
-
-        waitUntil(message: "all samples must land") { vm.routeCoordinates.count == 6 }
-        XCTAssertEqual(vm.routeSegments.count, 1, "pause is not an activity boundary")
-        XCTAssertEqual(vm.routeSegments.first?.coordinates.count, 6)
-    }
-
     func testMeditationBoundary_opensSegmentWithSharedBoundaryCoordinate() {
         let vm = ActiveWalkViewModel()
         defer { vm.cancel() }
@@ -142,30 +123,6 @@ final class RoutePipelineTests: XCTestCase {
             vm.routeSegments[1].coordinates.first?.latitude,
             "segments must share the boundary coordinate so the line stays continuous"
         )
-    }
-
-    func testContinueWalkSeed_rebuildsRouteOnce() {
-        let vm = ActiveWalkViewModel()
-        defer { vm.cancel() }
-
-        var fullRebuilds = 0
-        vm._test_onFullRouteRebuild = { fullRebuilds += 1 }
-
-        let routeData = (0..<4).map { index in
-            WalkDataFactory.makeRouteDataSample(
-                timestamp: Self.baseDate.addingTimeInterval(Double(index)),
-                latitude: 48.85 + Double(index) * 0.0001
-            )
-        }
-        let snapshot = WalkDataFactory.makeWalk(routeData: routeData)
-        vm.builder.continueWalk(from: snapshot)
-
-        waitUntil(message: "seeded route must reach the view model") {
-            vm.routeCoordinates.count == 4
-        }
-        XCTAssertEqual(fullRebuilds, 1, "a recovery/continue seed is the one legitimate full rebuild")
-        XCTAssertEqual(vm.locationManagement.recordedSamples.count, 4)
-        XCTAssertEqual(vm.routeSegments.first?.coordinates.count, 4)
     }
 
     // MARK: - Battery tier survives meditation (AF14)

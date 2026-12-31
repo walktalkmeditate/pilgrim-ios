@@ -59,7 +59,7 @@ public class VoiceRecordingManagement: NSObject, WalkBuilderComponent {
 
         builder.resetPublisher
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
+            .sink { [weak self] in
                 guard let self else { return }
                 self.voiceRecordingsRelay.accept([])
                 self.walkUUID = UUID()

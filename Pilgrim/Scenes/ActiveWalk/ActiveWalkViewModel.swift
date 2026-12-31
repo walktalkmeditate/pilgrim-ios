@@ -347,8 +347,7 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
             .sink { [weak self] in self?.currentLocation = $0 }
             .store(in: &cancellables)
 
-        // Full-array route events only: builder reset and recovery/continue
-        // seeding. Per-sample growth arrives through sampleAppendedPublisher
+        // Full-array route events only, such as the builder's reset. Per-sample growth arrives through sampleAppendedPublisher
         // below; when the counts already match, this is an echo of a
         // checkpoint sync (`syncRouteToBuilder`) — skip the O(n) rebuild
         // (AF9/AF46).
@@ -537,19 +536,14 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
 
         let voiceRecordings = builder.voiceRecordingsPublisher
         let startDate = builder.startDatePublisher
-        let pauses = builder.pausesPublisher
 
         Timer.TimerPublisher(interval: 1, runLoop: .main, mode: .common)
             .autoconnect()
-            .combineLatest(startDate, pauses)
-            .combineLatest(voiceRecordings)
+            .combineLatest(startDate, voiceRecordings)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] timerPauses, recordings in
-                guard let self else { return }
-                let (_, start, pauseList) = timerPauses
-                guard let start else { return }
-                let pauseDuration = pauseList.map { $0.duration }.reduce(0, +)
-                let activeDuration = max(0, start.distance(to: Date()) - pauseDuration)
+            .sink { [weak self] _, start, recordings in
+                guard let self, let start else { return }
+                let activeDuration = max(0, start.distance(to: Date()))
                 self.activeDurationSeconds = activeDuration
 
                 self.duration = self.formatTime(activeDuration)
@@ -565,9 +559,6 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
                 self.meditateTime = self.formatTime(meditate)
                 self.walkTime = self.formatTime(walk)
 
-                let isPaused = self.status == .paused || self.status == .autoPaused
-                let walkTimerStart: Date? = isPaused ? nil : start.addingTimeInterval(pauseDuration)
-
                 let previousMeditationDuration = self.meditationIntervals.reduce(0) { $0 + $1.duration }
                 let meditationTimerStart: Date? = self.meditationStartDate?.addingTimeInterval(-previousMeditationDuration)
 
@@ -576,11 +567,10 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
 
                 WalkActivityManager.shared.update(
                     activeDuration: activeDuration,
-                    walkTimerStart: walkTimerStart,
+                    walkTimerStart: start,
                     distanceMeters: self.rawDistanceMeters,
                     meditationTimerStart: meditationTimerStart,
                     talkTimerStart: talkTimerStart,
-                    isPaused: isPaused,
                     isMeditating: self.isMeditating,
                     isRecordingVoice: self.isRecordingVoice,
                     seek: self.currentSeekGlance(),
@@ -835,7 +825,7 @@ extension ActiveWalkViewModel {
 extension ActiveWalkViewModel {
 
     /// O(n) rebuild from a full sample array. Reserved for rare full-array
-    /// events (reset, recovery seed, resync) — steady-state growth goes
+    /// events (reset, resync) — steady-state growth goes
     /// through `appendRouteSample`.
     fileprivate func rebuildRoute(from samples: [TempRouteDataSample]) {
         #if DEBUG

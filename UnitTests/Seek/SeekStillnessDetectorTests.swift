@@ -149,28 +149,6 @@ final class SeekStillnessDetectorTests: XCTestCase {
         XCTAssertEqual(detector.evaluate(at: t0), .none)
     }
 
-    // MARK: - Suspension
-
-    func testSuspend_freezesEvaluation_resumeRestartsWindow() {
-        let detector = makeDetector()
-        detector.recordSteps(100)
-        motion.sendStationary(true)
-        XCTAssertEqual(detector.evaluate(at: t0), .began)
-
-        detector.suspend()
-        XCTAssertEqual(
-            detector.evaluate(at: t0.addingTimeInterval(120)), .none,
-            "suspended detector stays silent"
-        )
-
-        detector.resume()
-        detector.recordSteps(100)
-        motion.sendStationary(true)
-        let resumeTime = t0.addingTimeInterval(120)
-        XCTAssertEqual(detector.evaluate(at: resumeTime), .began, "window restarts after resume")
-        XCTAssertEqual(detector.evaluate(at: resumeTime.addingTimeInterval(60)), .completed)
-    }
-
     func testStop_stopsMotionUpdatesAndSilencesEvaluation() {
         let detector = makeDetector()
         XCTAssertEqual(motion.startCount, 1)

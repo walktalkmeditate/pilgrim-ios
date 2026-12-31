@@ -7,7 +7,6 @@ final class WalkActivityManager {
     private var currentActivity: Activity<WalkActivityAttributes>?
     private var lastDistanceUpdate: Double = 0
     private var lastUpdateDate: Date = .distantPast
-    private var lastIsPaused = false
     private var lastIsMeditating = false
     private var lastIsRecordingVoice = false
     private var lastSeekGlance: SeekGlanceState?
@@ -56,7 +55,6 @@ final class WalkActivityManager {
             distanceMeters: 0,
             meditationTimerStart: nil,
             talkTimerStart: nil,
-            isPaused: false,
             isMeditating: false,
             isRecordingVoice: false
         )
@@ -69,7 +67,6 @@ final class WalkActivityManager {
             )
             lastDistanceUpdate = 0
             lastUpdateDate = Date()
-            lastIsPaused = false
             lastIsMeditating = false
             lastIsRecordingVoice = false
             lastSeekGlance = nil
@@ -85,7 +82,6 @@ final class WalkActivityManager {
         distanceMeters: Double,
         meditationTimerStart: Date?,
         talkTimerStart: Date?,
-        isPaused: Bool,
         isMeditating: Bool,
         isRecordingVoice: Bool,
         seek: SeekGlanceState? = nil,
@@ -94,8 +90,7 @@ final class WalkActivityManager {
         dispatchPrecondition(condition: .onQueue(.main))
         guard let activity = currentActivity else { return }
 
-        let stateChanged = isPaused != lastIsPaused
-            || isMeditating != lastIsMeditating
+        let stateChanged = isMeditating != lastIsMeditating
             || isRecordingVoice != lastIsRecordingVoice
 
         guard Self.shouldPush(
@@ -108,7 +103,6 @@ final class WalkActivityManager {
 
         lastDistanceUpdate = distanceMeters
         lastUpdateDate = Date()
-        lastIsPaused = isPaused
         lastIsMeditating = isMeditating
         lastIsRecordingVoice = isRecordingVoice
         lastSeekGlance = seek
@@ -120,7 +114,6 @@ final class WalkActivityManager {
             distanceMeters: distanceMeters,
             meditationTimerStart: meditationTimerStart,
             talkTimerStart: talkTimerStart,
-            isPaused: isPaused,
             isMeditating: isMeditating,
             isRecordingVoice: isRecordingVoice,
             seek: seek,
@@ -161,7 +154,6 @@ final class WalkActivityManager {
                     distanceMeters: activity.content.state.distanceMeters,
                     meditationTimerStart: nil,
                     talkTimerStart: nil,
-                    isPaused: false,
                     isMeditating: false,
                     isRecordingVoice: false
                 )

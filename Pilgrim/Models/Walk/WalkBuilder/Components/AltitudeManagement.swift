@@ -67,15 +67,11 @@ public class AltitudeManagement: WalkBuilderComponent {
     }
     
     /// Binds reset events to this component.
-    private var onResetBinder: (WalkInterface?) -> Void {
-        return { [weak self] snapshot in
+    private var onResetBinder: () -> Void {
+        return { [weak self] in
             guard let self else { return }
-            if snapshot != nil { // continue
-                self.startUpdating()
-            } else { // reset
-                self.altimeter.stopRelativeAltitudeUpdates()
-                self.altitudesRelay.accept([])
-            }
+            self.altimeter.stopRelativeAltitudeUpdates()
+            self.altitudesRelay.accept([])
         }
     }
     

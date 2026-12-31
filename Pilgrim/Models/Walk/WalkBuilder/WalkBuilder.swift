@@ -33,14 +33,13 @@ public class WalkBuilder: ApplicationStateObserver {
 
     public var statusPublisher: AnyPublisher<WalkBuilder.Status, Never> { statusRelay.eraseToAnyPublisher() }
     public var startDatePublisher: AnyPublisher<Date?, Never> { startDateRelay.eraseToAnyPublisher() }
-    public var pausesPublisher: AnyPublisher<[TempWalkPause], Never> { pausesRelay.eraseToAnyPublisher() }
     public var locationsPublisher: AnyPublisher<[TempRouteDataSample], Never> { locationsRelay.eraseToAnyPublisher() }
     public var voiceRecordingsPublisher: AnyPublisher<[TempVoiceRecording], Never> { voiceRecordingsRelay.eraseToAnyPublisher() }
     public var meditateDurationPublisher: AnyPublisher<Double, Never> { meditateDurationRelay.eraseToAnyPublisher() }
     public var activityIntervalsPublisher: AnyPublisher<[TempActivityInterval], Never> { activityIntervalsRelay.eraseToAnyPublisher() }
     public var altitudesPublisher: AnyPublisher<[AltitudeManagement.AltitudeSample], Never> { altitudesRelay.eraseToAnyPublisher() }
     public var isSuspendedPublisher: AnyPublisher<Bool, Never> { suspensionRelay.eraseToAnyPublisher() }
-    public var resetPublisher: AnyPublisher<WalkInterface?, Never> { resetRelay.eraseToAnyPublisher() }
+    public var resetPublisher: AnyPublisher<Void, Never> { resetRelay.eraseToAnyPublisher() }
 
     /// Requests a transition to the given status, validated against the current state.
     public func setStatus(_ newStatus: Status) {
@@ -52,8 +51,6 @@ public class WalkBuilder: ApplicationStateObserver {
     
     // MARK: - Internal
     
-    /// Indicating the type and last time when a walk was paused by the user or the app.
-    private var lastPause: (type: WalkPause.PauseType, startingAt: Date)?
     /// Holds a reference to the types of walk builder components still preparing to record.
     private var preparingComponents: [WalkBuilderComponent.Type] = []
 
@@ -139,38 +136,13 @@ public class WalkBuilder: ApplicationStateObserver {
             let timestamp = Date()
             
             switch newStatus {
-            case .recording: // starting / resuming walk
+            case .recording: // starting walk
                 if self.startDateRelay.value == nil {
                     self.startDateRelay.accept(timestamp)
-                    
-                } else if let lastPause = self.lastPause {
-                    self.lastPause = nil
-                    if lastPause.type == .automatic, lastPause.startingAt.distance(to: timestamp) < 3 {
-                        return // to eliminate short auto pauses
-                    }
-                    let pause = TempWalkPause(uuid: nil, startDate: lastPause.startingAt, endDate: timestamp, pauseType: lastPause.type)
-                    let pauses = self.pausesRelay.value + [pause]
-                    self.pausesRelay.accept(pauses)
                 }
-            
-            case .paused, .autoPaused: // (auto) pausing walk
-                let pauseType = newStatus == .paused ? WalkPause.PauseType.manual : .automatic
-                if let lastPauseObject = self.pausesRelay.value.last, lastPauseObject.pauseType == pauseType, lastPauseObject.endDate.distance(to: timestamp) < 3 {
-                    // last pause is of same type and under three seconds in the past -> merge
-                    self.lastPause = (type: pauseType, startingAt: lastPauseObject.startDate)
-                } else {
-                    // normal pause will be created
-                    self.lastPause = (type: pauseType, startingAt: self.lastPause?.startingAt ?? timestamp)
-                }
-                
+
             case .ready: // stopping walk or indicating readiness
                 guard self.startDateRelay.value != nil else { return }
-
-                if let lastPause = self.lastPause {
-                    let pause = TempWalkPause(uuid: nil, startDate: lastPause.startingAt, endDate: timestamp, pauseType: lastPause.type)
-                    let pauses = self.pausesRelay.value + [pause]
-                    self.pausesRelay.accept(pauses)
-                }
 
                 self.endDateRelay.accept(timestamp)
 
@@ -206,8 +178,6 @@ public class WalkBuilder: ApplicationStateObserver {
     private let distanceRelay = CurrentValueRelay<Double>(0)
     /// The relay to publish the steps counted by components.
     private let stepsRelay = CurrentValueRelay<Int?>(nil)
-    /// The relay to publish the pauses initiated by the user or by the app automaticallyprivate
-    private let pausesRelay = CurrentValueRelay<[TempWalkPause]>([])
     /// The relay to publish the current location regardless of whether it was recorded or not.
     private let currentLocationRelay = CurrentValueRelay<TempRouteDataSample?>(nil)
     /// The relay to publish the recorded locations received from components.
@@ -233,14 +203,13 @@ public class WalkBuilder: ApplicationStateObserver {
     /// The relay to publish walk events recorded during the walk.
     private let workoutEventsRelay = CurrentValueRelay<[TempWalkEvent]>([])
     /// The relay to publish a reset command.
-    private let resetRelay = PassthroughRelay<WalkInterface?>()
+    private let resetRelay = PassthroughRelay<Void>()
     
     /// A type containing all input data needed to establish a data flow.
     public struct Input {
         let readiness: AnyPublisher<WalkBuilderComponentStatus, Never>?
         let insufficientPermission: AnyPublisher<String, Never>?
         let workoutType: AnyPublisher<Walk.WalkType, Never>?
-        let statusSuggestion: AnyPublisher<WalkBuilder.Status, Never>?
         let distance: AnyPublisher<Double, Never>?
         let steps: AnyPublisher<Int?, Never>?
         let currentLocation: AnyPublisher<TempRouteDataSample?, Never>?
@@ -254,7 +223,6 @@ public class WalkBuilder: ApplicationStateObserver {
             readiness: AnyPublisher<WalkBuilderComponentStatus, Never>? = nil,
             insufficientPermission: AnyPublisher<String, Never>? = nil,
             workoutType: AnyPublisher<Walk.WalkType, Never>? = nil,
-            statusSuggestion: AnyPublisher<WalkBuilder.Status, Never>? = nil,
             distance: AnyPublisher<Double, Never>? = nil,
             steps: AnyPublisher<Int?, Never>? = nil,
             currentLocation: AnyPublisher<TempRouteDataSample?, Never>? = nil,
@@ -267,7 +235,6 @@ public class WalkBuilder: ApplicationStateObserver {
             self.readiness = readiness
             self.insufficientPermission = insufficientPermission
             self.workoutType = workoutType
-            self.statusSuggestion = statusSuggestion
             self.distance = distance
             self.steps = steps
             self.currentLocation = currentLocation
@@ -287,7 +254,6 @@ public class WalkBuilder: ApplicationStateObserver {
         let endDate: AnyPublisher<Date?, Never>
         let distance: AnyPublisher<Double, Never>
         let steps: AnyPublisher<Int?, Never>
-        let pauses: AnyPublisher<[TempWalkPause], Never>
         let currentLocation: AnyPublisher<TempRouteDataSample?, Never>
         let locations: AnyPublisher<[TempRouteDataSample], Never>
         let altitudes: AnyPublisher<[AltitudeManagement.AltitudeSample], Never>
@@ -297,7 +263,6 @@ public class WalkBuilder: ApplicationStateObserver {
         let insufficientPermission: AnyPublisher<String, Never>
         let isUISuspended: AnyPublisher<Bool, Never>
         let isSuspended: AnyPublisher<Bool, Never>
-        let onReset: AnyPublisher<WalkInterface?, Never>
     }
     
     /**
@@ -308,7 +273,6 @@ public class WalkBuilder: ApplicationStateObserver {
     public func tranform(_ input: WalkBuilder.Input) -> Output {
         
         input.readiness?.sink(receiveValue: readinessBinder).store(in: &cancellables)
-        input.statusSuggestion?.sink(receiveValue: statusSuggestionBinder).store(in: &cancellables)
         input.insufficientPermission?.sink(receiveValue: insufficientPermissionRelay.accept).store(in: &cancellables)
         input.distance?.sink(receiveValue: distanceRelay.accept).store(in: &cancellables)
         input.steps?.sink(receiveValue: stepsRelay.accept).store(in: &cancellables)
@@ -326,7 +290,6 @@ public class WalkBuilder: ApplicationStateObserver {
             endDate: endDateRelay.asBackgroundPublisher(),
             distance: distanceRelay.asBackgroundPublisher(),
             steps: stepsRelay.asBackgroundPublisher(),
-            pauses: pausesRelay.asBackgroundPublisher(),
             currentLocation: currentLocationRelay.asBackgroundPublisher(),
             locations: locationsRelay.asBackgroundPublisher(),
             altitudes: altitudesRelay.asBackgroundPublisher(),
@@ -335,8 +298,7 @@ public class WalkBuilder: ApplicationStateObserver {
             meditateDuration: meditateDurationRelay.asBackgroundPublisher(),
             insufficientPermission: insufficientPermissionRelay.asBackgroundPublisher(),
             isUISuspended: uiSuspensionRelay.asBackgroundPublisher(),
-            isSuspended: suspensionRelay.asBackgroundPublisher(),
-            onReset: resetRelay.asBackgroundPublisher()
+            isSuspended: suspensionRelay.asBackgroundPublisher()
         )
     }
     
@@ -361,33 +323,12 @@ public class WalkBuilder: ApplicationStateObserver {
         }
     }
     
-    /// A closure to enable components to suggest a new status.
-    private var statusSuggestionBinder: (WalkBuilder.Status) -> Void {
-        return { [weak self] status in
-            guard let self else { return }
-            self.validateTransition(to: status) { (isValid) in
-                guard isValid else { return }
-                self.statusRelay.accept(status)
-            }
-        }
-    }
-    
     // MARK: - Create Snapshot
 
     public func createCheckpointSnapshot() -> TempWalk? {
         guard let start = startDateRelay.value else { return nil }
 
         let now = Date()
-        var pauses = pausesRelay.value
-        if let lastPause {
-            let pending = TempWalkPause(
-                uuid: nil,
-                startDate: lastPause.startingAt,
-                endDate: now,
-                pauseType: lastPause.type
-            )
-            pauses.append(pending)
-        }
 
         return NewWalk(
             workoutType: workoutTypeRelay.value,
@@ -401,7 +342,7 @@ public class WalkBuilder: ApplicationStateObserver {
             finishedRecording: false,
             heartRates: [],
             routeData: locationsRelay.value,
-            pauses: pauses,
+            pauses: [],
             workoutEvents: workoutEventsRelay.value,
             voiceRecordings: voiceRecordingsRelay.value,
             activityIntervals: activityIntervalsRelay.value,
@@ -433,7 +374,7 @@ public class WalkBuilder: ApplicationStateObserver {
             finishedRecording: true,
             heartRates: [],
             routeData: locationsRelay.value,
-            pauses: pausesRelay.value,
+            pauses: [],
             workoutEvents: workoutEventsRelay.value,
             voiceRecordings: voiceRecordingsRelay.value,
             activityIntervals: activityIntervalsRelay.value,
@@ -459,33 +400,13 @@ public class WalkBuilder: ApplicationStateObserver {
         locationsRelay.accept([])
         altitudesRelay.accept([])
         heartRatesRelay.accept([])
-        pausesRelay.accept([])
         voiceRecordingsRelay.accept([])
         meditateDurationRelay.accept(0)
         activityIntervalsRelay.accept([])
         waypointsRelay.accept([])
         workoutEventsRelay.accept([])
-        lastPause = nil
         weatherSnapshot = nil
-        resetRelay.accept(nil)
-    }
-    
-    /**
-     Continues a walk by setting up the `WalkBuilder` and its components like they are recording.
-     - parameter snapshot: the snapshot made of the continued walk
-     */
-    public func continueWalk(from snapshot: TempWalk) {
-        
-        startDateRelay.accept(snapshot.startDate)
-        endDateRelay.accept(nil)
-        pausesRelay.accept(snapshot.pauses.map { TempWalkPause(uuid: $0.uuid, startDate: $0.startDate, endDate: $0.endDate, pauseType: $0.pauseType) })
-        workoutEventsRelay.accept(snapshot.workoutEvents.map { TempWalkEvent(uuid: $0.uuid, eventType: $0.eventType, timestamp: $0.timestamp) })
-        lastPause = (type: .manual, startingAt: snapshot.endDate)
-        resetRelay.accept(snapshot)
-        self.validateTransition(to: .recording) { isValid in
-            guard isValid else { return }
-            self.statusRelay.accept(.recording)
-        }
+        resetRelay.accept(())
     }
     
     // MARK: - Validation
@@ -503,10 +424,8 @@ public class WalkBuilder: ApplicationStateObserver {
         
         switch newStatus {
         case .recording: isValid = oldStatus != .waiting
-        case .paused: isValid = [.recording, .autoPaused].contains(oldStatus)
         case .waiting: isValid = oldStatus == .ready
         case .ready: isValid = true
-        case .autoPaused: isValid = oldStatus == .recording
         }
         
         closure(isValid)
