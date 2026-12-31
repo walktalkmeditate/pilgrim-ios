@@ -12,6 +12,12 @@ final class InkScrollTests: XCTestCase {
         stride(from: from, through: to, by: step).map { scroll.next(numbers($0, change)) }
     }
 
+    /// What is seen once an unexpected scene has been laid out.
+    private func settled(_ scroll: inout InkScroll, _ numbers: InkScroll.Numbers) -> InkTile {
+        let tile = scroll.next(numbers)
+        return scroll.isWaiting ? scroll.next(numbers) : tile
+    }
+
     // MARK: - The scroll
 
     func testOneSceneIsOneKilometerOrOneMile() {
@@ -27,7 +33,7 @@ final class InkScrollTests: XCTestCase {
         for seed in 0..<40 {
             var scroll = InkScroll(seed: seed, isImperial: false)
             var kinds: [InkTile.Kind] = [], turn = -1
-            for tile in walk(&scroll, to: 20_000, by: 50) where tile.turn != turn { (turn, _) = (tile.turn, kinds.append(tile.kind)) }
+            for tile in walk(&scroll, to: 20_000, by: 50) where tile.turn != turn { (turn, _) = (tile.turn, kinds.append(tile.scene.kind)) }
             XCTAssertEqual(kinds.first, .home)
             XCTAssertFalse(kinds.dropFirst().contains(.home))
             XCTAssertTrue(zip(kinds, kinds.dropFirst()).allSatisfy { $0 != $1 }, "\(kinds)")
@@ -51,36 +57,77 @@ final class InkScrollTests: XCTestCase {
         XCTAssertEqual(scroll.next(numbers(8010)).turn, 2)
     }
 
+    func testWhatRollsInHasLainReadyUnchanged() {
+        for seed in 0..<20 {
+            var scroll = InkScroll(seed: seed, isImperial: false)
+            let tiles = walk(&scroll, to: 12_000, by: 30) { $0.isMeditating = (3300...3500).contains($0.meters) || (7010...7100).contains($0.meters) }
+            for (before, now) in zip(tiles, tiles.dropFirst()) where now.isRolling {
+                XCTAssertEqual(now.scene.kind, before.coming.kind)
+                XCTAssertEqual(now.scene.visitor, before.coming.visitor)
+                XCTAssertEqual(now.left?.kind, before.scene.kind)
+            }
+        }
+    }
+
+    func testItSaysWhereTheyCameFromAndWhenItRolls() {
+        var scroll = InkScroll(seed: 7, isImperial: false)
+        var tiles = walk(&scroll, to: 2500) + [scroll.next(numbers(2500) { $0.isMeditating = true })]
+        tiles.append(scroll.home())
+        for (before, now) in zip(tiles, tiles.dropFirst()) {
+            XCTAssertEqual(now.from, before.x)
+            XCTAssertEqual(now.isRolling, now.turn != before.turn)
+        }
+        XCTAssertTrue(tiles.last?.isRolling ?? false)
+    }
+
     // MARK: - They do what you do
 
     func testWhoeverMeditatesSitsByTheWaterAndGoesOnFromThere() {
         for seed in 0..<20 {
             var scroll = InkScroll(seed: seed, isImperial: false)
             _ = walk(&scroll, to: 2400)
-            let seated = scroll.next(numbers(2400) { $0.isMeditating = true })
-            XCTAssertEqual(seated.kind, .water)
+            let seated = settled(&scroll, numbers(2400) { $0.isMeditating = true })
+            XCTAssertEqual(seated.scene.kind, .water)
             XCTAssertEqual(seated.figure, .sitting)
             XCTAssertTrue((280...860).contains(seated.x), "beside the lake")
             let later = scroll.next(numbers(2400) { $0.isMeditating = true })
             XCTAssertEqual(later.turn, seated.turn, "it does not roll while they sit")
             XCTAssertGreaterThan(later.count, seated.count)
             let up = scroll.next(numbers(2415))
-            XCTAssertEqual([up.kind, scroll.next(numbers(2999)).kind], [.water, .water])
+            XCTAssertEqual([up.scene.kind, scroll.next(numbers(2999)).scene.kind], [.water, .water])
             XCTAssertEqual(up.figure, .walking)
-            XCTAssertNotEqual(scroll.next(numbers(3001)).kind, .water, "never the same scene twice in a row")
+            XCTAssertNotEqual(scroll.next(numbers(3001)).scene.kind, .water, "never the same scene twice in a row")
+        }
+    }
+
+    func testWhoeverSitsNearTheGateOrAClearingSitsStill() {
+        for isHonor in [true, false] {
+            var scroll = InkScroll(seed: 7, isImperial: false)
+            let change = { (numbers: inout InkScroll.Numbers) in
+                if isHonor {
+                    numbers.honor = .init(distanceRemainingBucketMeters: 500, isOnWay: true, isArrived: false, way: nil)
+                } else {
+                    numbers.seek = .init(distanceBucketMeters: 500, directionHint: nil, isComplete: false)
+                }
+            }
+            XCTAssertEqual(settled(&scroll, numbers(3100, change)).scene.kind, isHonor ? .gate : .clearing)
+            let seated = (0..<5).map { _ in settled(&scroll, numbers(3100) { change(&$0); $0.isMeditating = true }) }
+            XCTAssertEqual(Set(seated.map(\.turn)).count, 1)
+            XCTAssertEqual(Set(seated.map(\.scene.kind)), [.water])
+            XCTAssertEqual(settled(&scroll, numbers(3120, change)).scene.kind, isHonor ? .gate : .clearing, "and then they see it again")
         }
     }
 
     func testWhereTheySpokeALightStays() {
         var scroll = InkScroll(seed: 7, isImperial: false)
         _ = walk(&scroll, to: 1200)
-        XCTAssertEqual(scroll.next(numbers(1215) { $0.isSpeaking = true }).lights.count, 1)
-        XCTAssertEqual(scroll.next(numbers(1216) { $0.isSpeaking = true }).lights.count, 1, "not one for every step")
+        XCTAssertEqual(scroll.next(numbers(1215) { $0.isSpeaking = true }).scene.lights.count, 1)
+        XCTAssertEqual(scroll.next(numbers(1216) { $0.isSpeaking = true }).scene.lights.count, 1, "not one for every step")
         let last = walk(&scroll, from: 1230, to: 1980) { $0.isSpeaking = true }.last
-        XCTAssertEqual(last?.lights.count, 12)
-        XCTAssertEqual(last?.lights, last?.lights.sorted())
-        XCTAssertEqual(scroll.next(numbers(1990)).lights.count, 12, "they stay when nobody speaks any more")
-        XCTAssertEqual(scroll.next(numbers(2010)).lights, [])
+        XCTAssertEqual(last?.scene.lights.count, 12)
+        XCTAssertEqual(last?.scene.lights, last?.scene.lights.sorted())
+        XCTAssertEqual(scroll.next(numbers(1990)).scene.lights.count, 12, "they stay when nobody speaks any more")
+        XCTAssertEqual(scroll.next(numbers(2010)).scene.lights, [])
     }
 
     func testTheGateStandsInTheLastKilometerAndTheyReachIt() {
@@ -88,30 +135,30 @@ final class InkScrollTests: XCTestCase {
         func honor(_ remaining: Int, isOnWay: Bool = true, isArrived: Bool = false) -> HonorGlanceState {
             .init(distanceRemainingBucketMeters: remaining, isOnWay: isOnWay, isArrived: isArrived, way: nil)
         }
-        XCTAssertNotEqual(scroll.next(numbers(3000) { $0.honor = honor(2000) }).kind, .gate)
-        let far = scroll.next(numbers(4100) { $0.honor = honor(900) })
-        XCTAssertEqual(far.kind, .gate)
+        XCTAssertNotEqual(scroll.next(numbers(3000) { $0.honor = honor(2000) }).scene.kind, .gate)
+        let far = settled(&scroll, numbers(4100) { $0.honor = honor(900) })
+        XCTAssertEqual(far.scene.kind, .gate)
         let near = scroll.next(numbers(4900) { $0.honor = honor(100) }), off = scroll.next(numbers(4990) { $0.honor = honor(100, isOnWay: false) })
         XCTAssertGreaterThan(near.x, far.x)
         XCTAssertEqual(near.turn, far.turn, "a kilometer that ends meanwhile does not roll the gate away")
         XCTAssertEqual([off.x, off.figure == .standing ? 1 : 0], [near.x, 1])
         let there = scroll.next(numbers(5000) { $0.honor = honor(0, isArrived: true) })
         XCTAssertEqual(there.x, InkTile.gate)
-        XCTAssertEqual(scroll.next(numbers(5300) { $0.honor = honor(0, isArrived: true) }).kind, .gate)
-        XCTAssertNotEqual(scroll.next(numbers(6010) { $0.honor = honor(0, isArrived: true) }).kind, .gate, "whoever walks on leaves it behind")
+        XCTAssertEqual(scroll.next(numbers(5300) { $0.honor = honor(0, isArrived: true) }).scene.kind, .gate)
+        XCTAssertNotEqual(scroll.next(numbers(6010) { $0.honor = honor(0, isArrived: true) }).scene.kind, .gate, "whoever walks on leaves it behind")
     }
 
     func testTheClearingComesOutOfTheMist() {
         var scroll = InkScroll(seed: 7, isImperial: false)
         func seek(_ bucket: Int, _ hint: SeekDirectionHint? = nil, isComplete: Bool = false) -> SeekGlanceState { .init(distanceBucketMeters: bucket, directionHint: hint, isComplete: isComplete) }
-        XCTAssertNotEqual(scroll.next(numbers(1100) { $0.seek = seek(1500) }).kind, .clearing)
-        let mists = [900, 600, 300, 0].map { bucket in scroll.next(numbers(2000 - Double(bucket)) { $0.seek = seek(bucket) }) }
-        XCTAssertTrue(mists.allSatisfy { $0.kind == .clearing && $0.turn == mists[0].turn })
-        XCTAssertEqual(mists.map(\.mist), mists.map(\.mist).sorted(by: >))
-        XCTAssertEqual([mists[0].mist, mists[3].mist], [1, 0])
+        XCTAssertNotEqual(scroll.next(numbers(1100) { $0.seek = seek(1500) }).scene.kind, .clearing)
+        let mists = [900, 600, 300, 0].map { bucket in settled(&scroll, numbers(2000 - Double(bucket)) { $0.seek = seek(bucket) }) }
+        XCTAssertTrue(mists.allSatisfy { $0.scene.kind == .clearing && $0.turn == mists[0].turn })
+        XCTAssertEqual(mists.map(\.scene.mist), mists.map(\.scene.mist).sorted(by: >))
+        XCTAssertEqual([mists[0].scene.mist, mists[3].scene.mist], [1, 0])
         var other = scroll
         XCTAssertEqual(other.next(numbers(2015) { $0.seek = seek(300, .behind) }), scroll.next(numbers(2015) { $0.seek = seek(300, .ahead) }), "it never tells a direction")
-        XCTAssertNotEqual(scroll.next(numbers(2100) { $0.seek = seek(1400) }).kind, .clearing, "the next clearing is far again")
+        XCTAssertNotEqual(scroll.next(numbers(2100) { $0.seek = seek(1400) }).scene.kind, .clearing, "the next clearing is far again")
     }
 
     // MARK: - The day, and somebody by the trail
@@ -125,10 +172,10 @@ final class InkScrollTests: XCTestCase {
         var visitors: Set<InkTile.Visitor> = []
         for seed in 0..<60 {
             var scroll = InkScroll(seed: seed, isImperial: false), again = scroll
-            let tiles = walk(&scroll, to: 9000, by: 100), turns = Set(tiles.filter { $0.visitor != nil }.map(\.turn))
+            let tiles = walk(&scroll, to: 9000, by: 100), turns = Set(tiles.filter { $0.scene.visitor != nil }.map(\.turn))
             XCTAssertEqual(turns.count, 1)
             XCTAssertFalse(turns.contains(0))
-            visitors.formUnion(tiles.compactMap(\.visitor))
+            visitors.formUnion(tiles.compactMap(\.scene.visitor))
             XCTAssertEqual(tiles, walk(&again, to: 9000, by: 100), "the same walk meets the same one")
         }
         XCTAssertEqual(visitors, Set(InkTile.Visitor.allCases))
@@ -139,7 +186,7 @@ final class InkScrollTests: XCTestCase {
     func testComingHomeTheScrollRollsBackToTheHouse() {
         var scroll = InkScroll(seed: 7, isImperial: false)
         let last = walk(&scroll, to: 3300).last!, home = scroll.home()
-        XCTAssertEqual([home.kind == .home, home.isBack, home.figure == .greeting, home.lights.isEmpty, home.visitor == nil], [true, true, true, true, true])
+        XCTAssertEqual([home.scene.kind == .home, home.isBack, home.figure == .greeting, home.scene.lights.isEmpty, home.scene.visitor == nil], [true, true, true, true, true])
         XCTAssertGreaterThan(home.turn, last.turn)
         XCTAssertEqual(home.light, last.light)
     }
@@ -153,7 +200,7 @@ final class InkScrollTests: XCTestCase {
 
     func testATileIsSmallEnoughForTheSystem() throws {
         var scroll = InkScroll(seed: 7, isImperial: true)
-        let tile = walk(&scroll, to: 3000) { $0.isSpeaking = true }.max { $0.lights.count < $1.lights.count }!
+        let tile = walk(&scroll, to: 3000) { $0.isSpeaking = true }.max { $0.scene.lights.count < $1.scene.lights.count }!
         XCTAssertLessThan(try JSONEncoder().encode(tile).count, 500, "all of an activity's state together may have 4 KB")
         XCTAssertEqual(try JSONDecoder().decode(InkTile.self, from: JSONEncoder().encode(tile)), tile)
     }
@@ -177,12 +224,15 @@ final class InkScrollTests: XCTestCase {
                 let bytes = try pixels(image)
                 // The mean of small patches, because the paper has a grain of its own.
                 return [0, 990].flatMap { left in
-                    stride(from: 240, to: 420, by: 20).map { top in
+                    stride(from: 0, to: 420, by: 20).map { top in
                         (0..<20).reduce(0) { sum, row in sum + (0..<10).reduce(0) { $0 + Int(bytes[((top + row) * 1000 + left + $1) * 4 + 1]) } } / 200
                     }
                 }
             }
-            for side in sides { XCTAssertTrue(zip(side, sides[0]).allSatisfy { abs($0 - $1) <= 6 }, "\(paper) \(light): \(side) and \(sides[0])") }
+            for side in sides {
+                XCTAssertTrue(zip(side, sides[0]).allSatisfy { abs($0 - $1) <= 6 }, "\(paper) \(light): \(side) and \(sides[0])")
+                XCTAssertTrue(zip(side.prefix(21), side.suffix(21)).allSatisfy { abs($0 - $1) <= 6 }, "the sky, too, goes on where it ends: \(side)")
+            }
         }
     }
 
@@ -225,8 +275,10 @@ final class InkScrollTests: XCTestCase {
                 $0.toEnd = max(0, Int((4200 - $0.meters) / 100) * 100)
                 $0.isOnWay = !(3700...3850).contains($0.meters)
                 $0.isArrived = $0.meters >= 4200
+                $0.isMeditating = (3900...4000).contains($0.meters)
             }),
             Walk(name: "seek, two clearings", seed: 1_798_600_123, isImperial: false, steps: steps(5000, by: 45) {
+                $0.isMeditating = (3300...3500).contains($0.meters)
                 let left = $0.meters < 1600 ? 1600 - $0.meters : max(0, 3900 - $0.meters)
                 ($0.toClearing, $0.isFound) = (min(2000, Int(left / 100) * 100), $0.meters >= 3900)
             })

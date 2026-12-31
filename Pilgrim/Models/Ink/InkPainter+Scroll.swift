@@ -107,7 +107,7 @@ extension EmakiCanvas {
     fileprivate func paintMist(around scene: InkScrollScene, _ number: Double, into land: EmakiPigment) {
         let noise = EmakiNoise.shared, far = InkScrollScene.horizon
         rows(0..<InkScrollScene.tall) { row in
-            let y = Double(row), below = EmakiMath.smoothstep(far - 90, far + 20, y)
+            let y = Double(row), below = EmakiMath.smoothstep(far - 165, far - 85, y)
             for column in 0..<Self.width {
                 let x = Double(column), wave = (noise.fractal(x * 0.004 + number, y * 0.02) - 0.5) * 150
                 var amount = 0.97 * below * (1 - EmakiMath.smoothstep(10, 105, min(x, Self.w - x) + min(0, wave)))
@@ -117,6 +117,10 @@ extension EmakiCanvas {
                 }
                 if amount > 0 { self.lift(row * Self.width + column, amount, land) }
             }
+            // The sky ends on the right as it begins on the left.
+            var edge = EmakiPigment(0, 0, 0)
+            for column in 0..<8 { for channel in 0..<3 { edge[channel] += Double(self.pixels[(row * Self.width + column) * 3 + channel]) / 8 } }
+            for column in 900..<Self.width { self.lift(row * Self.width + column, EmakiMath.smoothstep(900, 996, Double(column)), edge) }
         }
     }
 }

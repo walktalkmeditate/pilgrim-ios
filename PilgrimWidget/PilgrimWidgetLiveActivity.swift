@@ -30,11 +30,27 @@ struct PilgrimWidgetLiveActivity: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WalkActivityAttributes.self) { context in
-            lockScreenView(context: context)
+            if let tile = context.state.tile, let walk = context.attributes.scroll {
+                InkActivityView(tile: tile, walk: walk, words: InkActivityWords(context.state, isImperial: context.attributes.isImperial))
+                    .widgetURL(context.state.finished.map(InkHomeLink.walk))
+            } else {
+                WalkActivityFamilies {
+                    lockScreenView(context: context)
+                } small: {
+                    HStack {
+                        compactLeadingView(context.state)
+                        Spacer()
+                        compactTrailingView(context.state, imperial: context.attributes.isImperial)
+                    }
+                }
+            }
         } dynamicIsland: { context in
-            DynamicIsland {
+            if let tile = context.state.tile, let walk = context.attributes.scroll {
+                return InkActivityWords(context.state, isImperial: context.attributes.isImperial).island(tile, of: walk)
+            }
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(formatDistance(context.state.distanceMeters, imperial: context.attributes.isImperial),
+                    Label(Self.formatDistance(context.state.distanceMeters, imperial: context.attributes.isImperial),
                           systemImage: "figure.walk")
                         .font(.caption)
                 }
@@ -44,7 +60,7 @@ struct PilgrimWidgetLiveActivity: Widget {
                             .font(.caption.monospacedDigit())
                             .multilineTextAlignment(.trailing)
                     } else {
-                        Text(formatDuration(context.state.activeDurationSeconds))
+                        Text(Self.formatDuration(context.state.activeDurationSeconds))
                             .font(.caption.monospacedDigit())
                     }
                 }
@@ -67,6 +83,8 @@ struct PilgrimWidgetLiveActivity: Widget {
                 Image(systemName: "figure.walk")
             }
         }
+        // For Apple Watch and CarPlay.
+        .supplementalActivityFamilies([.small])
     }
 
     // MARK: - Compact Dynamic Island
@@ -98,11 +116,11 @@ struct PilgrimWidgetLiveActivity: Widget {
                 .multilineTextAlignment(.trailing)
                 .frame(width: 48)
         } else if let seek = state.seek, !seek.isComplete {
-            Text(seekDistanceText(bucket: seek.distanceBucketMeters, imperial: imperial))
+            Text(Self.seekDistanceText(bucket: seek.distanceBucketMeters, imperial: imperial))
                 .font(.caption2.monospacedDigit())
                 .foregroundColor(Self.stone)
         } else {
-            Text(formatDistance(state.distanceMeters, imperial: imperial))
+            Text(Self.formatDistance(state.distanceMeters, imperial: imperial))
                 .font(.caption2.monospacedDigit())
         }
     }
@@ -146,7 +164,7 @@ struct PilgrimWidgetLiveActivity: Widget {
                             .foregroundColor(Self.ink)
                             .multilineTextAlignment(.leading)
                     } else {
-                        Text(formatDuration(context.state.activeDurationSeconds))
+                        Text(Self.formatDuration(context.state.activeDurationSeconds))
                             .font(.system(.title2, design: .rounded).monospacedDigit())
                             .foregroundColor(Self.ink)
                     }
@@ -158,7 +176,7 @@ struct PilgrimWidgetLiveActivity: Widget {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(formatDistance(context.state.distanceMeters, imperial: context.attributes.isImperial))
+                    Text(Self.formatDistance(context.state.distanceMeters, imperial: context.attributes.isImperial))
                         .font(.system(.title2, design: .rounded).monospacedDigit())
                         .foregroundColor(Self.ink)
                     Text("Distance")
@@ -183,7 +201,7 @@ struct PilgrimWidgetLiveActivity: Widget {
                 HStack(spacing: 6) {
                     Image(systemName: "signpost.right").font(.caption).foregroundColor(Self.stone)
                     Text(honor.isArrived ? honor.arrivedLine
-                         : honor.isOnWay ? honorDistanceText(bucket: honor.distanceRemainingBucketMeters, imperial: context.attributes.isImperial)
+                         : honor.isOnWay ? Self.honorDistanceText(bucket: honor.distanceRemainingBucketMeters, imperial: context.attributes.isImperial)
                          : "off the way")
                         .font(.system(.caption, design: .serif)).foregroundColor(Self.ink)
                     Spacer()
@@ -209,7 +227,7 @@ struct PilgrimWidgetLiveActivity: Widget {
                     .font(.system(.caption, design: .serif))
                     .foregroundColor(Self.fog)
             } else {
-                Text(seekDistanceText(bucket: seek.distanceBucketMeters, imperial: imperial))
+                Text(Self.seekDistanceText(bucket: seek.distanceBucketMeters, imperial: imperial))
                     .font(.system(.caption, design: .rounded).monospacedDigit())
                     .foregroundColor(Self.ink)
                 if let hint = seek.directionHint {
@@ -232,7 +250,7 @@ struct PilgrimWidgetLiveActivity: Widget {
         }
     }
 
-    private func seekDistanceText(bucket: Int, imperial: Bool) -> String {
+    static func seekDistanceText(bucket: Int, imperial: Bool) -> String {
         if bucket >= 2000 { return imperial ? "1.2 mi +" : "2 km +" }
         if bucket < 100 { return "close" }
         if imperial {
@@ -249,7 +267,7 @@ struct PilgrimWidgetLiveActivity: Widget {
     /// The honor row appends "to go", which turns those into "close to go"
     /// and "2 km + to go". Only the middle buckets compose — the ends get
     /// their own phrasing.
-    private func honorDistanceText(bucket: Int, imperial: Bool) -> String {
+    static func honorDistanceText(bucket: Int, imperial: Bool) -> String {
         if bucket < 100 { return "almost there" }
         if bucket >= 2000 { return imperial ? "1.2 mi+ to go" : "2 km+ to go" }
         return "\(seekDistanceText(bucket: bucket, imperial: imperial)) to go"
@@ -297,7 +315,7 @@ struct PilgrimWidgetLiveActivity: Widget {
 
     // MARK: - Formatting
 
-    private func formatDuration(_ seconds: TimeInterval) -> String {
+    static func formatDuration(_ seconds: TimeInterval) -> String {
         let total = Int(max(0, seconds))
         let h = total / 3600
         let m = (total % 3600) / 60
@@ -308,7 +326,7 @@ struct PilgrimWidgetLiveActivity: Widget {
         return String(format: "%d:%02d", m, s)
     }
 
-    private func formatDistance(_ meters: Double, imperial: Bool) -> String {
+    static func formatDistance(_ meters: Double, imperial: Bool) -> String {
         if imperial {
             let miles = meters / 1609.344
             return String(format: "%.2f mi", miles)

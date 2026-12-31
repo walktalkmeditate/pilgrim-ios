@@ -120,6 +120,7 @@ class MainCoordinator: ObservableObject {
                 guard let self else { return }
                 if success {
                     snapshot.uuid = walk?.uuid
+                    WalkActivityManager.shared.arrive(walk?.uuid)
                     // The only place a finished walk is bound to its Way:
                     // `save` is idempotent (an own-walk Way is first written
                     // here), and `link` overwrites, so it must not run again
@@ -146,6 +147,7 @@ class MainCoordinator: ObservableObject {
                     )
                 } else {
                     self.showSaveError = true
+                    WalkActivityManager.shared.end()
                 }
             }
         }

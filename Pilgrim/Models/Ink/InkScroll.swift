@@ -17,10 +17,14 @@ struct InkScroll: Sendable {
     private var tile = InkTile()
     /// Which kilometer or mile the scene is, and where the walk had come when it was last told.
     private var stretch = 0, before = 0.0
+    /// The next one in the order, and how many scenes there were.
     private var next = 0, scenes = 0
     private var hasMet = false
     /// How far the walk had come when they arrived, or when the last clearing was found.
     private var arrived: Double?
+    /// Another scene than the one that lies ready was needed. It is laid out with this update, and the next one, which should not be long
+    /// in coming, rolls to it.
+    private(set) var isWaiting = false
 
     init(seed: Int, isImperial: Bool) {
         unit = isImperial ? 1609.344 : 1000
@@ -31,32 +35,35 @@ struct InkScroll: Sendable {
         self.order = order
         meets = 1 + pick(2)
         guest = [.hare, .fox, .deer][pick(3)]
+        tile.coming = ready(usual(after: .home).kind)
     }
 
     mutating func next(_ numbers: Numbers) -> InkTile {
         let hasMoved = numbers.meters - before >= 1
         before = numbers.meters
         tile.count += 1
+        (tile.from, tile.left) = (tile.x, nil)
         if let light = InkHomeLight.closest(to: numbers.sun) { tile.light = light }
-        if !stays(numbers) { roll(to: wanted(numbers), numbers.meters) }
-        if numbers.isMeditating, tile.kind != .water { roll(to: .water, numbers.meters) }
-        let place = numbers.isMeditating ? min(860, max(280, place(numbers))) : place(numbers)
+        go(numbers)
+        let place = numbers.isMeditating && tile.scene.kind == .water ? min(860, max(280, place(numbers))) : place(numbers)
         // Buckets of distance go up and down, and nobody walks backward for that.
-        if numbers.honor?.isOnWay ?? true || tile.kind != .gate { tile.x = max(tile.x, place) }
-        tile.mist = tile.kind == .clearing ? mist(numbers.seek) : 0
-        tile.figure = numbers.isMeditating ? .sitting : hasMoved && numbers.honor?.isOnWay ?? true ? .walking : .standing
-        if numbers.isSpeaking, tile.lights.count < Self.most, tile.x - (tile.lights.last ?? -Self.apart) >= Self.apart { tile.lights.append(tile.x) }
+        if numbers.honor?.isOnWay ?? true || tile.scene.kind != .gate { tile.x = max(tile.x, place) }
+        tile.scene.mist = tile.scene.kind == .clearing ? mist(numbers.seek) : 0
+        tile.figure = numbers.isMeditating && tile.scene.kind == .water ? .sitting : hasMoved && numbers.honor?.isOnWay ?? true ? .walking : .standing
+        if numbers.isSpeaking, tile.scene.lights.count < Self.most, tile.x - (tile.scene.lights.last ?? -Self.apart) >= Self.apart { tile.scene.lights.append(tile.x) }
         return tile
     }
 
     /// The walk is over. They are at the house, and take off their hat.
     mutating func home() -> InkTile {
-        if tile.kind != .home {
+        (tile.from, tile.left) = (tile.x, nil)
+        if tile.scene.kind != .home {
+            (tile.left, tile.isBack) = (tile.scene, true)
             tile.turn += 1
-            tile.isBack = true
         }
         tile.count += 1
-        (tile.kind, tile.x, tile.figure, tile.lights, tile.visitor, tile.mist) = (.home, 345, .greeting, [], nil, 0)
+        tile.coming = tile.scene.kind == .home ? tile.coming : tile.scene
+        (tile.scene, tile.x, tile.figure) = (.init(), 345, .greeting)
         return tile
     }
 
@@ -64,7 +71,7 @@ struct InkScroll: Sendable {
 
     /// The gate and the clearing are where they are, however many kilometers end on the way there.
     private mutating func stays(_ numbers: Numbers) -> Bool {
-        switch tile.kind {
+        switch tile.scene.kind {
         case .gate:
             if numbers.honor?.isArrived ?? false, arrived == nil { arrived = numbers.meters }
             if let arrived { return numbers.meters < arrived + unit }
@@ -75,6 +82,7 @@ struct InkScroll: Sendable {
                 return numbers.meters < (arrived ?? 0) + unit
             }
             return Double(numbers.seek?.distanceBucketMeters ?? .max) < 1000
+        case .water where numbers.isMeditating: return true
         default:
             return special(numbers) == nil && Int(numbers.meters / unit) == stretch
         }
@@ -86,30 +94,45 @@ struct InkScroll: Sendable {
         return nil
     }
 
-    private mutating func wanted(_ numbers: Numbers) -> InkTile.Kind {
-        if let special = special(numbers) { return special }
-        if order[next % order.count] == tile.kind { next += 1 }
-        defer { next += 1 }
-        return order[next % order.count]
-    }
-
-    private mutating func roll(to kind: InkTile.Kind, _ meters: Double) {
+    /// Rolls on if it is time, and if what is wanted lies ready.
+    private mutating func go(_ numbers: Numbers) {
+        isWaiting = false
+        let usual = usual(after: tile.scene.kind)
+        let wanted: InkTile.Kind? = numbers.isMeditating && tile.scene.kind != .water ? .water : stays(numbers) ? nil : special(numbers) ?? usual.kind
+        guard let wanted else { return }
+        guard tile.coming.kind == wanted else {
+            tile.coming = ready(wanted)
+            isWaiting = true
+            return
+        }
+        if wanted == usual.kind { next = usual.place + 1 }
+        (tile.left, tile.scene, tile.x) = (tile.scene, tile.coming, 0)
         tile.turn += 1
         scenes += 1
-        stretch = Int(meters / unit)
+        stretch = Int(numbers.meters / unit)
         arrived = nil
-        (tile.kind, tile.x, tile.lights, tile.visitor) = (kind, 0, [], nil)
-        guard !hasMet, scenes >= meets, order.contains(kind) else { return }
-        hasMet = true
+        hasMet = hasMet || tile.scene.visitor != nil
+        tile.coming = ready(self.usual(after: wanted).kind)
+    }
+
+    private func usual(after kind: InkTile.Kind) -> (kind: InkTile.Kind, place: Int) {
+        let place = order[next % order.count] == kind ? next + 1 : next
+        return (order[place % order.count], place)
+    }
+
+    /// A scene as it is before anybody has been in it.
+    private func ready(_ kind: InkTile.Kind) -> InkTile.Scene {
+        var scene = InkTile.Scene(kind: kind, mist: kind == .clearing ? 1 : 0)
         // On a lake there is only one who can stand.
-        tile.visitor = kind == .water ? .crane : guest
+        if !hasMet, scenes + 1 >= meets, order.contains(kind) { scene.visitor = kind == .water ? .crane : guest }
+        return scene
     }
 
     // MARK: - In the scene
 
     private func place(_ numbers: Numbers) -> Int {
         let part = (numbers.meters / unit).truncatingRemainder(dividingBy: 1)
-        switch tile.kind {
+        switch tile.scene.kind {
         case .home: return Int(290 + 600 * part)
         case .gate:
             if let arrived { return InkTile.gate + Int(130 * min(1, (numbers.meters - arrived) / unit)) }

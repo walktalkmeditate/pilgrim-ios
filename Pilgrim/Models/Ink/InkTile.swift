@@ -8,22 +8,30 @@ struct InkTile: Codable, Hashable, Sendable {
     enum Figure: String, Codable, Sendable { case walking, standing, sitting, greeting }
     enum Visitor: String, Codable, CaseIterable, Sendable { case hare, fox, deer, crane }
 
+    /// What there is in a scene besides the walker.
+    struct Scene: Codable, Hashable, Sendable {
+        var kind = Kind.home
+        /// Where somebody spoke.
+        var lights: [Int] = []
+        var visitor: Visitor?
+        /// How much of the clearing is hidden, from 1 to 0.
+        var mist = 0.0
+    }
+
     /// Where the red gate stands, and whoever has arrived.
     static let gate = 760
 
     /// Goes up with every update, and with every scene.
     var count = 0, turn = 0
-    var kind = Kind.home
-    /// Where the walker's feet are.
-    var x = 290
+    var scene = Scene()
+    /// The one that leaves with this update, while another comes, and the one that lies ready beside it.
+    var left: Scene?, coming = Scene()
+    /// Where the walker's feet are, and where they were an update ago.
+    var x = 290, from = 290
+    var isRolling: Bool { left != nil }
     var figure = Figure.standing
     var light = InkHomeLight.day
-    /// Where they spoke in this scene.
-    var lights: [Int] = []
-    var visitor: Visitor?
-    /// How much of the clearing is hidden, from 1 to 0.
-    var mist = 0.0
-    /// The scroll rolls the other way.
+    /// The scroll rolls the other way, to the house.
     var isBack = false
 
     /// How far down the trail is: even, and in the first scene from the door down to it.

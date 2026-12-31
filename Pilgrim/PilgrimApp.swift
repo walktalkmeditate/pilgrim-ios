@@ -61,6 +61,7 @@ struct PilgrimApp: App {
     @MainActor
     private static func route(_ url: URL) {
         if InkHomeLink.isPath(url) {
+            if let walk = InkHomeLink.walk(in: url) { InkHomeShelf.standard.wished = walk }
             isHomePending = true
             NotificationCenter.default.post(name: .pilgrimOpenHome, object: nil)
             return

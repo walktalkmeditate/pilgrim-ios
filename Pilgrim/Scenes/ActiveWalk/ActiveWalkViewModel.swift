@@ -376,6 +376,8 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
             .store(in: &cancellables)
     }
 
+    var whereabouts: CLLocationCoordinate2D? { currentLocation.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) } }
+
     func startRecording() {
         proximityService.resetSession()
         builder.setStatus(.recording)
@@ -384,7 +386,7 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
         startHonorEngineIfNeeded()
         soundManagement.onWalkStart()
         startVoiceGuideIfEnabled()
-        WalkActivityManager.shared.start(walkStartDate: Date(), intention: intention)
+        WalkActivityManager.shared.start(walkStartDate: Date(), intention: intention, mode: mode, near: whereabouts)
     }
 
     func stop() {
@@ -404,7 +406,7 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
         sessionGuard?.stop()
         finalizeMeditation()
         soundManagement.onWalkEnd()
-        WalkActivityManager.shared.end()
+        WalkActivityManager.shared.finish()
         builder.setStatus(.ready)
     }
 
@@ -570,7 +572,8 @@ class ActiveWalkViewModel: ObservableObject, Identifiable {
                     isMeditating: self.isMeditating,
                     isRecordingVoice: self.isRecordingVoice,
                     seek: self.currentSeekGlance(),
-                    honor: self.currentHonorGlance()
+                    honor: self.currentHonorGlance(),
+                    near: self.whereabouts
                 )
             }
             .store(in: &cancellables)

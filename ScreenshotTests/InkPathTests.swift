@@ -442,6 +442,38 @@ final class InkPathTests: ScreenshotTestCase {
         app.buttons["Done"].firstMatch.tap()
     }
 
+    /// Locks the phone and lights the screen up again.
+    private func lock() {
+        let press = NSSelectorFromString("pressLockButton")
+        XCUIDevice.shared.perform(press)
+        Thread.sleep(forTimeInterval: 2)
+        XCUIDevice.shared.perform(press)
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    func testAWalkIsAScrollOnTheLockScreen() {
+        launch("light")
+        XCTAssertTrue(startWalk(prefix: "scroll_"))
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 6)
+        saveScreen("scroll_island")
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.2)
+        Thread.sleep(forTimeInterval: 2)
+        saveScreen("scroll_island_open")
+        XCUIDevice.shared.press(.home)
+        lock()
+        for number in 0..<5 {
+            saveScreen("scroll_lock_\(number)")
+            Thread.sleep(forTimeInterval: 5)
+        }
+        app.activate()
+        endWalk(app.buttons["End"].firstMatch)
+        Thread.sleep(forTimeInterval: 3)
+        lock()
+        saveScreen("scroll_home")
+    }
+
     private func sit(on paper: String, ink: Bool = true, _ look: () -> Void) {
         launch(paper, ink: ink)
         XCTAssertTrue(startWalk(prefix: "sit_"))

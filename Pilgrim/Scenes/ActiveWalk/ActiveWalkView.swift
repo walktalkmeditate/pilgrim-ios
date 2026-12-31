@@ -413,6 +413,7 @@ struct ActiveWalkView: View {
             if !hasInitializedSheetState {
                 sheetState = (viewModel.status == .recording) ? .minimized : .expanded
                 hasInitializedSheetState = true
+                if viewModel.status != .recording { WalkActivityManager.shared.prepareScroll(mode: viewModel.mode, near: viewModel.whereabouts) }
             }
 
             guard !hasCheckedAutoIntention else { return }
