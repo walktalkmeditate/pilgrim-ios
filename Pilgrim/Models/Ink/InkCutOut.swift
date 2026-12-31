@@ -15,6 +15,7 @@ enum InkCutOut {
             guard let stage = InkPainter.stage() else { return nil }
             stage.canvas.fill(color)
             paint(stage)
+            guard !stage.canvas.isAbandoned else { return nil }
             return (0..<height).flatMap { row in
                 Array(UnsafeBufferPointer(start: stage.canvas.pixels + ((row + top) * EmakiCanvas.width + left) * 3, count: width * 3))
             }

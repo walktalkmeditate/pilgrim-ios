@@ -198,8 +198,8 @@ final class InkLandControllerTests: XCTestCase {
         controller.choicesTop = 450
         window.rootViewController = controller
         window.layoutIfNeeded()
-        for _ in 0..<300 where path.images.count < 3 { try await wait(0.01) }
-        try await wait(0.8)
+        // On a busy Mac the walker alone takes seconds.
+        for _ in 0..<3000 where path.images.count < 3 || controller.painting.subviews.isEmpty { try await wait(0.01) }
         XCTAssertFalse(controller.painting.subviews.isEmpty)
         fake.whilePainting = { Thread.sleep(forTimeInterval: 1) }
         fake.shelf.forget(walksFrom: [EmakiWalks.day(1, of: 334)])

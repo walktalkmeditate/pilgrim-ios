@@ -9,14 +9,17 @@ final class EmakiShelf: @unchecked Sendable {
     /// Posted by a shelf once something is forgotten, because a screen may still show it.
     static let forgot = Notification.Name("emakiShelfForgot")
 
-    static let standard = EmakiShelf(folder: URL.cachesDirectory.appending(path: "Emaki"), ledgerFile: .standard)
+    static let standard = EmakiShelf(folder: URL.cachesDirectory.appending(path: "Emaki"), ledgerFile: .standard, home: .standard)
 
     let folder: URL
     let ledgerFile: EmakiLedgerFile
+    /// The home screen shows the same routes.
+    let home: InkHomeShelf?
     private let lock = NSLock()
     private var forgettings = 0
 
-    init(folder: URL, ledgerFile: EmakiLedgerFile) {
+    init(folder: URL, ledgerFile: EmakiLedgerFile, home: InkHomeShelf? = nil) {
+        self.home = home
         self.folder = folder
         self.ledgerFile = ledgerFile
     }
@@ -127,6 +130,9 @@ final class EmakiShelf: @unchecked Sendable {
 
     // MARK: - Forgetting
 
+    /// For what is kept elsewhere and shows the same walks. Nothing can be forgotten while it is written.
+    func unlessForgotten(since edition: Int, _ write: () -> Void) { lock.withLock { if edition == forgettings { write() } } }
+
     /// Call it once the database no longer has what these walks held. `photos` are those that went with them.
     func forget(walksFrom dates: [Date], photos: Set<String> = []) {
         guard !dates.isEmpty else { return }
@@ -141,6 +147,7 @@ final class EmakiShelf: @unchecked Sendable {
             remove(folder.appending(path: "Shared"))
             // One page can show walks of several moons, and without a walk the land above it lies elsewhere.
             remove(pagesFolder)
+            home?.forget()
         }
         NotificationCenter.default.post(name: Self.forgot, object: self)
     }
@@ -149,6 +156,7 @@ final class EmakiShelf: @unchecked Sendable {
         lock.withLock {
             forgettings += 1
             remove(folder)
+            home?.forget()
             attempt { try ledgerFile.delete() }
         }
         NotificationCenter.default.post(name: Self.forgot, object: self)

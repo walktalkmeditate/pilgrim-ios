@@ -33,6 +33,8 @@ struct PilgrimApp: App {
     /// it once the launch gate (`RootCoordinatorView`'s `appLaunchState`)
     /// finally mounts the tab view.
     @MainActor static var pendingLink: HonorLinkDestination?
+    /// The same for a touch on the widget.
+    @MainActor static var isHomePending = false
 
     var body: some Scene {
         WindowGroup {
@@ -58,6 +60,11 @@ struct PilgrimApp: App {
     /// `MainTabView.onAppear` drains it once mounted.
     @MainActor
     private static func route(_ url: URL) {
+        if InkHomeLink.isPath(url) {
+            isHomePending = true
+            NotificationCenter.default.post(name: .pilgrimOpenHome, object: nil)
+            return
+        }
         guard let link = HonorLink.parse(url) else { return }
         pendingLink = link
         NotificationCenter.default.post(name: .pilgrimOpenWay, object: nil, userInfo: ["link": link])

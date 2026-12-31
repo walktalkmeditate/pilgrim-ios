@@ -13,8 +13,10 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
+      # The same Xcode as on the owner's Mac. The image's own default is older.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       APP_STORE_API_KEY: ${{ secrets.APP_STORE_API_KEY }}
       APP_STORE_API_ISSUER: ${{ secrets.APP_STORE_API_ISSUER }}
     steps:

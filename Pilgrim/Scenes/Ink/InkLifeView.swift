@@ -137,7 +137,7 @@ final class InkLifeView: UIView {
         }
     }
 
-    private static func picture(of air: InkAir, isDark: Bool) -> UIImage {
+    static func picture(of air: InkAir, isDark: Bool) -> UIImage {
         switch air {
         case .snow:
             light(isDark ? UIColor(white: 1, alpha: 0.95) : UIColor(red: 0.62, green: 0.71, blue: 0.82, alpha: 1), size: 9)

@@ -10,7 +10,19 @@ final class InkWorld {
     let controller: InkLandController
     var onBegin: (WalkMode) -> Void = { _ in }
     /// The lantern of another year was touched.
-    var onRemember: (UUID) -> Void = { _ in }
+    /// With a walk or without one, when Path itself is wanted.
+    var onRemember: ((UUID?) -> Void)? {
+        didSet {
+            guard let waiting, let onRemember else { return }
+            self.waiting = nil
+            onRemember(waiting)
+        }
+    }
+    private var waiting: UUID?
+
+    /// Opens a walk on Path, or as soon as Path is there: a touch on the widget may have started the app.
+    func remember(_ walk: UUID?) { if let onRemember { onRemember(walk) } else { waiting = walk } }
+
     /// The years, or a summary opened from Path. Nothing else can open until it is gone.
     private(set) var hasSheet = false
     var onSheetGone: () -> Void = {}
@@ -26,7 +38,7 @@ final class InkWorld {
         views = InkViews(studio: studio)
         let relay = Relay()
         let choices = UIHostingController(rootView: InkPathChoices(path: path, onTop: { relay.world?.controller.choicesTop = $0 }, onBegin: { relay.world?.onBegin($0) },
-            onRemember: { relay.world?.onRemember($0) }))
+            onRemember: { relay.world?.remember($0) }))
         // It fills the screen and knows by itself what lies over it.
         choices.safeAreaRegions = []
         controller = InkLandController(journal: journal, path: path, choices: choices)
@@ -71,7 +83,7 @@ final class InkWorld {
     fileprivate func close() {
         rest()
         onBegin = { _ in }
-        onRemember = { _ in }
+        onRemember = nil
         onSheetGone = {}
         controller.onArrive = { _ in }
         controller.onOpenWalk = { _ in }

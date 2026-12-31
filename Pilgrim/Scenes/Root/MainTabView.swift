@@ -118,6 +118,8 @@ struct MainTabView: View {
                 open(link)
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .pilgrimOpenHome)) { _ in openFromHome() }
+        .onAppear(perform: openFromHome)
         .alert("Save Failed", isPresented: $coordinator.showSaveError) {
             Button("Dismiss") {
                 coordinator.activeWalkViewModel = nil
@@ -191,6 +193,17 @@ struct MainTabView: View {
         }
     }
 
+    /// A touch on the widget. During a walk the walk is what one sees, and nothing opens over it.
+    private func openFromHome() {
+        let walk = InkHomeShelf.standard.wished
+        guard PilgrimApp.isHomePending || walk != nil else { return }
+        PilgrimApp.isHomePending = false
+        InkHomeShelf.standard.wished = nil
+        guard coordinator.activeWalkViewModel == nil else { return }
+        selectedTab = .path
+        if isInk { keeper.world.remember(walk) }
+    }
+
     /// Mid-walk the coordinator refuses and says so with a toast, so the tab
     /// must not switch out from under the walker for a link that is about to
     /// go nowhere. A link this build can't read goes nowhere either.
@@ -212,10 +225,41 @@ private struct InkTabs: ViewModifier {
     let onBegin: (WalkMode) -> Void
     let onSheetGone: () -> Void
     @EnvironmentObject private var appearance: AppearanceManager
+    @State private var home = InkHomeKeeper()
+
+    /// By day, and with the phone in the dark.
+    private var papers: (InkPaper, InkPaper) {
+        if appearance.isConstellation { return (.constellation, .constellation) }
+        return switch appearance.resolvedScheme {
+        case .light: (.light, .light)
+        case .dark: (.dark, .dark)
+        default: (.light, .dark)
+        }
+    }
+
+    private func refreshHome() {
+        guard let journal = world?.journal, let roll = journal.roll, let land = journal.land else { return }
+        home.refresh(roll, on: land, papers: papers)
+    }
+
+    /// The moon, the season or the walks may be others by now, or a painting was cut short.
+    private func renewHome() {
+        guard let journal = world?.journal, !isWalking else { return }
+        Task {
+            await journal.open()
+            refreshHome()
+        }
+    }
+
+    private func restHome() {
+        guard !isInk else { return }
+        home.turnOff(isSouthern: Hemisphere.current == .southern, near: MapCameraSeed.lastWalkEndCoordinate())
+    }
 
     func body(content: Content) -> some View {
         content
             .onChange(of: isInk, initial: true) {
+                restHome()
                 guard let world else { return keeper.close() }
                 world.onBegin = onBegin
                 world.onSheetGone = onSheetGone
@@ -228,10 +272,23 @@ private struct InkTabs: ViewModifier {
             }
             .onReceive(UserPreferences.inkEnabled.publisher.receive(on: DispatchQueue.main)) { isInk = $0 }
             .onReceive(walks.$walks) { _ in renewals += 1 }
+            // The first walk says where in the world they are.
+            .onChange(of: renewals) { restHome() }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in InkSwitch.finish() }
             .modifier(InkCalmReader(world: world))
             .onChange(of: tab) { before, now in world?.go(from: before, to: now) }
             .onChange(of: isWalking) { world?.walk($1) }
+            .onChange(of: isWalking, initial: true) {
+                home.walk(isWalking)
+                renewHome()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in renewHome() }
+            .onReceive(NotificationCenter.default.publisher(for: EmakiShelf.forgot).receive(on: DispatchQueue.main)) { _ in renewHome() }
+            .onChange(of: appearance.themeID) { refreshHome() }
+            .onReceive(NotificationCenter.default.publisher(for: .inkHomeAsked)) { _ in
+                home.ask()
+                refreshHome()
+            }
             .onChange(of: isCovered) { world?.controller.calm.cover(.tabSheet, $1) }
             // The paintings have their own stars, and the app's would dim the words.
             .onChange(of: isInk, initial: true) { appearance.isOverPainting = $1 }
@@ -239,6 +296,7 @@ private struct InkTabs: ViewModifier {
                 guard let world else { return }
                 await world.journal.open()
                 world.path.refresh()
+                refreshHome()
             }
     }
 }

@@ -22,7 +22,10 @@ concurrency:
 
 jobs:
   lint:
-    runs-on: macos-26
+    runs-on: xcode-27
+    env:
+      # The same Xcode as on the owner's Mac. The image's own default is older.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v6
 
@@ -33,7 +36,10 @@ jobs:
         run: swiftlint lint --reporter github-actions-logging
 
   test:
-    runs-on: macos-26
+    runs-on: xcode-27
+    env:
+      # The same Xcode as on the owner's Mac. The image's own default is older.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v6
 
@@ -45,8 +51,8 @@ jobs:
           # Pre-boot so cold-boot latency doesn't eat xcodebuild's launch
           # timeout. The macos-26 runner intermittently hung with the test
           # runner never beginning execution when boot raced the test host.
-          xcrun simctl boot "iPhone 17 Pro" || true
-          xcrun simctl bootstatus "iPhone 17 Pro" -b
+          xcrun simctl boot "iPhone 17" || true
+          xcrun simctl bootstatus "iPhone 17" -b
 
       - name: Probe NL Asset Availability (non-blocking)
         continue-on-error: true
@@ -67,7 +73,7 @@ jobs:
             -workspace Pilgrim.xcworkspace \
             -scheme Pilgrim \
             -sdk iphonesimulator \
-            -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
             -only-testing:UnitTests/NLAssetWarmupTests \
             -resultBundlePath "TestResults-nlprobe.xcresult" \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee nlprobe.log
@@ -76,7 +82,7 @@ jobs:
           if grep -q "English lemma model IS available" nlprobe.log; then
             echo "::notice::NL lemma model IS available on this runner — the 27 lemma-dependent UnitTests will run and be asserted, not skipped."
           elif grep -q "No English lemma model is available" nlprobe.log; then
-            echo "::warning::No NL lemma model is available on this runner — 27 lemma-dependent UnitTests will report as SKIPPED below, not passed. Expected on macos-26 hosted runners; the device test harness is the real gate for that layer, not CI."
+            echo "::warning::No NL lemma model is available on this runner — 27 lemma-dependent UnitTests will report as SKIPPED below, not passed. Expected on hosted runners; the device test harness is the real gate for that layer, not CI."
           else
             echo "::warning::NL asset probe did not complete cleanly (see nlprobe.log) — non-blocking, Build and Test proceeds regardless."
           fi
@@ -91,7 +97,7 @@ jobs:
               -workspace Pilgrim.xcworkspace \
               -scheme Pilgrim \
               -sdk iphonesimulator \
-              -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+              -destination 'platform=iOS Simulator,name=iPhone 17' \
               -skip-testing:ScreenshotTests \
               -skip-testing:UnitTests/NLAssetWarmupTests \
               -resultBundlePath "TestResults-$1.xcresult" \
@@ -99,9 +105,9 @@ jobs:
           }
           if run_tests 1; then exit 0; fi
           echo "::warning::Test run 1 failed — resetting simulator and retrying"
-          xcrun simctl shutdown "iPhone 17 Pro" || true
-          xcrun simctl boot "iPhone 17 Pro" || true
-          xcrun simctl bootstatus "iPhone 17 Pro" -b
+          xcrun simctl shutdown "iPhone 17" || true
+          xcrun simctl boot "iPhone 17" || true
+          xcrun simctl bootstatus "iPhone 17" -b
           run_tests 2
 
       - name: Upload test results

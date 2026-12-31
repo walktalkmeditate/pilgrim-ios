@@ -30,6 +30,9 @@ struct PilgrimWidgetBundle: WidgetBundle {
         // gallery. Also a quiet piece of daily presence.
         PilgrimHomeWidget()
 
+        // Tonight's moon on the Lock Screen.
+        PilgrimMoonWidget()
+
         // Lock Screen / Dynamic Island Live Activity for active walks.
         PilgrimWidgetLiveActivity()
     }

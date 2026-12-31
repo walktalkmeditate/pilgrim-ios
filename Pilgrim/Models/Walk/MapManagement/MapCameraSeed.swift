@@ -51,7 +51,7 @@ enum MapCameraSeed {
         return location.coordinate
     }
 
-    private static func lastWalkEndCoordinate() -> CLLocationCoordinate2D? {
+    static func lastWalkEndCoordinate() -> CLLocationCoordinate2D? {
         do {
             let walk = try DataManager.dataStack.fetchOne(
                 From<Walk>().orderBy(.descending(\._startDate))

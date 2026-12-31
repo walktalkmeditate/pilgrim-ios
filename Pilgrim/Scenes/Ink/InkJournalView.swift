@@ -57,6 +57,7 @@ struct InkJournalView: View {
             if $1 { world.open(sheet: true) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .pilgrimOpenWay)) { _ in year = nil }
+        .onReceive(NotificationCenter.default.publisher(for: .pilgrimOpenHome)) { _ in year = nil }
         .fullScreenCover(item: $year, onDismiss: { world.open(sheet: false) }) { InkYearsView(journal: journal, year: $0.id) { year = nil } }
         .onAppear {
             world.controller.onOpenYears = { year = Year(id: InkYear.calendar.component(.year, from: $0)) }

@@ -8,11 +8,16 @@ final class InkPathTests: ScreenshotTestCase {
         app = XCUIApplication()
     }
 
+    /// An app that is left walking is started again by the system, without the arguments of the next test.
+    override func tearDownWithError() throws { app.terminate() }
+
     /// With `ink` the switch is held on for this launch only, so that the other tests find the Journal as it is.
     private func launch(_ paper: String, textSize: String = "L", ink: Bool = true) {
         app.launchArguments = [
             "--demo-mode", "-appearanceMode", paper,
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(textSize)", "-AppleLocale", "en_US", "-AppleLanguages", "(en-US)"
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(textSize)", "-AppleLocale", "en_US", "-AppleLanguages", "(en-US)",
+            // Or the stream plays through the speakers of whoever sits at this Mac.
+            "-soundsEnabled", "<false/>"
         ]
         if ink { app.launchArguments += ["-inkEnabled", "<true/>"] }
         app.launch()
@@ -42,6 +47,26 @@ final class InkPathTests: ScreenshotTestCase {
             if knob.exists { knob.tap() } else { toggle.tap() }
         }
         XCTAssertEqual(toggle.value as? String, value)
+    }
+
+    /// The land at the top comes and goes with the switch, and the page is moved by as much.
+    func testTheSwitchStaysUnderTheFinger() {
+        launch("dark", ink: false)
+        flipTheSwitch(to: "0")
+        let toggle = app.switches["ink_toggle"].firstMatch, page = app.scrollViews.firstMatch
+        var moved: [String] = []
+        for down in [90.0, -150.0] {
+            let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.6))
+            from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: down)), withVelocity: .slow, thenHoldForDuration: 0.4)
+            for value in ["1", "0"] {
+                let before = toggle.frame.minY
+                toggle.switches.firstMatch.tap()
+                Thread.sleep(forTimeInterval: 1.6)
+                XCTAssertEqual(toggle.value as? String, value)
+                if abs(toggle.frame.minY - before) > 1 { moved.append("to \(value): \(before) -> \(toggle.frame.minY)") }
+            }
+        }
+        XCTAssertEqual(moved, [])
     }
 
     private func openAWalk() {
@@ -217,6 +242,140 @@ final class InkPathTests: ScreenshotTestCase {
         XCTAssertTrue(app.buttons["ink_whole_walk"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 2)
         capture("path_9_remembered")
+    }
+
+    /// The widget in its three sizes, put on a home screen of its own.
+    func testPathOnTheHomeScreen() {
+        launch("system")
+        // All of it is painted while the app is open.
+        Thread.sleep(forTimeInterval: 25)
+        XCUIDevice.shared.press(.home)
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for (number, size) in ["small", "medium", "large"].enumerated() {
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2)
+            let edit = home.buttons["Edit"].firstMatch
+            XCTAssertTrue(edit.waitForExistence(timeout: 5))
+            edit.tap()
+            home.buttons["Add Widget"].firstMatch.tap()
+            let search = home.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 10))
+            search.tap()
+            search.typeText("Pilgrim")
+            let found = home.staticTexts["Pilgrim"].firstMatch
+            XCTAssertTrue(found.waitForExistence(timeout: 10))
+            found.tap()
+            Thread.sleep(forTimeInterval: 2)
+            for _ in 0..<number { home.swipeLeft() }
+            Thread.sleep(forTimeInterval: 2)
+            capture("home_gallery_\(size)")
+            let screen = XCUIScreen.main.screenshot()
+            try? screen.pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/pilgrim-screenshots/home_gallery_\(size).png"))
+            home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap()
+            Thread.sleep(forTimeInterval: 2)
+            XCUIDevice.shared.press(.home)
+            Thread.sleep(forTimeInterval: 2)
+        }
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/pilgrim-screenshots/home_all.png"))
+    }
+
+    private func saveScreen(_ name: String) {
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/pilgrim-screenshots/\(name).png"))
+    }
+
+    /// After the test above, which leaves the widgets where they are.
+    func testTheWidgetAnswersAndLetsTheWalkerGo() {
+        launch("light")
+        Thread.sleep(forTimeInterval: 12)
+        XCUIDevice.shared.press(.home)
+        // The made-up walks have one on this day a year ago, so the lake leads to it.
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard"), lake = home.buttons["A walk on this day in another year"].firstMatch
+        XCTAssertTrue(lake.waitForExistence(timeout: 10))
+        lake.tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(app.buttons["ink_whole_walk"].waitForExistence(timeout: 15), "the lantern opens its walk")
+        app.buttons["ink_close_walk"].tap()
+        XCTAssertTrue(startWalk(prefix: "home_"))
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        saveScreen("home_away")
+        app.activate()
+        endWalk(app.buttons["End"].firstMatch)
+        Thread.sleep(forTimeInterval: 4)
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        saveScreen("home_back")
+    }
+
+    /// After the test that leaves the widgets where they are.
+    func testWithoutInkTheWidgetIsPathToo() {
+        launch("light", ink: false)
+        Thread.sleep(forTimeInterval: 4)
+        XCUIDevice.shared.press(.home)
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCTAssertTrue(home.buttons["Touch the water"].firstMatch.waitForExistence(timeout: 15), "the land that comes with the app, without anybody's lantern")
+        Thread.sleep(forTimeInterval: 2)
+        saveScreen("home_plain")
+    }
+
+    func testTheWayToTheWidgetIsInSettings() {
+        launch("light")
+        tapTab("Settings")
+        let row = app.buttons["ink_home_row"].firstMatch
+        for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
+        capture("home_row")
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Path on your home screen"].waitForExistence(timeout: 5))
+        for number in 0..<3 {
+            Thread.sleep(forTimeInterval: number == 0 ? 6 : 5)
+            capture("home_guide_\(number)")
+        }
+        app.buttons["Done"].firstMatch.tap()
+    }
+
+    private func sit(on paper: String, ink: Bool = true, _ look: () -> Void) {
+        launch(paper, ink: ink)
+        XCTAssertTrue(startWalk(prefix: "sit_"))
+        app.buttons["Meditate"].firstMatch.tap()
+        look()
+        app.buttons["Done"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 3)
+        capture("sit_\(paper)_done")
+        let end = app.buttons["End"].firstMatch
+        XCTAssertTrue(end.waitForExistence(timeout: 15), "and the walk goes on")
+        endWalk(end)
+        Thread.sleep(forTimeInterval: 3)
+    }
+
+    func testSittingByOnesOwnWater() {
+        sit(on: "light") {
+            let moon = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'The moon on the water'")).firstMatch
+            XCTAssertTrue(moon.waitForExistence(timeout: 5))
+            capture("sit_light_0")
+            for number in 1...4 {
+                Thread.sleep(forTimeInterval: 3)
+                capture("sit_light_\(number)")
+            }
+            XCTAssertTrue((moon.value as? String ?? "").hasPrefix("By the water of"), "a walk of one's own, and which one")
+        }
+    }
+
+    /// The circle stays in the middle of its rings, as before there was Ink.
+    func testSittingWithoutInkIsAsItWas() {
+        sit(on: "light", ink: false) {
+            let circle = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Breathing circle'")).firstMatch
+            XCTAssertTrue(circle.waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 3)
+            capture("sit_without_ink")
+            XCTAssertGreaterThan(circle.frame.midY, app.frame.height * 0.25)
+            XCTAssertLessThan(circle.frame.midY, app.frame.height * 0.55)
+        }
+    }
+
+    func testSittingUnderTheStars() {
+        sit(on: "constellation") {
+            Thread.sleep(forTimeInterval: 10)
+            capture("sit_stars")
+        }
     }
 
     func testPathInOtherLights() {

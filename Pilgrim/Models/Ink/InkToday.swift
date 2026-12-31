@@ -18,6 +18,8 @@ struct InkToday: Equatable, Sendable {
         /// How much of it is lit, from 0 to 1.
         var lit: Double
         var isRightSide: Bool
+        /// Where another moon is already in the picture.
+        var isHidden = false
     }
 
     struct Mark: Equatable, Sendable {

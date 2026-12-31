@@ -46,7 +46,12 @@ struct InkPathView: View {
             // A link leads to a screen of its own.
             .onReceive(NotificationCenter.default.publisher(for: .pilgrimOpenWay)) { _ in (summary, opened) = (nil, nil) }
             .onChange(of: page != nil || summary != nil) { world.controller.calm.cover(.pathWalk, $1) }
-            .onAppear { world.onRemember = { walk in withAnimation(.easeOut(duration: 0.45)) { opened = walk } } }
+            .onAppear {
+                world.onRemember = { walk in
+                    summary = nil
+                    withAnimation(.easeOut(duration: 0.45)) { opened = walk }
+                }
+            }
             .onReceive(others.$stats) { world.path.look(for: $0?.lastWalkDate, own: lastOwn()) }
             .modifier(InkWorldReader(world: world))
             .task {
