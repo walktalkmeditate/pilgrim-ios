@@ -21,12 +21,13 @@ struct InkTileView: View {
     }
 
     /// No wider than it is seen. The system shows gray for a picture that is larger than the tile, as the scenes are on an iPhone SE and on
-    /// the watch.
+    /// the watch. It also never shows an update with more than two megabytes of pictures, and says so nowhere, so what is a JPEG stays one.
     static func image(at url: URL, upTo wide: Int) -> UIImage? {
         guard let file = CGImageSourceCreateWithURL(url as CFURL, nil), let size = CGImageSourceCopyPropertiesAtIndex(file, 0, nil) as? [CFString: Any] else { return nil }
         guard let width = size[kCGImagePropertyPixelWidth] as? Int, width > wide else { return UIImage(contentsOfFile: url.path) }
         let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: wide] as CFDictionary
-        return CGImageSourceCreateThumbnailAtIndex(file, 0, options).map { UIImage(cgImage: $0) }
+        guard let small = CGImageSourceCreateThumbnailAtIndex(file, 0, options).map({ UIImage(cgImage: $0) }) else { return nil }
+        return CGImageSourceGetType(file) as String? == "public.jpeg" ? small.jpegData(compressionQuality: 0.8).flatMap { UIImage(data: $0) } : small
     }
 
     @Environment(\.colorScheme) private var scheme

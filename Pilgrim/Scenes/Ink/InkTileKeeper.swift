@@ -155,7 +155,7 @@ final class InkTileKeeper {
     private static func keep(_ image: CGImage?, as type: UTType, at url: URL?, _ shelf: InkHomeShelf) {
         let data = NSMutableData()
         guard let image, let to = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else { return }
-        CGImageDestinationAddImage(to, image, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
+        CGImageDestinationAddImage(to, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
         guard CGImageDestinationFinalize(to) else { return }
         do { try shelf.keep(data as Data, at: url) } catch { print("[InkTileKeeper] \(error)") }
     }

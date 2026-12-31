@@ -190,6 +190,8 @@ final class InkTileKeeperTests: XCTestCase {
         let small = try XCTUnwrap(InkTileView.image(at: url, upTo: 710)?.cgImage), whole = try XCTUnwrap(InkTileView.image(at: url, upTo: 1110)?.cgImage)
         XCTAssertEqual([small.width, small.height], [710, 306])
         XCTAssertEqual([whole.width, whole.height], [1000, 431])
+        // Anything else would be kept four times as large, and an update of more than two megabytes is never shown.
+        XCTAssertEqual([small, whole].map { $0.utType as String? }, ["public.jpeg", "public.jpeg"])
         XCTAssertNil(InkTileView.image(at: url.appendingPathExtension("gone"), upTo: 710))
     }
 
