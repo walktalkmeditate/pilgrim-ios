@@ -86,17 +86,19 @@ pilgrimapp.org
 Current version's release notes. Replace (don't append) each release.
 The `/release notes` skill can generate these from git history.
 
-### v2.2.0
+### v2.3.0
 
-Every moon becomes a painting.
+Your walks become one painted land.
 
-Emaki is new, beside your seals: one ink painting for each moon you have walked, made from your own walks. Their shapes become mountains and water. The hour, the weather and the season set the scene, and an unusual walk may bring a visitor. Every moon since your first walk is already there.
+Ink is new. Turn it on in Settings, and Path and Journal become one land, painted on your phone from your own walks: their hills and lakes, the season, the weather. It stays off until you want it.
 
-When a walk ends, scroll down its summary and watch it ink itself into the moon. Touch a ridge or a lake to see which walk it was, or share a whole moon as a picture. All of it is painted on your phone.
+As you walk, a small walker goes with you on the Lock Screen. They sit by a lake while you meditate, and when your walk is over they greet you at the house.
 
-"Walk this again" now sits on the map of a walk's summary, where the path is.
+In the Journal, hold the walker and let go to stroll back through your walks. Light the lantern and ask the land for a word you once said. Save a whole year as a short film.
 
-Seals are drawn anew: the words around the edge read as they should, and rain leaves its mark. Weather notes the wind again.
+New with or without Ink: the home screen widget is a small painting, tonight's moon can sit on your Lock Screen, and a Walk button can be added to Control Center.
+
+Honor is steadier, too. Voices come back after a phone call, and your replies stay with the walk.
 
 Walk well.
 
