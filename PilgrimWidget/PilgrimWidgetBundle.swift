@@ -35,5 +35,8 @@ struct PilgrimWidgetBundle: WidgetBundle {
 
         // Lock Screen / Dynamic Island Live Activity for active walks.
         PilgrimWidgetLiveActivity()
+
+        // One touch to where a walk begins.
+        PilgrimWalkControl()
     }
 }

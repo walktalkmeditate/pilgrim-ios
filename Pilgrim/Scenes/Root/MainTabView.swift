@@ -195,13 +195,17 @@ struct MainTabView: View {
 
     /// A touch on the widget. During a walk the walk is what one sees, and nothing opens over it.
     private func openFromHome() {
-        let walk = InkHomeShelf.standard.wished
-        guard PilgrimApp.isHomePending || walk != nil else { return }
+        let walk = InkHomeShelf.standard.wished, begins = WalkIntent.take()
+        guard PilgrimApp.isHomePending || walk != nil || begins else { return }
         PilgrimApp.isHomePending = false
         InkHomeShelf.standard.wished = nil
         guard coordinator.activeWalkViewModel == nil else { return }
         selectedTab = .path
-        if isInk { keeper.world.remember(walk) }
+        if begins, !isLandCovered {
+            coordinator.startWalk()
+        } else if isInk {
+            keeper.world.remember(walk)
+        }
     }
 
     /// Mid-walk the coordinator refuses and says so with a toast, so the tab
