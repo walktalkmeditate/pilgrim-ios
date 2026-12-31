@@ -88,6 +88,37 @@ final class InkTileKeeperTests: XCTestCase {
             "the light it was painted in stays")
     }
 
+    func testWhatCouldNotBePaintedIsPaintedLater() async {
+        let keeper = keeper()
+        keeper.prepare(mode: .wander, near: place)
+        await keeper.finish()
+        (isSaving, now) = (true, now + 11 * 3600)
+        _ = next(keeper, 300)
+        isSaving = false
+        let tile = next(keeper, 310)
+        await keeper.finish()
+        XCTAssertTrue(isThere(tile.scene.kind, .night))
+    }
+
+    func testWhoeverStartsAtOnceHasEveryScene() async {
+        let keeper = keeper()
+        keeper.prepare(mode: .wander, near: place)
+        _ = next(keeper, 0)
+        await keeper.finish()
+        for kind in [InkTile.Kind.home, .tree, .water, .pines, .lantern] { XCTAssertTrue(isThere(kind, .noon), "\(kind)") }
+    }
+
+    func testTheWordsAreForThePictureThatIsThere() async {
+        let keeper = keeper()
+        keeper.prepare(mode: .wander, near: place)
+        await keeper.finish()
+        (isSaving, now) = (true, now + 11 * 3600)
+        let tile = next(keeper, 300)
+        XCTAssertEqual(tile.light, .night)
+        XCTAssertFalse(InkTileView.isDark(tile, of: 7, isPhoneDark: false, shelf: shelf), "it was painted at noon")
+        XCTAssertTrue(InkTileView.isDark(tile, of: 7, isPhoneDark: true, shelf: shelf))
+    }
+
     func testPicturesOfAnotherWalkGoUnlessTheyAreStillShown() async {
         for walk in [1, 2] {
             let keeper = keeper(walk)

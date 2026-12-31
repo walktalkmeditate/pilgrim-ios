@@ -12,6 +12,12 @@ struct InkTileView: View {
     private let note: InkHomeNote
     private let isNight: Bool
 
+    /// Whether what is seen of it is dark, for the words on it. That is a question of what has been painted.
+    static func isDark(_ tile: InkTile, of walk: Int, isPhoneDark: Bool, shelf: InkHomeShelf = .standard) -> Bool {
+        let note = shelf.note, paper = isPhoneDark ? note.darkPaper : note.paper
+        return paper != "light" || (shelf.light(of: tile.scene.kind, paper, closestTo: tile.light, of: walk) ?? tile.light).sun < -6
+    }
+
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isLuminanceReduced) private var isDim
     @Environment(\.accessibilityReduceMotion) private var isCalm
@@ -26,7 +32,9 @@ struct InkTileView: View {
 
     private var paper: String { isNight || scheme == .dark ? note.darkPaper : note.paper }
     private var light: InkHomeLight { isNight ? .night : tile.light }
-    private var isDarkPicture: Bool { paper != "light" || light.sun < -6 }
+    /// The walker stands in the light of the picture, which may be older than the hour.
+    private var isNightPicture: Bool { (shelf.light(of: tile.scene.kind, paper, closestTo: light, of: walk) ?? light).sun < -6 }
+    private var isDarkPicture: Bool { paper != "light" || isNightPicture }
     private var isStill: Bool { isDim || isCalm }
 
     var body: some View {
@@ -162,7 +170,7 @@ struct InkTileView: View {
     private func figure(_ pose: InkHomeShelf.Pose, at x: Double, _ scale: CGFloat) -> some View {
         let k = 122 / 240 * scale
         return Group {
-            if let image = shelf.pose(pose, paper, isNight: light.sun < -6).flatMap({ UIImage(contentsOfFile: $0.path) }) { Image(uiImage: image).resizable() }
+            if let image = shelf.pose(pose, paper, isNight: isNightPicture).flatMap({ UIImage(contentsOfFile: $0.path) }) { Image(uiImage: image).resizable() }
         }
         .frame(width: 280 * k, height: 320 * k)
         .position(x: x * scale + 6 * k, y: (InkTile.trail(at: x, tile.scene.kind) + 4) * scale - 138 * k)

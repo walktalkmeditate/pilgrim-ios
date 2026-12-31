@@ -41,6 +41,7 @@ final class WalkActivityManager {
     private init() {
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             self?.renew()
+            self?.tidy()
         }
         // The walk on the tile may be the one that is gone.
         NotificationCenter.default.addObserver(forName: EmakiShelf.forgot, object: nil, queue: .main) { [weak self] _ in
@@ -167,6 +168,11 @@ final class WalkActivityManager {
     ) {
         dispatchPrecondition(condition: .onQueue(.main))
         guard let activity = currentActivity else { return }
+        if scroller != nil, !UserPreferences.inkEnabled.value {
+            // Switched off on the way, and from here on the tile is as it is without.
+            scroller?.stop()
+            scroller = nil
+        }
 
         let stateChanged = isMeditating != lastIsMeditating
             || isRecordingVoice != lastIsRecordingVoice
@@ -248,6 +254,12 @@ final class WalkActivityManager {
         }
     }
 
+    /// Pictures go with the tile that showed them.
+    private func tidy() {
+        let shown = Activity<WalkActivityAttributes>.activities.filter { $0.activityState != .dismissed }.compactMap(\.attributes.scroll)
+        InkHomeShelf.standard.tidyScenes(keeping: Set(shown + [scroller?.walk].compactMap { $0 }))
+    }
+
     private func rest() {
         waiting?.cancel()
         watching?.cancel()
@@ -257,7 +269,10 @@ final class WalkActivityManager {
 
     private func forgetFinished() {
         for activity in Activity<WalkActivityAttributes>.activities where activity.content.state.finished != nil {
-            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+            Task {
+                await activity.end(nil, dismissalPolicy: .immediate)
+                await MainActor.run { self.tidy() }
+            }
         }
     }
 
@@ -293,6 +308,7 @@ final class WalkActivityManager {
                     dismissalPolicy: .immediate
                 )
             }
+            await MainActor.run { self.tidy() }
         }
     }
 

@@ -62,7 +62,7 @@ struct InkActivityView: View {
     @Environment(\.colorScheme) private var scheme
 
     private var isSmall: Bool { family == .small }
-    private var isDark: Bool { tile.light.sun < -6 || (scheme == .dark && InkHomeShelf.standard.note.darkPaper != "light") }
+    private var isDark: Bool { InkTileView.isDark(tile, of: walk, isPhoneDark: scheme == .dark) }
 
     var body: some View {
         InkTileView(tile, of: walk)

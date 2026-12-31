@@ -20,6 +20,7 @@ final class InkTileKeeper {
     private var place: CLLocationCoordinate2D?
     private var last: InkTile?
     private var work: Task<Void, Never>?
+    private var ordered: (pictures: [Picture], light: InkHomeLight?) = ([], nil)
 
     init(
         walk: Int, isImperial: Bool, shelf: InkHomeShelf = .standard, now: @escaping () -> Date = Date.init,
@@ -48,10 +49,11 @@ final class InkTileKeeper {
     func next(meters: Double, isMeditating: Bool, isSpeaking: Bool, seek: SeekGlanceState?, honor: HonorGlanceState?, near place: CLLocationCoordinate2D?) -> InkTile {
         self.place = place ?? self.place
         let tile = scroll.next(.init(meters: meters, isMeditating: isMeditating, isSpeaking: isSpeaking, seek: seek, honor: honor, sun: sun))
-        if tile.light != last?.light || tile.scene.kind != last?.scene.kind || tile.coming.kind != last?.coming.kind {
-            order([.init(tile.scene.kind), .init(tile.coming.kind), .init(.water)] + ([tile.scene.kind, tile.coming.kind].contains(.clearing) ? [.init(.clearing, isMisty: true)] : []) + [.init(.home)], light: tile.light)
+        // When nothing may be painted now, it is still missing with the next update.
+        if tile.light != last?.light || tile.scene.kind != last?.scene.kind || tile.coming.kind != last?.coming.kind,
+           order([.init(tile.scene.kind), .init(tile.coming.kind), .init(.water)] + ([tile.scene.kind, tile.coming.kind].contains(.clearing) ? [.init(.clearing, isMisty: true)] : []) + [.init(.home)], light: tile.light) {
+            last = tile
         }
-        last = tile
         return tile
     }
 
@@ -86,9 +88,13 @@ final class InkTileKeeper {
         init(_ kind: InkTile.Kind, isMisty: Bool = false) { (self.kind, self.isMisty) = (kind, isMisty) }
     }
 
-    /// The first one matters most. What was ordered before and is not there yet has become less urgent and is let go.
-    private func order(_ pictures: [Picture], light: InkHomeLight) {
-        guard shelf.folder != nil, !isSaving() else { return }
+    /// The first one matters most. What was ordered before in the same light comes after it, and in another light it is let go. False when
+    /// nothing may be painted now.
+    @discardableResult
+    private func order(_ pictures: [Picture], light: InkHomeLight) -> Bool {
+        guard shelf.folder != nil, !isSaving() else { return false }
+        let pictures = pictures + (light == ordered.light ? ordered.pictures.filter { !pictures.contains($0) } : [])
+        ordered = (pictures, light)
         let note = shelf.note, papers = note.paper == note.darkPaper ? [note.paper] : [note.paper, note.darkPaper], date = now()
         let isSouthern = place.map { $0.latitude < 0 } ?? note.isSouthern, phase = LunarPhase.current(date: date)
         let moon = InkToday.Moon(lit: phase.illumination, isRightSide: phase.isWaxing != isSouthern), day = EmakiAlmanac.dayOfYear(LunationCalendar.lunation(containing: date), isSouthern: isSouthern)
@@ -107,6 +113,7 @@ final class InkTileKeeper {
                 }
             }
         }
+        return true
     }
 
     /// The walker and the animals never change, so they are painted once.

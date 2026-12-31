@@ -287,8 +287,12 @@ final class InkHomeShelf: @unchecked Sendable {
 
     /// The scene in this light, or in the closest one that is painted.
     func scene(_ kind: InkTile.Kind, isMisty: Bool, _ paper: String, closestTo light: InkHomeLight, of walk: Int) -> URL? {
+        self.light(of: kind, isMisty: isMisty, paper, closestTo: light, of: walk).flatMap { scene(kind, isMisty: isMisty, paper, $0, of: walk) }
+    }
+
+    func light(of kind: InkTile.Kind, isMisty: Bool = false, _ paper: String, closestTo light: InkHomeLight, of walk: Int) -> InkHomeLight? {
         let painted = InkHomeLight.allCases.filter { scene(kind, isMisty: isMisty, paper, $0, of: walk).map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
-        return InkHomeLight.closest(to: light.sun, of: Set(painted)).flatMap { scene(kind, isMisty: isMisty, paper, $0, of: walk) }
+        return InkHomeLight.closest(to: light.sun, of: Set(painted))
     }
 
     /// Only the pictures of these walks stay.

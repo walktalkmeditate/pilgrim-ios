@@ -451,26 +451,45 @@ final class InkPathTests: ScreenshotTestCase {
         Thread.sleep(forTimeInterval: 2)
     }
 
+    /// The simulator moves at walking speed, or faster when the script says so. Then there are more scenes than the house.
     func testAWalkIsAScrollOnTheLockScreen() {
         launch("light")
         XCTAssertTrue(startWalk(prefix: "scroll_"))
+        Thread.sleep(forTimeInterval: 4)
         XCUIDevice.shared.press(.home)
-        Thread.sleep(forTimeInterval: 6)
+        Thread.sleep(forTimeInterval: 5)
         saveScreen("scroll_island")
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.2)
-        Thread.sleep(forTimeInterval: 2)
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.6)
+        Thread.sleep(forTimeInterval: 1)
         saveScreen("scroll_island_open")
-        XCUIDevice.shared.press(.home)
         lock()
-        for number in 0..<5 {
-            saveScreen("scroll_lock_\(number)")
-            Thread.sleep(forTimeInterval: 5)
-        }
+        Thread.sleep(forTimeInterval: 12)
+        saveScreen("scroll_lock")
         app.activate()
-        endWalk(app.buttons["End"].firstMatch)
-        Thread.sleep(forTimeInterval: 3)
+        Thread.sleep(forTimeInterval: 2)
+        let meditate = app.buttons["Meditate"].firstMatch, done = app.buttons["Done"].firstMatch
+        if !meditate.isHittable { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.88)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))) }
+        for _ in 0..<3 where !done.exists {
+            meditate.tap()
+            _ = done.waitForExistence(timeout: 4)
+        }
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        saveScreen("scroll_island_sitting")
         lock()
+        Thread.sleep(forTimeInterval: 16)
+        saveScreen("scroll_lock_sitting")
+        app.activate()
+        // A touch while the phone is still opening is lost.
+        Thread.sleep(forTimeInterval: 3)
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 15), "and then the walk goes on")
+        let end = app.buttons["End"].firstMatch
+        for _ in 0..<20 where !(end.exists && end.isHittable) { Thread.sleep(forTimeInterval: 1) }
+        endWalk(end)
+        lock()
+        Thread.sleep(forTimeInterval: 6)
         saveScreen("scroll_home")
     }
 

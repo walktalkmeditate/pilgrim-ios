@@ -32,7 +32,7 @@ extension InkPainter {
         canvas.fill(paper)
         stage.ground = .on(day: today.dayOfYear)
         canvas.paintSky(of: today)
-        paintRange(number, snow: today.hasSnow ? 0.75 : 0, on: stage)
+        paintRange(number, snow: today.hasSnow ? 0.75 : 0, isLow: isDark, on: stage)
         canvas.darken(today)
         paintThings(of: scene, on: stage, land: land, light: light, isNight: isNight)
         stage.veiled(isNight ? nightTrail : land) { paintTrail(of: scene, night: today.night, on: stage, tone: isNight ? 0.5 : 0.8) }
@@ -44,11 +44,11 @@ extension InkPainter {
         return canvas.image()?.cropping(to: CGRect(x: 0, y: 0, width: EmakiCanvas.width, height: InkScrollScene.tall))
     }
 
-    /// Other mountains in every scene.
-    private static func paintRange(_ number: Double, snow: Double, on stage: EmakiStage) {
+    /// Other mountains in every scene. On dark paper all that is within the moon stays as light as it is, so there they are low beneath it.
+    private static func paintRange(_ number: Double, snow: Double, isLow: Bool, on stage: EmakiStage) {
         let far = InkScrollScene.horizon, n = number
         for (x, width, height, down, seed, tone, sharp) in [
-            (120 + n * 47, 330.0, 105 + n * 7, 8.0, 8.7 + n * 3.1, 0.34, 1.3), (880 - n * 40, 360, 118 - n * 7, 10, 2.1 + n * 2.3, 0.38, 1.7),
+            (120 + n * 47, 330.0, 105 + n * 7, 8.0, 8.7 + n * 3.1, 0.34, 1.3), (880 - n * 40, 360, isLow ? 34 : 118 - n * 7, 10, 2.1 + n * 2.3, 0.38, 1.7),
             (500 + n * 20, 300, 54, 12, 5.4 + n, 0.36, 1.3)
         ] {
             paintRidge(x, width, height, base: far + down, seed: seed, tone: tone, sharp: sharp, mist: 1.2, snow: snow, on: stage)
