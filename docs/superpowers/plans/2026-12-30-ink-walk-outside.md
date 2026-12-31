@@ -3,7 +3,7 @@
 **Spec:** `docs/superpowers/specs/2026-12-30-ink-walk-outside-design.md`
 **Status:** Approved by the owner on 2026-12-30. Steps 1 to 8 are built on both, on
 local branches. Step 0 was answered on the locked simulator: the feet step, and scenes roll if the next one lies ready one update before. Step 9 is
-under way; a real iPhone and the OnePlus are still to be tried
+under way. Tried on an iPhone SE and on the OnePlus on 2026-12-31 with pretend walks, see the end
 
 **Rules:** iPhone and Android together, step by step. With Ink off nothing changes outside the app but steps 1, 6 and 7, and a test holds that.
 Failing test first. Only made-up walks in fixtures. Nothing of it may keep a walk from being recorded: whatever fails here leaves today's tile.
@@ -28,3 +28,22 @@ their tests stay as they are.
 | 9 | The whole | Fresh review of both, all tests, both phones side by side, screen readers, large text, a real walk by the owner | Differences listed. Then the pull requests, each on the owner's word |
 
 Step 0 decides how much moves, so the owner hears its result before step 3 is built.
+
+## What the real phones showed (2026-12-31)
+
+**iPhone SE, iOS 18.** Two things the simulator never says:
+
+- A picture that is larger than the tile is shown as plain gray. The scenes are 1000 pixels wide, the tile there is 710. The tile now reads each
+  picture as large as it is seen, which counts for the watch as well.
+- An update whose pictures take more than about two megabytes is dropped without a word, and the tile stays as it was. 2.15 MB was too much. A
+  picture from a JPEG file is kept as that JPEG, 60 to 120 KB. Any other is kept four times as large. So what is made smaller stays a JPEG. The
+  fullest update, a Seek at its clearing, comes to about 1.7 MB. That is counted from its parts, not measured on a phone.
+
+After that, seen on its Lock Screen: the feet step, the next scene rolls in with a deer, sitting by the lake a few seconds after sitting down, the
+greeting at the house, and a touch opens the app and takes the tile away.
+
+**OnePlus, Android 17.** The scene folded and unfolded, sitting by the lake with the crane, the Quick Settings tile, and no notification left after
+leaving the walk.
+
+**Not tried on a phone:** the start control on the iPhone, the watch, a tile after eight hours, screen readers, very large text, the battery on a long
+walk, and on Android finishing a walk with its "Home" notification, which would have saved a pretend walk.
