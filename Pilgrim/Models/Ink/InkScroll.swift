@@ -45,11 +45,11 @@ struct InkScroll: Sendable {
         (tile.from, tile.left) = (tile.x, nil)
         if let light = InkHomeLight.closest(to: numbers.sun) { tile.light = light }
         go(numbers)
-        let place = numbers.isMeditating && tile.scene.kind == .water ? min(860, max(280, place(numbers))) : place(numbers)
+        let isSitting = numbers.isMeditating && tile.scene.kind == .water, place = isSitting ? min(860, max(280, place(numbers))) : place(numbers)
         // Off the way they stand still, wherever they are. Buckets of distance go up and down, and nobody walks backward for that.
-        if numbers.honor?.isOnWay ?? true || tile.isRolling { tile.x = max(tile.x, place) }
+        if numbers.honor?.isOnWay ?? true || tile.isRolling || isSitting { tile.x = max(tile.x, place) }
         tile.scene.mist = tile.scene.kind == .clearing ? mist(numbers.seek) : 0
-        tile.figure = numbers.isMeditating && tile.scene.kind == .water ? .sitting : hasMoved && numbers.honor?.isOnWay ?? true ? .walking : .standing
+        tile.figure = isSitting ? .sitting : hasMoved && numbers.honor?.isOnWay ?? true ? .walking : .standing
         if numbers.isSpeaking, tile.scene.lights.count < Self.most, tile.x - (tile.scene.lights.last ?? -Self.apart) >= Self.apart { tile.scene.lights.append(tile.x) }
         return tile
     }

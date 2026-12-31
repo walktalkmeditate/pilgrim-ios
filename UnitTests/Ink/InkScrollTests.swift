@@ -118,6 +118,20 @@ final class InkScrollTests: XCTestCase {
         }
     }
 
+    func testWhoeverSitsDownOffTheWaySitsBesideTheLakeToo() throws {
+        // A walk whose second scene is the lake, where they stand at its very beginning.
+        let seed = try XCTUnwrap((0..<40).first { seed in
+            var scroll = InkScroll(seed: seed, isImperial: false)
+            return walk(&scroll, to: 1010, by: 10).last?.scene.kind == .water
+        })
+        var scroll = InkScroll(seed: seed, isImperial: false)
+        let lost = HonorGlanceState(distanceRemainingBucketMeters: 2000, isOnWay: false, isArrived: false, way: nil)
+        XCTAssertLessThan(walk(&scroll, to: 1010, by: 10).last?.x ?? 999, 280)
+        let seated = scroll.next(numbers(1010) { ($0.isMeditating, $0.honor) = (true, lost) })
+        XCTAssertEqual(seated.figure, .sitting)
+        XCTAssertGreaterThanOrEqual(seated.x, 280)
+    }
+
     func testWhereTheySpokeALightStays() {
         var scroll = InkScroll(seed: 7, isImperial: false)
         _ = walk(&scroll, to: 1200)
