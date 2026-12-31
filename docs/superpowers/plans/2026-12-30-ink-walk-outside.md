@@ -1,7 +1,9 @@
 # The walk outside the app: build plan
 
 **Spec:** `docs/superpowers/specs/2026-12-30-ink-walk-outside-design.md`
-**Status:** Approved by the owner on 2026-12-30. Step 1 is done on the iPhone
+**Status:** Approved by the owner on 2026-12-30. Steps 1 to 8 are built on both, on
+local branches. Step 0 was answered on the locked simulator: the feet step, and scenes roll if the next one lies ready one update before. Step 9 is
+under way; a real iPhone and the OnePlus are still to be tried
 
 **Rules:** iPhone and Android together, step by step. With Ink off nothing changes outside the app but steps 1, 6 and 7, and a test holds that.
 Failing test first. Only made-up walks in fixtures. Nothing of it may keep a walk from being recorded: whatever fails here leaves today's tile.
