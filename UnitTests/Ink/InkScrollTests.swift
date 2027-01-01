@@ -80,6 +80,20 @@ final class InkScrollTests: XCTestCase {
         XCTAssertTrue(tiles.last?.isRolling ?? false)
     }
 
+    /// A phone with its screen off leaves out updates, and then shows the newest one after one that is long gone.
+    func testOnlyWhoeverSawTheSceneBeforeSeesTheNextOneRollIn() {
+        var scroll = InkScroll(seed: 7, isImperial: false)
+        let tiles = walk(&scroll, to: 5500) + [scroll.home()]
+        for (place, now) in tiles.enumerated() {
+            for before in tiles[..<place] where before.turn != now.turn {
+                let isNext = now.isRolling && before.turn == now.turn - 1
+                // One that still rolled when the screen went dark is not taken for the scene it came to.
+                if isNext, before.isRolling { continue }
+                XCTAssertEqual(before.follows == now.follows, isNext, "\(before.turn) and then \(now.turn)")
+            }
+        }
+    }
+
     // MARK: - They do what you do
 
     func testWhoeverMeditatesSitsByTheWaterAndGoesOnFromThere() {

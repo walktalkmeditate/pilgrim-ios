@@ -42,6 +42,12 @@ Step 0 decides how much moves, so the owner hears its result before step 3 is bu
 After that, seen on its Lock Screen: the feet step, the next scene rolls in with a deer, sitting by the lake a few seconds after sitting down, the
 greeting at the house, and a touch opens the app and takes the tile away.
 
+**iPhone 16e, a real walk with build 122.** After more than twenty minutes with the screen off, the next scene slid in from the right over plain
+blue. The system leaves out updates while the screen is off. If the one that rolls is among them, the new scene still glided to its place, but
+the old one was gone already. Now a scene glides only if the scene before it was the last one seen, and otherwise it is simply there. Made to
+happen on the simulator by leaving out those updates, and filmed before and after. Two things to know: of two animations on one view the inner
+one counts, and the walker can have only one, or two faint walkers fade into each other.
+
 **OnePlus, Android 17.** The scene folded and unfolded, sitting by the lake with the crane, the Quick Settings tile, and no notification left after
 leaving the walk.
 

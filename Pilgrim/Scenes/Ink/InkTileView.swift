@@ -90,6 +90,9 @@ struct InkTileView: View {
     /// goes: the scenes lie side by side and move. Three take turns as the one that is seen, the one before it on the left, and one that
     /// lies ready on the right, whose picture is the same before and after. The house stays on the left of them all, because that is where
     /// everybody comes back to.
+    ///
+    /// While the screen is off the system leaves out updates. Then another scene than the one before was seen last, and nothing may roll: it
+    /// would come alone, over the bare sheet below. Of two animations the inner one counts. The walker can have only one, or they fade.
     private func scenes(_ scale: CGFloat) -> some View {
         let isHome = tile.turn == 0 || tile.isBack
         return ZStack(alignment: .topLeading) {
@@ -121,6 +124,7 @@ struct InkTileView: View {
             }
             .frame(width: 1000 * scale, height: 431 * scale, alignment: .topLeading)
             .offset(x: place * 1000 * scale)
+            .animation(.linear(duration: 0.01), value: tile.follows)
             .animation(isStill || !isSeen ? .linear(duration: 0.01) : .linear(duration: Self.length), value: tile)
             if scene.kind == .water, place == 0, isSeen { rings(scale) }
         }
