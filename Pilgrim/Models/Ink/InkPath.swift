@@ -81,7 +81,17 @@ final class InkPath {
         self.paper = paper
         // Words for a dark painting could not be read on the light one.
         wipe()
+        recall()
         refresh()
+    }
+
+    /// Until the walks are read and today is painted, what Path showed last. Without it every start of the app begins with bare paper.
+    private func recall() {
+        guard shown == nil, let room, let paper, let last = studio.shelf.today(on: paper), last.today.room == room, last.today.mode == mode else { return }
+        images = [mode: last.windows]
+        painted = last.today
+        shown = last.today
+        if walker == nil { walker = ([last.walker], [last.walker]) }
     }
 
     func keepClear(top: Double, bottom: Double) { if clear != (top, bottom) { clear = (top, bottom) } }
@@ -89,6 +99,7 @@ final class InkPath {
     func fit(_ room: InkToday.Room) {
         guard room != self.room else { return }
         self.room = room
+        recall()
         refresh()
     }
 
@@ -145,6 +156,7 @@ final class InkPath {
     private func paint(_ today: InkToday, isSame: Bool) {
         work?.cancel()
         painted = today
+        let edition = studio.shelf.edition
         work = Task { [weak self] in
             guard await self?.paintWalker(for: today) == true else { return self?.giveUp() ?? () }
             // What is chosen first, and the others for when they are.
@@ -155,6 +167,10 @@ final class InkPath {
                 guard !Task.isCancelled else { return }
                 self?.images[mode] = windows
                 if mode == self?.mode { self?.look() }
+                // The app always begins with this choice.
+                if mode == .wander, let walker = self?.walker?.here.first {
+                    await self?.studio.keep(.init(today: chosen, windows: windows, walker: walker), edition: edition)
+                }
             }
             if self?.remembered != nil, self?.lantern == nil {
                 let lantern = await self?.studio.lantern(isDark: today.isDarkBelow)

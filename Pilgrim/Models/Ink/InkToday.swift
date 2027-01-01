@@ -3,9 +3,9 @@ import Foundation
 /// Path: this hour over the land of this moon so far. Plain values, and everything its painting is made of.
 ///
 /// Heights count downward from the top of the screen, on a page 1000 wide. The land begins a little below the screen.
-struct InkToday: Equatable, Sendable {
+struct InkToday: Codable, Equatable, Sendable {
     /// What the screen leaves for the painting.
-    struct Room: Equatable, Sendable {
+    struct Room: Codable, Equatable, Sendable {
         /// Where the walker stands, above the choices.
         var stand: Double
         /// The lower edge of the screen.
@@ -14,7 +14,7 @@ struct InkToday: Equatable, Sendable {
         var clock: Double
     }
 
-    struct Moon: Equatable, Sendable {
+    struct Moon: Codable, Equatable, Sendable {
         /// How much of it is lit, from 0 to 1.
         var lit: Double
         var isRightSide: Bool
@@ -22,13 +22,13 @@ struct InkToday: Equatable, Sendable {
         var isHidden = false
     }
 
-    struct Mark: Equatable, Sendable {
+    struct Mark: Codable, Equatable, Sendable {
         var trace: InkTrace
         var seed: Int
     }
 
     /// What the last walk was made in. It stays for a day.
-    enum Weather: Equatable, Sendable { case rain, snow, mist }
+    enum Weather: Codable, Equatable, Sendable { case rain, snow, mist }
 
     var paper: InkPaper
     var mode: WalkMode

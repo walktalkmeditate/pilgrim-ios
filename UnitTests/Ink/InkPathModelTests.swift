@@ -174,4 +174,70 @@ final class InkPathModelTests: XCTestCase {
         await journal.open(now: now)
         try await wait { path.today?.landHeight == journal.land?.height }
     }
+
+    // MARK: - When the app starts again
+
+    /// As after another start of the app: everything is new but the shelf.
+    private func started(_ paper: InkPaper = .light, _ room: InkToday.Room? = nil) -> (path: InkPath, journal: InkJournal) {
+        let (path, journal) = made()
+        path.use(paper)
+        path.fit(room ?? self.room)
+        return (path, journal)
+    }
+
+    private func leftBehind() async throws {
+        let (path, _) = try await opened()
+        try await wait { self.fakes.shelf.today(on: .light) != nil }
+        path.rest()
+    }
+
+    func testTheLastPaintingIsThereBeforeTheWalksAreRead() async throws {
+        try await leftBehind()
+        let before = fakes.windows.count, (path, journal) = started()
+        XCTAssertEqual(journal.state, .opening)
+        XCTAssertEqual(path.images[.wander]?.count, 2)
+        XCTAssertEqual(path.shown?.paper, .light)
+        XCTAssertNotNil(path.walker)
+        XCTAssertEqual(fakes.windows.count, before)
+    }
+
+    func testWhatIsStillTrueIsNotPaintedAgain() async throws {
+        try await leftBehind()
+        let before = fakes.windows.count, (path, journal) = started()
+        await journal.open(now: now)
+        try await wait { path.images.count == 3 }
+        XCTAssertEqual(fakes.windows.dropFirst(before).map(\.today.mode), [.honor, .honor, .seek, .seek])
+    }
+
+    func testAnotherHourComesUpThroughTheLastPainting() async throws {
+        try await leftBehind()
+        now += 8 * 3600
+        let (path, journal) = started()
+        let old = try XCTUnwrap(path.shown?.sunElevation)
+        await journal.open(now: now)
+        try await wait { path.images.count == 3 }
+        XCTAssertNotEqual(path.shown?.sunElevation, old)
+        XCTAssertEqual(path.shown?.sunElevation, path.today?.sunElevation)
+    }
+
+    func testAPaintingForAnotherPaperOrScreenIsNotShown() async throws {
+        try await leftBehind()
+        XCTAssertNil(started(.dark).path.shown)
+        XCTAssertNil(started(.light, .init(stand: 1000, foot: 1700, clock: 60)).path.shown)
+    }
+
+    /// It may show the water of the walk that is gone.
+    func testAForgottenWalkIsNotThereWhenTheAppStartsAgain() async throws {
+        try await leftBehind()
+        fakes.shelf.forget(walksFrom: [now])
+        XCTAssertNil(started().path.shown)
+        XCTAssertNil(fakes.shelf.today(on: .light))
+    }
+
+    func testTheLastPaintingDoesNotHaveToFadeIn() {
+        let stage = InkPathStage(frame: CGRect(x: 0, y: 0, width: 400, height: 900))
+        stage.show([EmakiSample.painting().image], isStill: false, isAtOnce: true)
+        XCTAssertEqual(stage.subviews.map(\.layer.opacity), [1])
+        XCTAssertNil(stage.subviews[0].layer.animation(forKey: "opacity"))
+    }
 }

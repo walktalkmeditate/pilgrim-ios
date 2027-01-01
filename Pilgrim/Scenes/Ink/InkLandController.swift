@@ -617,10 +617,10 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
             if !isUnderWay { rest() }
             asker.landChanged()
         }
-        if let windows { painting.show(windows, isStill: UIAccessibility.isReduceMotionEnabled) }
+        if let windows { painting.show(windows, isStill: UIAccessibility.isReduceMotionEnabled, isAtOnce: journal.state == .opening) }
         if let figures { walker.dress(position < size.height / scale / 2 ? figures.here : figures.below) }
         if let figures { friend.dress(figures.below) }
-        walker.isHidden = figures == nil || today == nil
+        walker.isHidden = figures == nil || (path.shown ?? today) == nil
         life.waters[-1] = path.shown.flatMap(Self.water).map { [$0] } ?? []
         life.lanterns[-1] = path.shown.map(Self.lanterns) ?? []
         life.isRainLight = path.shown?.isDarkAbove ?? (paper != .light)
