@@ -18,7 +18,9 @@ final class InkJournal {
     @ObservationIgnored private var old: Set<Int> = []
     private(set) var paper = InkPaper.light
     @ObservationIgnored private var stretch = 1.0
+    /// How often the walks were asked for, and the latest of those whose answer is shown.
     @ObservationIgnored private var readings = 0
+    @ObservationIgnored private var answered = 0
     /// Two colors for the photos whose flowers grow on the land, the walk whose photos come next, and those seen on the way.
     @ObservationIgnored private(set) var colors: [String: [[Double]]] = [:]
     @ObservationIgnored private var hasColors = false
@@ -50,8 +52,9 @@ final class InkJournal {
         let reading = readings
         do {
             let roll = try await studio.open(now: now), known = hasColors ? colors : await studio.knownColors()
-            // Another reading began after this one and knows more, even when it finished first.
-            guard reading == readings else { return }
+            // A reading that began later knows more, even when it finished first. Nobody waits for one that is still on its way.
+            guard reading > answered else { return }
+            answered = reading
             if !hasColors { (colors, hasColors) = (known, true) }
             (photosFrom, seen) = (0, [:])
             lay(out: roll)

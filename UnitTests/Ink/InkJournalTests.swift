@@ -84,6 +84,19 @@ final class InkJournalTests: XCTestCase {
         XCTAssertEqual(journal.land?.places.count, all.count)
     }
 
+    /// At a start the walks are asked for more than once, and nobody may wait for the last answer.
+    func testTheFirstAnswerIsShownAlready() async throws {
+        fakes.readingTimes = [2: .seconds(1)]
+        let journal = InkJournal(studio: fakes.studio())
+        async let first: Void = journal.open(now: now), second: Void = journal.open(now: now)
+        try await wait { journal.state == .open }
+        try await wait { fakes.readings == 2 }
+        XCTAssertFalse(fakes.known.isEmpty)
+        let started = Date()
+        _ = await (first, second)
+        XCTAssertGreaterThan(Date().timeIntervalSince(started), 0.5, "the second was still on its way")
+    }
+
     /// A page shows the shapes of routes, so none may stay behind.
     func testAReleasedWalkTakesEveryPageWithIt() async throws {
         let journal = await opened(), count = try XCTUnwrap(journal.land).pageCount

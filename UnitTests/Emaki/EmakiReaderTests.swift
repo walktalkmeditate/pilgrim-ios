@@ -158,6 +158,16 @@ final class EmakiReaderTests: XCTestCase {
         XCTAssertNil(released.line, "whatever was known, a released walk has no route")
     }
 
+    /// What was kept belongs to the walk as it was then.
+    func testWalkThatBecameAnother_isReadAnew() async throws {
+        let id = try save(fixes: EmakiWalks.fixes(EmakiWalks.straight()))
+        var before = try await XCTUnwrapAsync(await EmakiReader.walks(in: stack, archived: []).first)
+        before.line = EmakiWalks.loop
+        before.end += 60
+        let walk = try await XCTUnwrapAsync(await EmakiReader.walks(in: stack, archived: [], known: [id: before]).first)
+        XCTAssertEqual(walk.line, EmakiWalks.line)
+    }
+
     func testEachRoute_isHandedOverAsSoonAsItIsRead() async throws {
         let id = try save(fixes: EmakiWalks.fixes(EmakiWalks.circle())), read = OSAllocatedUnfairLock(initialState: [UUID]())
         _ = try await EmakiReader.walks(in: stack, archived: []) { walk in
