@@ -29,6 +29,9 @@ struct InkTile: Codable, Hashable, Sendable {
     /// Where the walker's feet are, and where they were an update ago.
     var x = 290, from = 290
     var isRolling: Bool { left != nil }
+    /// Which scene must have been seen before this update for the scroll to roll. It is the same in both of them, and another one if
+    /// updates between them were never shown.
+    var follows: Int { isRolling ? turn - 1 : turn }
     var figure = Figure.standing
     var light = InkHomeLight.day
     /// The scroll rolls the other way, to the house.
