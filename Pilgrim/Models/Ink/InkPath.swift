@@ -88,6 +88,8 @@ final class InkPath {
     /// Until the walks are read and today is painted, what Path showed last. Without it every start of the app begins with bare paper.
     private func recall() {
         guard shown == nil, let room, let paper, let last = studio.shelf.today(on: paper), last.today.room == room, last.today.mode == mode else { return }
+        // What is still being painted is for the paper or the screen before.
+        rest()
         images = [mode: last.windows]
         painted = last.today
         shown = last.today

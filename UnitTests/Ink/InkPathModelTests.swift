@@ -234,6 +234,22 @@ final class InkPathModelTests: XCTestCase {
         XCTAssertNil(fakes.shelf.today(on: .light))
     }
 
+    /// The theme changes back and forth while the other two choices are being painted.
+    func testNothingIsLeftFromThePaperBefore() async throws {
+        let (path, _) = try await opened()
+        path.use(.dark)
+        try await wait { self.fakes.shelf.today(on: .dark) != nil && path.images.count == 3 }
+        path.use(.light)
+        try await wait { path.images.count == 3 }
+        fakes.whilePainting = { Thread.sleep(forTimeInterval: 0.15) }
+        path.use(.dark)
+        try await wait { self.fakes.windows.last?.today.paper == .dark && path.images.count == 1 }
+        let before = fakes.windows.count
+        path.use(.light)
+        try await wait { path.images.count == 3 }
+        XCTAssertEqual(fakes.windows.dropFirst(before).map(\.today).filter { $0.paper == .light }.map(\.mode), [.honor, .honor, .seek, .seek])
+    }
+
     func testTheLastPaintingDoesNotHaveToFadeIn() {
         let stage = InkPathStage(frame: CGRect(x: 0, y: 0, width: 400, height: 900))
         stage.show([EmakiSample.painting().image], isStill: false, isAtOnce: true)
