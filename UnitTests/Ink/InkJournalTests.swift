@@ -19,8 +19,9 @@ final class InkJournalTests: XCTestCase {
         return journal
     }
 
+    /// Long enough for a busy machine that paints the walker without any optimization.
     private func wait(_ until: () -> Bool) async throws {
-        for _ in 0..<300 where !until() { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<3000 where !until() { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(until())
     }
 
