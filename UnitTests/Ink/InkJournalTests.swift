@@ -149,6 +149,51 @@ final class InkJournalTests: XCTestCase {
         try await wait { files.count == last + 1 }
     }
 
+    /// Their colors are still known, and every visit once painted the flowers, saw that they were gone, and painted again.
+    func testPhotosThatAreGoneAreNotPaintedAndTakenAwayAgain() async throws {
+        fakes.shelf.keep(["gone": [[200, 80, 90], [250, 220, 60]]], edition: fakes.shelf.edition)
+        fakes.walks[fakes.walks.count - 2].photos = ["gone"]
+        let journal = await opened(), count = try XCTUnwrap(journal.land).pageCount
+        XCTAssertNil(journal.land?.places.dropLast().last?.trace)
+        journal.show((count - 1)...(count - 1))
+        try await wait { files.count == count }
+        for _ in 0..<2 {
+            await journal.open(now: now)
+            XCTAssertEqual(journal.images.count, 3)
+            try await Task.sleep(for: .milliseconds(150))
+        }
+        XCTAssertEqual(fakes.pages.count, count, "each only once")
+    }
+
+    /// Nobody waits in front of an empty page because one walk was added.
+    func testThePageBeforeStaysUntilTheNewOneIsPainted() async throws {
+        let journal = await opened(), last = try XCTUnwrap(journal.land).pageCount - 1
+        journal.show(last...last)
+        try await wait { files.count == last + 1 }
+        let before = try XCTUnwrap(journal.images[last]), painted = fakes.pages.count
+        fakes.whilePainting = { Thread.sleep(forTimeInterval: 0.1) }
+        fakes.walks.append(EmakiWalks.walk(EmakiWalks.day(12, of: 334)) { $0.line = EmakiWalks.loop })
+        await journal.open(now: now)
+        XCTAssertTrue(journal.images[last] === before)
+        try await wait { fakes.pages.count > painted && journal.images[last] != nil && journal.images[last] !== before }
+    }
+
+    func testAfterAnotherStartThePageBeforeIsThereFirst() async throws {
+        let first = await opened(), last = try XCTUnwrap(first.land).pageCount - 1
+        first.show(last...last)
+        try await wait { files.count == last + 1 }
+        first.rest()
+        let painted = fakes.pages.count
+        fakes.walks.append(EmakiWalks.walk(EmakiWalks.day(12, of: 334)) { $0.line = EmakiWalks.loop })
+        fakes.whilePainting = { Thread.sleep(forTimeInterval: 0.3) }
+        let journal = await opened()
+        journal.show(last...last)
+        try await wait { journal.images[last] != nil && journal.images[last - 1] != nil }
+        XCTAssertLessThanOrEqual(fakes.pages.count, painted + 1, "before any of them is painted")
+        let old = journal.images[last]
+        try await wait { journal.images[last] !== old }
+    }
+
     /// Hundreds of photos take a while, and nobody may wait for them. What was seen is kept when the Journal is left.
     func testPhotosAreLookedAtAFewAtATimeAndRemembered() async throws {
         for index in fakes.walks.indices {

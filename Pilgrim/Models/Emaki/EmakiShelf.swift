@@ -71,9 +71,17 @@ final class EmakiShelf: @unchecked Sendable {
 
     func hasPage(_ page: InkPage, key: String) -> Bool { FileManager.default.fileExists(atPath: file(page, key).path) }
 
-    func image(of page: InkPage, key: String) -> CGImage? {
-        guard let source = CGImageSourceCreateWithURL(file(page, key) as CFURL, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+    func image(of page: InkPage, key: String) -> CGImage? { Self.picture(at: file(page, key)) }
+
+    /// As it was painted last, on the same paper. A walk that was forgotten is on none of them.
+    func lastImage(of page: InkPage) -> CGImage? {
+        let start = file(page, "").lastPathComponent, names = (try? FileManager.default.contentsOfDirectory(atPath: pagesFolder.path)) ?? []
+        return names.first { $0.hasPrefix(start) }.flatMap { Self.picture(at: pagesFolder.appending(path: $0)) }
+    }
+
+    private static func picture(at url: URL) -> CGImage? {
+        CGImageSourceCreateWithURL(url as CFURL, nil)
+            .flatMap { CGImageSourceCreateImageAtIndex($0, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) }
     }
 
     /// Takes the place of whatever this page looked like before on the same paper. The other papers are kept, or a phone that

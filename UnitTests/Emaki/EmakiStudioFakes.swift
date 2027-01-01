@@ -47,6 +47,7 @@ final class EmakiStudioFakes: @unchecked Sendable {
             wishes: { [self] in wishes },
             presence: { [self] in seesPhotos ? (photos[$0] == nil ? .deleted : .here) : .hidden },
             colors: { [self] in photos[$0] == true ? [[200, 80, 90], [250, 220, 60]] : nil },
+            here: { [self] in seesPhotos ? $0.filter { photos[$0] != nil } : [] },
             paint: { [self] composition in
                 painted.append(composition)
                 whilePainting()

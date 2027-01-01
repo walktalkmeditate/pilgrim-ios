@@ -17,6 +17,14 @@ enum EmakiPhotoLibrary {
         return status == .authorized ? .deleted : .hidden
     }
 
+    /// Those of them that the app can see now. One look for all of them, because each look takes a moment.
+    static func here(_ identifiers: Set<String>) -> Set<String> {
+        guard !identifiers.isEmpty, status == .authorized || status == .limited else { return [] }
+        var here: Set<String> = []
+        PHAsset.fetchAssets(withLocalIdentifiers: Array(identifiers), options: nil).enumerateObjects { asset, _, _ in here.insert(asset.localIdentifier) }
+        return here
+    }
+
     private static func asset(_ identifier: String) -> PHAsset? {
         guard status == .authorized || status == .limited else { return nil }
         return PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject

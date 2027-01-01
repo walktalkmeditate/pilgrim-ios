@@ -14,11 +14,14 @@ final class InkJournal {
     private(set) var state = State.opening
     private(set) var land: InkLand?
     private(set) var images: [Int: CGImage] = [:]
+    /// Pages that show what the land was before. They stay until they are painted again, so that nobody looks at bare paper.
+    @ObservationIgnored private var old: Set<Int> = []
     private(set) var paper = InkPaper.light
     @ObservationIgnored private var stretch = 1.0
     @ObservationIgnored private var readings = 0
     /// Two colors for the photos whose flowers grow on the land, the walk whose photos come next, and those seen on the way.
     @ObservationIgnored private(set) var colors: [String: [[Double]]] = [:]
+    @ObservationIgnored private var hasColors = false
     @ObservationIgnored private var photosFrom: Int? = 0
     @ObservationIgnored private var seen: [String: [[Double]]] = [:]
     @ObservationIgnored private(set) var roll: EmakiRoll?
@@ -38,7 +41,7 @@ final class InkJournal {
     /// A page may still show the walk that is gone.
     private func startOver() {
         images = [:]
-        colors = [:]
+        (colors, hasColors) = ([:], false)
         Task { await open() }
     }
 
@@ -46,10 +49,10 @@ final class InkJournal {
         readings += 1
         let reading = readings
         do {
-            let roll = try await studio.open(now: now)
+            let roll = try await studio.open(now: now), known = hasColors ? colors : await studio.knownColors()
             // Another reading began after this one and knows more, even when it finished first.
             guard reading == readings else { return }
-            if colors.isEmpty { colors = roll.colors }
+            if !hasColors { (colors, hasColors) = (known, true) }
             (photosFrom, seen) = (0, [:])
             lay(out: roll)
         } catch is CancellationError {
@@ -62,17 +65,18 @@ final class InkJournal {
 
     private func lay(out roll: EmakiRoll) {
         let opened = InkLand(roll.book, shared: roll.shared, colors: colors, stretch: stretch)
-        if opened != land { images = kept(from: land, in: opened) }
+        if opened != land { keep(from: land, in: opened) }
         (land, self.roll) = (opened, roll)
         state = opened.places.isEmpty ? .empty : .open
         studio.shelf.removePages(from: opened.pageCount)
         restart()
     }
 
-    /// Pages that look the same stay on screen while the new ones are painted.
-    private func kept(from old: InkLand?, in new: InkLand) -> [Int: CGImage] {
-        guard let old else { return [:] }
-        return images.filter { $0.key < min(old.pageCount, new.pageCount) && old.page($0.key, on: paper) == new.page($0.key, on: paper) }
+    /// A new walk moves nothing below it, so the pages from before are nearly right until they are painted again.
+    private func keep(from before: InkLand?, in new: InkLand) {
+        guard let before else { return }
+        images = images.filter { $0.key < new.pageCount }
+        old = Set(images.keys.filter { old.contains($0) || $0 >= before.pageCount || before.page($0, on: paper) != new.page($0, on: paper) })
     }
 
     func use(_ paper: InkPaper, stretch: Double = 1) {
@@ -83,6 +87,8 @@ final class InkJournal {
         }
         if stretch != self.stretch {
             self.stretch = stretch
+            // Everything lies elsewhere now.
+            images = [:]
             if let roll { lay(out: roll) }
         }
     }
@@ -135,12 +141,24 @@ final class InkJournal {
         guard let land, let roll else { return }
         let paper = paper, edition = roll.edition
         // Oldest last, because the Journal opens at the newest.
-        var later = Array(0..<land.pageCount), failed: Set<Int> = []
+        var later = Array(0..<land.pageCount), failed: Set<Int> = [], asked: Set<Int> = []
         while !Task.isCancelled {
-            if let number = wanted.first(where: { images[$0] == nil && !failed.contains($0) }) {
+            if let number = wanted.first(where: { images[$0] == nil && !asked.contains($0) }) {
+                asked.insert(number)
+                let last = await studio.lastImage(of: land.page(number, on: paper), edition: edition)
+                if Task.isCancelled { return }
+                guard let last, wanted.contains(number) else { continue }
+                images[number] = last.image
+                if last.isCurrent { old.remove(number) } else { old.insert(number) }
+            } else if let number = wanted.first(where: { (images[$0] == nil || old.contains($0)) && !failed.contains($0) }) {
                 let image = await studio.image(of: land.page(number, on: paper), edition: edition)
                 if Task.isCancelled { return }
-                if let image, wanted.contains(number) { images[number] = image } else if image == nil { failed.insert(number) }
+                if let image, wanted.contains(number) {
+                    images[number] = image
+                    old.remove(number)
+                } else if image == nil {
+                    failed.insert(number)
+                }
             } else if let from = photosFrom {
                 // Whoever opens the Journal sees the land first, and then the flowers come up.
                 guard let looked = await studio.flowers(in: roll, from: from), !Task.isCancelled else { return }

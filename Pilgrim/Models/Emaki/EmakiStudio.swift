@@ -35,6 +35,7 @@ actor EmakiStudio {
         var wishes: @Sendable () -> EmakiWishes
         var presence: @Sendable (String) -> EmakiPhotoLibrary.Presence
         var colors: @Sendable (String) -> [[Double]]?
+        var here: @Sendable (Set<String>) -> Set<String> = { EmakiPhotoLibrary.here($0) }
         var paint: @Sendable (EmakiComposition) -> EmakiPainting?
         var paintPage: @Sendable (InkPage) -> CGImage? = { InkPainter.paint($0) }
         var paintScene: @Sendable (InkScene, _ isBare: Bool) -> CGImage? = { InkPainter.paint($0, isBare: $1) }
@@ -138,6 +139,20 @@ actor EmakiStudio {
             }
             return edition == shelf.edition ? image : nil
         }
+    }
+
+    /// What the page looked like when it was painted last, whatever has changed since. Nil when it never was.
+    func lastImage(of page: InkPage, edition: Int) -> (image: CGImage, isCurrent: Bool)? {
+        guard edition == shelf.edition, let key = EmakiShelf.key(page) else { return nil }
+        let current = shelf.image(of: page, key: key)
+        guard let image = current ?? shelf.lastImage(of: page), edition == shelf.edition else { return nil }
+        return (image, current != nil)
+    }
+
+    /// The colors of photos that were looked at before and can still be seen.
+    func knownColors() -> [String: [[Double]]] {
+        let colors = shelf.colors(), here = sources.here(Set(colors.keys))
+        return colors.filter { here.contains($0.key) }
     }
 
     /// Nil when it is no longer wanted. It is not kept: it takes a moment, and only one is ever looked at.
