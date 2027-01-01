@@ -94,6 +94,48 @@ final class EmakiShelf: @unchecked Sendable {
         }
     }
 
+    // MARK: - Path
+
+    /// Path's last painting on one paper.
+    struct Today {
+        let today: InkToday
+        let windows: [CGImage]
+        /// Standing, by the light of Path.
+        let walker: CGImage
+    }
+
+    /// In one file, so that none of it can be from another hour.
+    private struct TodayFile: Codable {
+        let brush: Int
+        let today: InkToday
+        let windows: [Data]
+        let walker: Data
+    }
+
+    /// With the pages, because it shows the same walks and must go when they go.
+    private func todayFile(_ paper: InkPaper) -> URL { pagesFolder.appending(path: "today_\(paper.rawValue)") }
+
+    func today(on paper: InkPaper) -> Today? {
+        guard let data = try? Data(contentsOf: todayFile(paper)), let file = try? PropertyListDecoder().decode(TodayFile.self, from: data),
+              file.brush == InkPainter.brush, let walker = Self.decoded(file.walker) else { return nil }
+        let windows = file.windows.compactMap(Self.decoded)
+        return windows.count == file.windows.count ? Today(today: file.today, windows: windows, walker: walker) : nil
+    }
+
+    func keep(_ today: Today, edition: Int) {
+        // The last window ends in nothing, and the walker has nothing around them.
+        let windows = today.windows.compactMap { Self.encoded($0) }, encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        guard windows.count == today.windows.count, let walker = Self.encoded(today.walker, as: .png),
+              let data = try? encoder.encode(TodayFile(brush: InkPainter.brush, today: today.today, windows: windows, walker: walker)) else { return }
+        write(data, to: todayFile(today.today.paper), edition: edition)
+    }
+
+    private static func decoded(_ data: Data) -> CGImage? {
+        CGImageSourceCreateWithData(data as CFData, nil)
+            .flatMap { CGImageSourceCreateImageAtIndex($0, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) }
+    }
+
     // MARK: - Photo colors
 
     private var colorsFile: URL { folder.appending(path: "colors.json") }

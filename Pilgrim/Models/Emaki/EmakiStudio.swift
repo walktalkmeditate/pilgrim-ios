@@ -157,10 +157,12 @@ actor EmakiStudio {
         }
     }
 
-    /// One window of Path. Nil when it is no longer wanted. It is not kept: in an hour the light is another.
+    /// One window of Path. Nil when it is no longer wanted. Only the first of them are kept, for the next start of the app.
     func image(of today: InkToday, window: Int) -> CGImage? {
         EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? sources.paintToday(today, window) : nil }
     }
+
+    func keep(_ today: EmakiShelf.Today, edition: Int) { shelf.keep(today, edition: edition) }
 
     func walker(on paper: InkPaper, isNight: Bool) -> [CGImage]? {
         EmakiWork.$asking.withValue(.init(isWanted: isWanted)) { EmakiWork.isWanted() ? InkWalker.paint(on: paper, isNight: isNight) : nil }

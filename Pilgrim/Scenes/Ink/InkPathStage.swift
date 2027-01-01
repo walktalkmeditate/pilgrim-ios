@@ -12,17 +12,19 @@ final class InkPathStage: UIView {
 
     required init?(coder: NSCoder) { nil }
 
-    func show(_ images: [CGImage], isStill: Bool) {
+    /// `isAtOnce` when the app has just started, and there is nothing that it could come up through.
+    func show(_ images: [CGImage], isStill: Bool, isAtOnce: Bool = false) {
         guard images.count != shown.count || !zip(images, shown).allSatisfy({ $0 === $1 }) else { return }
         shown = images
         let before = sheets
         sheets = images.enumerated().map { number, image in
             let sheet = UIImageView(image: UIImage(cgImage: image))
             sheet.frame = place(of: number)
-            sheet.alpha = 0
+            sheet.alpha = isAtOnce ? 1 : 0
             addSubview(sheet)
             return sheet
         }
+        guard !isAtOnce else { return before.forEach { $0.removeFromSuperview() } }
         let come = sheets
         // The old one stays below until the new one covers it, or the land would shine through both.
         UIView.animate(withDuration: isStill ? 0.2 : 0.6, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {

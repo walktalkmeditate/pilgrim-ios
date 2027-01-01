@@ -1,6 +1,6 @@
 import Foundation
 
-enum WalkMode: String, CaseIterable {
+enum WalkMode: String, CaseIterable, Codable {
     case wander, honor, seek
 
     var subtitle: String {
