@@ -110,7 +110,7 @@ struct InkPage: Codable, Equatable {
 
     /// Whether everything that was on this page is still in its place. Something may have come, and it may look different.
     func holds(_ before: InkPage) -> Bool {
-        before.door?.up == door?.up && Set(before.dots).isSubset(of: dots)
+        before.passes == passes && before.door?.up == door?.up && Set(before.dots).isSubset(of: dots)
             && before.skies.allSatisfy { sky in skies.contains { $0.moon == sky.moon && $0.top == sky.top } }
             && before.waters.allSatisfy { water in waters.contains { $0.x == water.x && $0.up == water.up && $0.walk.route == water.walk.route } }
     }

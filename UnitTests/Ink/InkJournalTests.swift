@@ -193,6 +193,34 @@ final class InkJournalTests: XCTestCase {
         XCTAssertNil(journal.images[page])
     }
 
+    /// The moon before gets its sky then, and the trail goes around it.
+    func testAPageWhoseTrailBendsIsNotShown() async throws {
+        let journal = await opened(), land = try XCTUnwrap(journal.land), top = try XCTUnwrap(land.places.last).up
+        let page = Int(top / InkPage.height)
+        journal.show(page...page)
+        try await wait { journal.images[page] != nil }
+        fakes.whilePainting = { Thread.sleep(forTimeInterval: 0.3) }
+        fakes.walks.append(EmakiWalks.walk(EmakiWalks.day(3, of: 335)) { $0.line = EmakiWalks.loop })
+        await journal.open(now: EmakiWalks.day(4, of: 335))
+        XCTAssertNotEqual(journal.land?.trail(at: top + 500), land.trail(at: top + 500))
+        let bent = (0..<land.pageCount).filter { journal.land?.page($0, on: .light).passes != land.page($0, on: .light).passes }
+        XCTAssertFalse(bent.isEmpty)
+        XCTAssertEqual(bent.filter { journal.images[$0] != nil }, [])
+    }
+
+    func testThePageThatIsSeenIsPaintedAgainFirst() async throws {
+        let journal = await opened(), last = try XCTUnwrap(journal.land).pageCount - 1
+        journal.show(last...last)
+        try await wait { files.count == last + 1 }
+        let painted = fakes.pages.count
+        fakes.walks += (16...19).map { EmakiWalks.walk(EmakiWalks.day(Double($0), of: 334)) { $0.line = EmakiWalks.loop } }
+        await journal.open(now: now)
+        XCTAssertGreaterThan(try XCTUnwrap(journal.land).pageCount, last + 1)
+        XCTAssertNotNil(journal.images[last], "as it was")
+        try await wait { fakes.pages.count > painted }
+        XCTAssertEqual(fakes.pages[painted], last)
+    }
+
     func testLargerWordsTakeEveryPageAway() async throws {
         let journal = await opened(), last = try XCTUnwrap(journal.land).pageCount - 1
         journal.show(last...last)

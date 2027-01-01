@@ -149,9 +149,9 @@ final class InkJournal {
         // Oldest last, because the Journal opens at the newest.
         var later = Array(0..<land.pageCount), failed: Set<Int> = []
         while !Task.isCancelled {
-            // Bare paper first, and then what is only not new.
-            let due = wanted.filter { !failed.contains($0) }
-            if let number = due.first(where: { images[$0] == nil }) ?? due.first(where: old.contains) {
+            // What is on the screen first, and there and elsewhere bare paper before what is only not new.
+            let due = wanted.filter { !failed.contains($0) && (images[$0] == nil || old.contains($0)) }, inView = due.filter { shown?.contains($0) == true }
+            if let number = inView.first(where: { images[$0] == nil }) ?? inView.first ?? due.first(where: { images[$0] == nil }) ?? due.first {
                 let image = await studio.image(of: land.page(number, on: paper), edition: edition)
                 if Task.isCancelled { return }
                 if let image, wanted.contains(number) {
