@@ -398,6 +398,7 @@ enum PilgrimPackageImporter {
             return
         }
 
+        DataManager.emakiShelf.willForget()
         dataStack.perform(asynchronous: { transaction -> ([URL], DataManager.WalkTraces) in
 
             var capturedFileURLs: [URL] = []

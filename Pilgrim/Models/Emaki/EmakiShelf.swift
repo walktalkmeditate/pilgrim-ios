@@ -17,6 +17,7 @@ final class EmakiShelf: @unchecked Sendable {
     let home: InkHomeShelf?
     private let lock = NSLock()
     private var forgettings = 0
+    private var isForgetting = false
 
     init(folder: URL, ledgerFile: EmakiLedgerFile, home: InkHomeShelf? = nil) {
         self.home = home
@@ -188,7 +189,7 @@ final class EmakiShelf: @unchecked Sendable {
             RoutesFile.Route(id: $0.id, start: $0.start, end: $0.end, latitude: $0.latitude, longitude: $0.longitude, line: $0.line?.numbers)
         }
         guard let data = try? encoder.encode(RoutesFile(version: EmakiLine.version, routes: routes)) else { return }
-        write(data, to: routesFile, edition: edition)
+        write(data, to: routesFile, edition: edition, if: { !self.isForgetting })
     }
 
     // MARK: - Pictures to share
@@ -243,10 +244,20 @@ final class EmakiShelf: @unchecked Sendable {
     /// For what is kept elsewhere and shows the same walks. Nothing can be forgotten while it is written.
     func unlessForgotten(since edition: Int, _ write: () -> Void) { lock.withLock { if edition == forgettings { write() } } }
 
+    /// Call it before walks go from the database. Should the app end before `forget`, their routes would be back at the next start, and no
+    /// reading that is still on its way may keep them again. At worst all are read once more.
+    func willForget() {
+        lock.withLock {
+            isForgetting = true
+            remove(routesFile)
+        }
+    }
+
     /// Call it once the database no longer has what these walks held. `photos` are those that went with them.
     func forget(walksFrom dates: [Date], photos: Set<String> = []) {
-        guard !dates.isEmpty else { return }
+        guard !dates.isEmpty else { return lock.withLock { isForgetting = false } }
         lock.withLock {
+            isForgetting = false
             forgettings += 1
             removePictures(of: Set(dates.map { LunationCalendar.lunation(containing: $0).index }))
             let before = colors(), left = before.filter { !photos.contains($0.key) }
@@ -266,6 +277,7 @@ final class EmakiShelf: @unchecked Sendable {
 
     func forgetEverything() {
         lock.withLock {
+            isForgetting = false
             forgettings += 1
             remove(folder)
             home?.forget()
@@ -285,9 +297,9 @@ final class EmakiShelf: @unchecked Sendable {
     // MARK: - Disk
 
     @discardableResult
-    private func write(_ data: Data, to url: URL, edition: Int, before: () -> Void = {}) -> Bool {
+    private func write(_ data: Data, to url: URL, edition: Int, if isWanted: () -> Bool = { true }, before: () -> Void = {}) -> Bool {
         lock.withLock {
-            guard edition == forgettings else { return false }
+            guard edition == forgettings, isWanted() else { return false }
             before()
             return attempt {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

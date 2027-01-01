@@ -115,6 +115,21 @@ final class EmakiShelfTests: XCTestCase {
         XCTAssertEqual(files.shelf.routes(), [:], "nor may a reading from before bring it back")
     }
 
+    /// A reading may be on its way while the walk goes.
+    func testRoutes_areNotKeptWhileAWalkGoes() {
+        let files = EmakiSampleShelf()
+        defer { files.clean() }
+        let walk = EmakiWalks.walk(EmakiWalks.day(3, of: 330)) { $0.line = EmakiWalks.loop }
+        files.shelf.keep(routes: [walk], edition: files.shelf.edition)
+        files.shelf.willForget()
+        XCTAssertEqual(files.shelf.routes(), [:])
+        files.shelf.keep(routes: [walk], edition: files.shelf.edition)
+        XCTAssertEqual(files.shelf.routes(), [:])
+        files.shelf.forget(walksFrom: [])
+        files.shelf.keep(routes: [walk], edition: files.shelf.edition)
+        XCTAssertEqual(files.shelf.routes().count, 1, "no walk went after all")
+    }
+
     func testRoutes_thatAreBroken_areReadAgain() throws {
         let files = EmakiSampleShelf()
         defer { files.clean() }

@@ -76,6 +76,27 @@ final class EmakiForgettingTests: XCTestCase {
         XCTAssertEqual(Set(files.shelf.colors().keys), ["its own", "another's"])
     }
 
+    /// Should the app end right after the walk is gone from the database, nothing may bring its route back at the next start.
+    func testTheRouteIsGoneBeforeTheWalkIs() throws {
+        let stack = try XCTUnwrap(DataManager.dataStack), same = try XCTUnwrap(stack.fetchOne(From<Walk>())).asTemp
+        func check(_ name: String, _ work: (@escaping () -> Void) -> Void) {
+            files.shelf.keep(routes: [EmakiWalks.walk(EmakiWalks.day(3, of: 330)) { $0.line = EmakiWalks.loop }], edition: files.shelf.edition)
+            XCTAssertEqual(files.shelf.routes().count, 1, name)
+            wait { done in
+                work(done)
+                // The database has only been asked so far, and its answer comes on this thread.
+                XCTAssertEqual(files.shelf.routes(), [:], name)
+            }
+        }
+        check("archive") { done in
+            PilgrimPackageImporter.applyArchivedEntries([ArchivedWalkFixtures.archivedWalk(id: id)], dataStack: stack) { _ in done() }
+        }
+        check("replace") { done in DataManager.replaceWalks(objects: [same], dataStack: stack) { _, _, _, _, _ in done() } }
+        let walk = try XCTUnwrap(stack.fetchOne(From<Walk>()))
+        check("delete") { done in DataManager.deleteObject(object: walk) { _, _ in done() } }
+        check("delete all") { done in DataManager.deleteAll { _, _ in done() } }
+    }
+
     func testDeletingEverything_forgetsEverything() {
         wait { done in DataManager.deleteAll { _, _ in done() } }
         XCTAssertFalse(FileManager.default.fileExists(atPath: files.shelf.folder.path))
