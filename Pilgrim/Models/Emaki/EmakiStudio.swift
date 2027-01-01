@@ -141,14 +141,6 @@ actor EmakiStudio {
         }
     }
 
-    /// What the page looked like when it was painted last, whatever has changed since. Nil when it never was.
-    func lastImage(of page: InkPage, edition: Int) -> (image: CGImage, isCurrent: Bool)? {
-        guard edition == shelf.edition, let key = EmakiShelf.key(page) else { return nil }
-        let current = shelf.image(of: page, key: key)
-        guard let image = current ?? shelf.lastImage(of: page), edition == shelf.edition else { return nil }
-        return (image, current != nil)
-    }
-
     /// The colors of photos that were looked at before and can still be seen.
     func knownColors() -> [String: [[Double]]] {
         let colors = shelf.colors(), here = sources.here(Set(colors.keys))

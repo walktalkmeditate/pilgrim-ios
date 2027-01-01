@@ -178,20 +178,30 @@ final class InkJournalTests: XCTestCase {
         try await wait { fakes.pages.count > painted && journal.images[last] != nil && journal.images[last] !== before }
     }
 
-    func testAfterAnotherStartThePageBeforeIsThereFirst() async throws {
-        let first = await opened(), last = try XCTUnwrap(first.land).pageCount - 1
-        first.show(last...last)
-        try await wait { files.count == last + 1 }
-        first.rest()
-        let painted = fakes.pages.count
-        fakes.walks.append(EmakiWalks.walk(EmakiWalks.day(12, of: 334)) { $0.line = EmakiWalks.loop })
-        fakes.whilePainting = { Thread.sleep(forTimeInterval: 0.3) }
+    /// Little land lies lower with every walk, and the water would be under the words of another.
+    func testAPageOnWhichSomethingMovedIsNotShown() async throws {
+        fakes.walks = EmakiWalks.moon(334, count: 2) { walk, _ in walk.line = EmakiWalks.loop }
         let journal = await opened()
+        let before = try XCTUnwrap(journal.land?.places.first?.up), page = Int(before / InkPage.height)
+        journal.show(page...page)
+        try await wait { journal.images[page] != nil }
+        journal.rest()
+        fakes.walks.append(EmakiWalks.walk(EmakiWalks.day(19, of: 334)) { $0.line = EmakiWalks.loop })
+        fakes.whilePainting = { Thread.sleep(forTimeInterval: 0.3) }
+        await journal.open(now: now)
+        XCTAssertNotEqual(journal.land?.places.first?.up, before)
+        XCTAssertNil(journal.images[page])
+    }
+
+    func testLargerWordsTakeEveryPageAway() async throws {
+        let journal = await opened(), last = try XCTUnwrap(journal.land).pageCount - 1
         journal.show(last...last)
-        try await wait { journal.images[last] != nil && journal.images[last - 1] != nil }
-        XCTAssertLessThanOrEqual(fakes.pages.count, painted + 1, "before any of them is painted")
-        let old = journal.images[last]
-        try await wait { journal.images[last] !== old }
+        try await wait { journal.images.count == 3 }
+        fakes.whilePainting = { Thread.sleep(forTimeInterval: 0.3) }
+        journal.use(.light, stretch: 1.5)
+        XCTAssertEqual(journal.images.count, 0)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(journal.images.count, 0, "nor do they come back from the shelf")
     }
 
     /// Hundreds of photos take a while, and nobody may wait for them. What was seen is kept when the Journal is left.

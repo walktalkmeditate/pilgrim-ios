@@ -72,11 +72,16 @@ final class InkJournal {
         restart()
     }
 
-    /// A new walk moves nothing below it, so the pages from before are nearly right until they are painted again.
+    /// A page on which nothing moved is nearly right until it is painted again. The others would have water under the wrong words.
     private func keep(from before: InkLand?, in new: InkLand) {
         guard let before else { return }
-        images = images.filter { $0.key < new.pageCount }
-        old = Set(images.keys.filter { old.contains($0) || $0 >= before.pageCount || before.page($0, on: paper) != new.page($0, on: paper) })
+        for number in images.keys {
+            guard number < min(before.pageCount, new.pageCount) else { images[number] = nil; continue }
+            let was = before.page(number, on: paper), page = new.page(number, on: paper)
+            if was == page { continue }
+            if page.holds(was) { old.insert(number) } else { images[number] = nil }
+        }
+        old.formIntersection(images.keys)
     }
 
     func use(_ paper: InkPaper, stretch: Double = 1) {
@@ -116,6 +121,7 @@ final class InkJournal {
         shown = pages
         let near = wanted
         images = images.filter { near.contains($0.key) }
+        old.formIntersection(near)
         if work == nil { restart() }
     }
 
@@ -141,16 +147,11 @@ final class InkJournal {
         guard let land, let roll else { return }
         let paper = paper, edition = roll.edition
         // Oldest last, because the Journal opens at the newest.
-        var later = Array(0..<land.pageCount), failed: Set<Int> = [], asked: Set<Int> = []
+        var later = Array(0..<land.pageCount), failed: Set<Int> = []
         while !Task.isCancelled {
-            if let number = wanted.first(where: { images[$0] == nil && !asked.contains($0) }) {
-                asked.insert(number)
-                let last = await studio.lastImage(of: land.page(number, on: paper), edition: edition)
-                if Task.isCancelled { return }
-                guard let last, wanted.contains(number) else { continue }
-                images[number] = last.image
-                if last.isCurrent { old.remove(number) } else { old.insert(number) }
-            } else if let number = wanted.first(where: { (images[$0] == nil || old.contains($0)) && !failed.contains($0) }) {
+            // Bare paper first, and then what is only not new.
+            let due = wanted.filter { !failed.contains($0) }
+            if let number = due.first(where: { images[$0] == nil }) ?? due.first(where: old.contains) {
                 let image = await studio.image(of: land.page(number, on: paper), edition: edition)
                 if Task.isCancelled { return }
                 if let image, wanted.contains(number) {
