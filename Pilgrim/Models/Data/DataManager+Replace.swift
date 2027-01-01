@@ -49,6 +49,7 @@ extension DataManager {
         let completion = safeClosure(from: completion)
 
         let validatedObjects = objects.filter { !($0 is Walk) }
+        emakiShelf.willForget()
 
         dataStack.perform(asynchronous: { (transaction) -> ([Walk], Int, [UUID: [String]], WalkTraces) in
             var replaced = try traces(of: Set(validatedObjects.compactMap(\.uuid)), in: transaction)

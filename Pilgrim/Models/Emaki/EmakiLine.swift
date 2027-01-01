@@ -81,3 +81,30 @@ struct EmakiLine: Equatable, Sendable {
         return (0...64).map { (heights[$0 * (heights.count - 1) / 64] - low) / (high - low) }
     }
 }
+
+// MARK: - To be kept
+
+extension EmakiLine {
+    /// Raise this with any change to what a route becomes. Those that were kept are then read from the database again.
+    static let version = 1
+
+    struct Numbers: Codable {
+        let route, dwell: Data
+        let profile: Data?
+        let trail: EmakiTrail.Numbers
+    }
+
+    var numbers: Numbers {
+        .init(route: Data(numbers: route.flatMap(\.self)), dwell: Data(numbers: dwell), profile: profile.map { Data(numbers: $0) }, trail: trail.numbers)
+    }
+
+    /// Nil when something is missing.
+    init?(_ numbers: Numbers) {
+        let flat: [Double] = numbers.route.numbers()
+        dwell = numbers.dwell.numbers()
+        profile = numbers.profile?.numbers()
+        guard flat.count == (Self.steps + 1) * 2, dwell.count == Self.steps + 1, profile.map({ $0.count == 65 }) ?? true else { return nil }
+        route = stride(from: 0, to: flat.count, by: 2).map { [flat[$0], flat[$0 + 1]] }
+        trail = EmakiTrail(numbers.trail)
+    }
+}

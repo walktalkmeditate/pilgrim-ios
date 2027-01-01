@@ -108,6 +108,13 @@ struct InkPage: Codable, Equatable {
     /// Nil and not empty, so that a page without one is kept under the name it always had.
     var suns: [Sun]?
 
+    /// Whether everything that was on this page is still in its place. Something may have come, and it may look different.
+    func holds(_ before: InkPage) -> Bool {
+        before.passes == passes && before.door?.up == door?.up && Set(before.dots).isSubset(of: dots)
+            && before.skies.allSatisfy { sky in skies.contains { $0.moon == sky.moon && $0.top == sky.top } }
+            && before.waters.allSatisfy { water in waters.contains { $0.x == water.x && $0.up == water.up && $0.walk.route == water.walk.route } }
+    }
+
     /// Years back, going over softly from one to the next.
     func age(at up: Double) -> Double {
         turns.reduce(Double(years)) { $0 + 1 - EmakiMath.smoothstep($1 - Self.turnReach, $1 + Self.turnReach, up) }

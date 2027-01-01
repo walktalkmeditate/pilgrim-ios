@@ -17,6 +17,7 @@ final class EmakiShelf: @unchecked Sendable {
     let home: InkHomeShelf?
     private let lock = NSLock()
     private var forgettings = 0
+    private var isForgetting = false
 
     init(folder: URL, ledgerFile: EmakiLedgerFile, home: InkHomeShelf? = nil) {
         self.home = home
@@ -151,6 +152,46 @@ final class EmakiShelf: @unchecked Sendable {
         write(data, to: colorsFile, edition: edition)
     }
 
+    // MARK: - Routes
+
+    private struct RoutesFile: Codable {
+        struct Route: Codable {
+            let id: UUID
+            let start, end: Date
+            let latitude, longitude: Double?
+            /// Nil when the walk was too short to draw.
+            let line: EmakiLine.Numbers?
+        }
+
+        let version: Int
+        let routes: [Route]
+    }
+
+    private var routesFile: URL { folder.appending(path: "routes") }
+
+    /// What the paintings need of each route. Without it every start would read every point of every walk.
+    func routes() -> [UUID: EmakiWalk] {
+        guard let data = try? Data(contentsOf: routesFile), let file = try? PropertyListDecoder().decode(RoutesFile.self, from: data),
+              file.version == EmakiLine.version else { return [:] }
+        let walks = file.routes.compactMap { route -> EmakiWalk? in
+            let line = route.line.flatMap { EmakiLine($0) }
+            // It was kept with a line, so without one it is broken.
+            guard line != nil || route.line == nil else { return nil }
+            return EmakiWalk(id: route.id, start: route.start, end: route.end, latitude: route.latitude, longitude: route.longitude, line: line)
+        }
+        return Dictionary(walks.map { ($0.id, $0) }) { first, _ in first }
+    }
+
+    func keep(routes walks: [EmakiWalk], edition: Int) {
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        let routes = walks.map {
+            RoutesFile.Route(id: $0.id, start: $0.start, end: $0.end, latitude: $0.latitude, longitude: $0.longitude, line: $0.line?.numbers)
+        }
+        guard let data = try? encoder.encode(RoutesFile(version: EmakiLine.version, routes: routes)) else { return }
+        write(data, to: routesFile, edition: edition, if: { !self.isForgetting })
+    }
+
     // MARK: - Pictures to share
 
     /// Where a picture waits for the share sheet, so that it is forgotten with the others. Nil when it could not be written.
@@ -203,10 +244,20 @@ final class EmakiShelf: @unchecked Sendable {
     /// For what is kept elsewhere and shows the same walks. Nothing can be forgotten while it is written.
     func unlessForgotten(since edition: Int, _ write: () -> Void) { lock.withLock { if edition == forgettings { write() } } }
 
+    /// Call it before walks go from the database. Should the app end before `forget`, their routes would be back at the next start, and no
+    /// reading that is still on its way may keep them again. At worst all are read once more.
+    func willForget() {
+        lock.withLock {
+            isForgetting = true
+            remove(routesFile)
+        }
+    }
+
     /// Call it once the database no longer has what these walks held. `photos` are those that went with them.
     func forget(walksFrom dates: [Date], photos: Set<String> = []) {
-        guard !dates.isEmpty else { return }
+        guard !dates.isEmpty else { return lock.withLock { isForgetting = false } }
         lock.withLock {
+            isForgetting = false
             forgettings += 1
             removePictures(of: Set(dates.map { LunationCalendar.lunation(containing: $0).index }))
             let before = colors(), left = before.filter { !photos.contains($0.key) }
@@ -216,6 +267,7 @@ final class EmakiShelf: @unchecked Sendable {
             }
             remove(folder.appending(path: "Shared"))
             remove(films)
+            remove(routesFile)
             // One page can show walks of several moons, and without a walk the land above it lies elsewhere.
             remove(pagesFolder)
             home?.forget()
@@ -225,6 +277,7 @@ final class EmakiShelf: @unchecked Sendable {
 
     func forgetEverything() {
         lock.withLock {
+            isForgetting = false
             forgettings += 1
             remove(folder)
             home?.forget()
@@ -244,9 +297,9 @@ final class EmakiShelf: @unchecked Sendable {
     // MARK: - Disk
 
     @discardableResult
-    private func write(_ data: Data, to url: URL, edition: Int, before: () -> Void = {}) -> Bool {
+    private func write(_ data: Data, to url: URL, edition: Int, if isWanted: () -> Bool = { true }, before: () -> Void = {}) -> Bool {
         lock.withLock {
-            guard edition == forgettings else { return false }
+            guard edition == forgettings, isWanted() else { return false }
             before()
             return attempt {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

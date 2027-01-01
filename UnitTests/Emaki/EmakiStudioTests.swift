@@ -39,6 +39,25 @@ final class EmakiStudioTests: XCTestCase {
         XCTAssertEqual(fakes.known, [0, 4])
     }
 
+    /// The Journal was empty for seconds after every start, for as long as it took to read every point of every walk.
+    func testAfterAnotherStart_noRouteIsReadAgain() async throws {
+        let before = try await fakes.studio().open(now: now).book.walks
+        XCTAssertEqual(Set(fakes.shelf.routes().keys), Set(before.map(\.id)))
+        fakes.walks.append(EmakiWalks.walk(EmakiWalks.hour(12, day: 3, of: 331)))
+        _ = try await fakes.studio().open(now: now)
+        XCTAssertEqual(fakes.known, [0, 4])
+        XCTAssertEqual(fakes.shelf.routes().count, 5, "and the new one is there the next time")
+    }
+
+    /// The app asks for the walks from several places when it starts.
+    func testReadingsAtTheSameTime_goOneAfterTheOther() async throws {
+        fakes.readingTimes = [1: .milliseconds(200)]
+        let studio = fakes.studio()
+        async let first = studio.open(now: now), second = studio.open(now: now)
+        _ = try await (first, second)
+        XCTAssertEqual(fakes.known, [0, 4])
+    }
+
     /// Hundreds of routes take a while the first time, and few people stay on one screen that long.
     func testInterruptedReading_goesOnWhereItStopped() async throws {
         let studio = fakes.studio()
@@ -48,6 +67,7 @@ final class EmakiStudioTests: XCTestCase {
         _ = try await studio.open(now: now)
         XCTAssertTrue(stopped)
         XCTAssertEqual(fakes.known, [0, 3])
+        XCTAssertEqual(fakes.shelf.routes().count, 4)
     }
 
     func testReadingInterruptedByArchiving_remembersNothing() async throws {

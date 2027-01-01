@@ -788,6 +788,7 @@ struct DataManager {
     public static func deleteObject<ObjectType: DataTypeProtocol>(object: ObjectType, completion: @escaping (_ success: Bool, _ error: DataManager.DeleteError?) -> Void) {
 
         let walkUUID = (object as? Walk)?.uuid
+        if walkUUID != nil { emakiShelf.willForget() }
 
         dataStack.perform(asynchronous: { (transaction) -> ([String], [UUID], WalkTraces) in
 
@@ -830,6 +831,7 @@ struct DataManager {
         let allRecordings = (try? dataStack.fetchAll(From<VoiceRecording>())) ?? []
         let allRecordingPaths = allRecordings.compactMap { $0._fileRelativePath.value }
         let allRecordingUUIDs = allRecordings.compactMap { $0._uuid.value }
+        emakiShelf.willForget()
 
         dataStack.perform(asynchronous: { transaction in
 

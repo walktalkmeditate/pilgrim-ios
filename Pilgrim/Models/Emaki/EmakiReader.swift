@@ -12,7 +12,7 @@ enum EmakiReader {
         }
         for index in walks.indices where !walks[index].isReleased {
             try EmakiWork.check()
-            if let before = known[walks[index].id], !before.isReleased {
+            if let before = known[walks[index].id], !before.isReleased, before.start == walks[index].start, before.end == walks[index].end {
                 (walks[index].latitude, walks[index].longitude, walks[index].line) = (before.latitude, before.longitude, before.line)
                 continue
             }

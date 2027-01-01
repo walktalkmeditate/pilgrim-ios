@@ -629,7 +629,11 @@ final class InkLandController: UIViewController, UIScrollViewDelegate, UIGesture
         if let shown = path.shown { lights.show(shown, isSomeoneOut: path.isSomeoneOut, lantern: lantern, scale: scale) }
         lights.isHidden = path.shown == nil
         lay()
-        for (number, page) in pages { page.image = images[number].map { UIImage(cgImage: $0) } }
+        for (number, page) in pages where page.image?.cgImage !== images[number] {
+            let image = images[number].map { UIImage(cgImage: $0) }
+            guard page.image != nil, image != nil, !UIAccessibility.isReduceMotionEnabled else { page.image = image; continue }
+            UIView.transition(with: page, duration: 0.5, options: [.transitionCrossDissolve, .allowUserInteraction]) { page.image = image }
+        }
     }
 
     private func clear() {

@@ -35,6 +35,7 @@ actor EmakiStudio {
         var wishes: @Sendable () -> EmakiWishes
         var presence: @Sendable (String) -> EmakiPhotoLibrary.Presence
         var colors: @Sendable (String) -> [[Double]]?
+        var here: @Sendable (Set<String>) -> Set<String> = { EmakiPhotoLibrary.here($0) }
         var paint: @Sendable (EmakiComposition) -> EmakiPainting?
         var paintPage: @Sendable (InkPage) -> CGImage? = { InkPainter.paint($0) }
         var paintScene: @Sendable (InkScene, _ isBare: Bool) -> CGImage? = { InkPainter.paint($0, isBare: $1) }
@@ -59,8 +60,11 @@ actor EmakiStudio {
 
     let shelf: EmakiShelf
     private let sources: Sources
-    /// Routes never change, so each is read from the database once.
-    private var known: [UUID: EmakiWalk] = [:]
+    /// Routes never change, so each is read from the database once, and then kept. Nil until what was kept is looked up.
+    private var known: [UUID: EmakiWalk]?
+    /// The walks whose routes are kept, and when they ended.
+    private var kept: [UUID: Date] = [:]
+    private var isReading = false, waiting: [CheckedContinuation<Void, Never>] = []
     private var knownEdition = 0
     private let resting = OSAllocatedUnfairLock(initialState: false)
     /// Painting takes too long for the threads that all tasks share.
@@ -84,31 +88,49 @@ actor EmakiStudio {
         { [resting] in !Task.isCancelled && (evenResting || !resting.withLock { $0 }) }
     }
 
-    /// Reads the walks as they are now and decides every moon.
+    /// Reads the walks as they are now and decides every moon. One reading at a time, and the next one knows what this one has read.
     ///
     /// `evenResting` is for somebody who sits down during a walk.
     func open(now: Date = Date(), evenResting: Bool = false) async throws -> EmakiRoll {
-        try await EmakiWork.$asking.withValue(.init(isWanted: isWanted(evenResting: evenResting))) {
+        if isReading { await withCheckedContinuation { waiting.append($0) } } else { isReading = true }
+        defer { if waiting.isEmpty { isReading = false } else { waiting.removeFirst().resume() } }
+        return try await EmakiWork.$asking.withValue(.init(isWanted: isWanted(evenResting: evenResting))) {
             while true {
                 try EmakiWork.check()
                 let edition = shelf.edition
-                if edition != knownEdition { (known, knownEdition) = ([:], edition) }
+                if edition != knownEdition { (known, kept, knownEdition) = ([:], [:], edition) }
+                let known = lookUp()
                 let read = OSAllocatedUnfairLock(initialState: known), walks: [EmakiWalk]
                 do {
                     walks = try await sources.walks(sources.archived(), known) { walk in read.withLock { $0[walk.id] = walk } }
                 } catch {
-                    if edition == shelf.edition { known = read.withLock { $0 } }
+                    if edition == shelf.edition { remember(read.withLock { $0 }, edition: edition) }
                     throw error
                 }
                 // A walk was archived or deleted in the meantime, and may be in here as it was before.
                 guard edition == shelf.edition else { continue }
-                known = Dictionary(walks.map { ($0.id, $0) }) { first, _ in first }
+                remember(Dictionary(walks.map { ($0.id, $0) }) { first, _ in first }, edition: edition)
                 let ledger = shelf.ledger(), book = EmakiBook(walks, ledger: ledger, wishes: sources.wishes(), now: now)
                 if book.ledger != ledger { shelf.keep(book.ledger, edition: edition) }
                 return EmakiRoll(
                     book: book, edition: edition, shared: Set(walks.map(\.id).filter(sources.isShared)), colors: shelf.colors())
             }
         }
+    }
+
+    private func lookUp() -> [UUID: EmakiWalk] {
+        if let known { return known }
+        let routes = shelf.routes()
+        (known, kept) = (routes, routes.mapValues(\.end))
+        return routes
+    }
+
+    private func remember(_ walks: [UUID: EmakiWalk], edition: Int) {
+        known = walks
+        let whole = walks.filter { !$0.value.isReleased }, ends = whole.mapValues(\.end)
+        guard ends != kept else { return }
+        shelf.keep(routes: Array(whole.values), edition: edition)
+        kept = ends
     }
 
     /// Nil when it cannot be painted, or is no longer wanted.
@@ -138,6 +160,12 @@ actor EmakiStudio {
             }
             return edition == shelf.edition ? image : nil
         }
+    }
+
+    /// The colors of photos that were looked at before and can still be seen.
+    func knownColors() -> [String: [[Double]]] {
+        let colors = shelf.colors(), here = sources.here(Set(colors.keys))
+        return colors.filter { here.contains($0.key) }
     }
 
     /// Nil when it is no longer wanted. It is not kept: it takes a moment, and only one is ever looked at.

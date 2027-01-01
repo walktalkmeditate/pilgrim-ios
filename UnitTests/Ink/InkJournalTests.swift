@@ -84,6 +84,19 @@ final class InkJournalTests: XCTestCase {
         XCTAssertEqual(journal.land?.places.count, all.count)
     }
 
+    /// At a start the walks are asked for more than once, and nobody may wait for the last answer.
+    func testTheFirstAnswerIsShownAlready() async throws {
+        fakes.readingTimes = [2: .seconds(1)]
+        let journal = InkJournal(studio: fakes.studio())
+        async let first: Void = journal.open(now: now), second: Void = journal.open(now: now)
+        try await wait { journal.state == .open }
+        try await wait { fakes.readings == 2 }
+        XCTAssertFalse(fakes.known.isEmpty)
+        let started = Date()
+        _ = await (first, second)
+        XCTAssertGreaterThan(Date().timeIntervalSince(started), 0.5, "the second was still on its way")
+    }
+
     /// A page shows the shapes of routes, so none may stay behind.
     func testAReleasedWalkTakesEveryPageWithIt() async throws {
         let journal = await opened(), count = try XCTUnwrap(journal.land).pageCount
@@ -147,6 +160,89 @@ final class InkJournalTests: XCTestCase {
         XCTAssertNil(journal.land?.places[6].trace)
         XCTAssertNil(journal.land?.places[7].trace)
         try await wait { files.count == last + 1 }
+    }
+
+    /// Their colors are still known, and every visit once painted the flowers, saw that they were gone, and painted again.
+    func testPhotosThatAreGoneAreNotPaintedAndTakenAwayAgain() async throws {
+        fakes.shelf.keep(["gone": [[200, 80, 90], [250, 220, 60]]], edition: fakes.shelf.edition)
+        fakes.walks[fakes.walks.count - 2].photos = ["gone"]
+        let journal = await opened(), count = try XCTUnwrap(journal.land).pageCount
+        XCTAssertNil(journal.land?.places.dropLast().last?.trace)
+        journal.show((count - 1)...(count - 1))
+        try await wait { files.count == count }
+        for _ in 0..<2 {
+            await journal.open(now: now)
+            XCTAssertEqual(journal.images.count, 3)
+            try await Task.sleep(for: .milliseconds(150))
+        }
+        XCTAssertEqual(fakes.pages.count, count, "each only once")
+    }
+
+    /// Nobody waits in front of an empty page because one walk was added.
+    func testThePageBeforeStaysUntilTheNewOneIsPainted() async throws {
+        let journal = await opened(), last = try XCTUnwrap(journal.land).pageCount - 1
+        journal.show(last...last)
+        try await wait { files.count == last + 1 }
+        let before = try XCTUnwrap(journal.images[last]), painted = fakes.pages.count
+        fakes.whilePainting = { Thread.sleep(forTimeInterval: 0.1) }
+        fakes.walks.append(EmakiWalks.walk(EmakiWalks.day(12, of: 334)) { $0.line = EmakiWalks.loop })
+        await journal.open(now: now)
+        XCTAssertTrue(journal.images[last] === before)
+        try await wait { fakes.pages.count > painted && journal.images[last] != nil && journal.images[last] !== before }
+    }
+
+    /// Little land lies lower with every walk, and the water would be under the words of another.
+    func testAPageOnWhichSomethingMovedIsNotShown() async throws {
+        fakes.walks = EmakiWalks.moon(334, count: 2) { walk, _ in walk.line = EmakiWalks.loop }
+        let journal = await opened()
+        let before = try XCTUnwrap(journal.land?.places.first?.up), page = Int(before / InkPage.height)
+        journal.show(page...page)
+        try await wait { journal.images[page] != nil }
+        journal.rest()
+        fakes.walks.append(EmakiWalks.walk(EmakiWalks.day(19, of: 334)) { $0.line = EmakiWalks.loop })
+        fakes.whilePainting = { Thread.sleep(forTimeInterval: 0.3) }
+        await journal.open(now: now)
+        XCTAssertNotEqual(journal.land?.places.first?.up, before)
+        XCTAssertNil(journal.images[page])
+    }
+
+    /// The moon before gets its sky then, and the trail goes around it.
+    func testAPageWhoseTrailBendsIsNotShown() async throws {
+        let journal = await opened(), land = try XCTUnwrap(journal.land), top = try XCTUnwrap(land.places.last).up
+        let page = Int(top / InkPage.height)
+        journal.show(page...page)
+        try await wait { journal.images[page] != nil }
+        fakes.whilePainting = { Thread.sleep(forTimeInterval: 0.3) }
+        fakes.walks.append(EmakiWalks.walk(EmakiWalks.day(3, of: 335)) { $0.line = EmakiWalks.loop })
+        await journal.open(now: EmakiWalks.day(4, of: 335))
+        XCTAssertNotEqual(journal.land?.trail(at: top + 500), land.trail(at: top + 500))
+        let bent = (0..<land.pageCount).filter { journal.land?.page($0, on: .light).passes != land.page($0, on: .light).passes }
+        XCTAssertFalse(bent.isEmpty)
+        XCTAssertEqual(bent.filter { journal.images[$0] != nil }, [])
+    }
+
+    func testThePageThatIsSeenIsPaintedAgainFirst() async throws {
+        let journal = await opened(), last = try XCTUnwrap(journal.land).pageCount - 1
+        journal.show(last...last)
+        try await wait { files.count == last + 1 }
+        let painted = fakes.pages.count
+        fakes.walks += (16...19).map { EmakiWalks.walk(EmakiWalks.day(Double($0), of: 334)) { $0.line = EmakiWalks.loop } }
+        await journal.open(now: now)
+        XCTAssertGreaterThan(try XCTUnwrap(journal.land).pageCount, last + 1)
+        XCTAssertNotNil(journal.images[last], "as it was")
+        try await wait { fakes.pages.count > painted }
+        XCTAssertEqual(fakes.pages[painted], last)
+    }
+
+    func testLargerWordsTakeEveryPageAway() async throws {
+        let journal = await opened(), last = try XCTUnwrap(journal.land).pageCount - 1
+        journal.show(last...last)
+        try await wait { journal.images.count == 3 }
+        fakes.whilePainting = { Thread.sleep(forTimeInterval: 0.3) }
+        journal.use(.light, stretch: 1.5)
+        XCTAssertEqual(journal.images.count, 0)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(journal.images.count, 0, "nor do they come back from the shelf")
     }
 
     /// Hundreds of photos take a while, and nobody may wait for them. What was seen is kept when the Journal is left.

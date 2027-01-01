@@ -54,3 +54,29 @@ struct EmakiTrail: Equatable, Sendable {
         return min(mine, Double(other.covered.count { nearby.contains($0) }) / Double(other.covered.count))
     }
 }
+
+// MARK: - To be kept
+
+extension EmakiTrail {
+    struct Numbers: Codable {
+        let covered, nearby: Data
+        let south, north: Double
+    }
+
+    var numbers: Numbers { .init(covered: Data(numbers: Array(covered)), nearby: Data(numbers: Array(nearby)), south: south, north: north) }
+
+    init(_ numbers: Numbers) {
+        (covered, nearby) = (Set(numbers.covered.numbers()), Set(numbers.nearby.numbers()))
+        (south, north) = (numbers.south, numbers.north)
+    }
+}
+
+/// Numbers one after the other. Taken apart one by one, hundreds of routes would take as long as reading them from the database.
+extension Data {
+    init<Number: BitwiseCopyable>(numbers: [Number]) { self = numbers.withUnsafeBytes { Data($0) } }
+
+    func numbers<Number: BitwiseCopyable>() -> [Number] {
+        let size = MemoryLayout<Number>.stride
+        return Array(unsafeUninitializedCapacity: count / size) { place, filled in filled = copyBytes(to: place) / size }
+    }
+}

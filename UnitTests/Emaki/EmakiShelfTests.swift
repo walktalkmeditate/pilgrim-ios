@@ -88,4 +88,54 @@ final class EmakiShelfTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: shelf.folder.path))
         XCTAssertEqual(shelf.ledger(), EmakiLedger())
     }
+
+    // MARK: - Routes
+
+    func testRoutes_comeBackAsTheyWere() {
+        let files = EmakiSampleShelf()
+        defer { files.clean() }
+        let walks = [EmakiWalks.loop, EmakiWalks.line, nil].enumerated().map { day, line in
+            EmakiWalks.walk(EmakiWalks.day(Double(day + 3), of: 330), latitude: 40.123456789, longitude: -0.1) { $0.line = line }
+        }
+        files.shelf.keep(routes: walks, edition: files.shelf.edition)
+        let routes = files.shelf.routes()
+        XCTAssertEqual(walks.map { routes[$0.id]?.line }, walks.map(\.line))
+        XCTAssertEqual(walks.map { routes[$0.id]?.latitude }, walks.map(\.latitude))
+        XCTAssertEqual(walks.map { routes[$0.id]?.end }, walks.map(\.end))
+    }
+
+    func testRoutes_areGoneWithTheWalk() {
+        let files = EmakiSampleShelf()
+        defer { files.clean() }
+        let walk = EmakiWalks.walk(EmakiWalks.day(3, of: 330)) { $0.line = EmakiWalks.loop }, before = files.shelf.edition
+        files.shelf.keep(routes: [walk], edition: before)
+        files.shelf.forget(walksFrom: [walk.start])
+        XCTAssertEqual(files.shelf.routes(), [:])
+        files.shelf.keep(routes: [walk], edition: before)
+        XCTAssertEqual(files.shelf.routes(), [:], "nor may a reading from before bring it back")
+    }
+
+    /// A reading may be on its way while the walk goes.
+    func testRoutes_areNotKeptWhileAWalkGoes() {
+        let files = EmakiSampleShelf()
+        defer { files.clean() }
+        let walk = EmakiWalks.walk(EmakiWalks.day(3, of: 330)) { $0.line = EmakiWalks.loop }
+        files.shelf.keep(routes: [walk], edition: files.shelf.edition)
+        files.shelf.willForget()
+        XCTAssertEqual(files.shelf.routes(), [:])
+        files.shelf.keep(routes: [walk], edition: files.shelf.edition)
+        XCTAssertEqual(files.shelf.routes(), [:])
+        files.shelf.forget(walksFrom: [])
+        files.shelf.keep(routes: [walk], edition: files.shelf.edition)
+        XCTAssertEqual(files.shelf.routes().count, 1, "no walk went after all")
+    }
+
+    func testRoutes_thatAreBroken_areReadAgain() throws {
+        let files = EmakiSampleShelf()
+        defer { files.clean() }
+        files.shelf.keep(routes: [EmakiWalks.walk(EmakiWalks.day(3, of: 330)) { $0.line = EmakiWalks.loop }], edition: files.shelf.edition)
+        let file = files.shelf.folder.appending(path: "routes")
+        try Data(contentsOf: file).prefix(900).write(to: file)
+        XCTAssertEqual(files.shelf.routes(), [:])
+    }
 }
